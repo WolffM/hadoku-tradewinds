@@ -47,8 +47,9 @@ end
 --   sold                also usual (what one usually went for in that house, then)
 --   crafted             crafts, spell, last (when the last of them was made), reagents:
 --                       { item, units a craft, what one would have cost to buy then };
---                       skillUp (points the run raised its profession by, nil for none),
---                       skill (the rank it raised it to) and profession, with skillUp
+--                       profession, for a run made to level it: with skillUp (the points
+--                       the run raised it by) and skill (the rank it reached), or inferred
+--                       (true when it was marked afterwards, its points not known)
 --   mailed              postage (this attachment's share of what the mail cost), to
 --   disenchanted        got: { item, units, what one would have cost to buy then } a
 --                       material it gave; nil when its loot was not seen
@@ -1171,8 +1172,9 @@ local function ShowTooltip(row, entry)
 	elseif event.kind == BOUGHT then
 		Pair("Seller", event.other or "several")
 	elseif event.kind == CRAFTED then
-		if event.skillUp then
-			Pair(Market.professions[event.profession] or event.profession, ("+%d, to %d"):format(event.skillUp, event.skill))
+		if event.profession then
+			Pair(Market.professions[event.profession] or event.profession,
+				event.skillUp and ("+%d, to %d"):format(event.skillUp, event.skill) or "Added by hand")
 		end
 		for _, reagent in ipairs(event.reagents) do
 			local units = reagent[2] * event.crafts

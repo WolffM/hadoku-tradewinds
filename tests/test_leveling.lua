@@ -133,6 +133,13 @@ eq(Show(Row("Elixir E", "holding")):match("^(%S+ %S+ cost %d+)"), "leveling hold
 	"a craft of what leveling made is leveling")
 eq(Show(Row("Camp Chair", "sold")), "crafted sold cost 100 got 285 profit 185 nil", "another craft is crafted")
 
+-- A run marked as leveling afterwards, its points not known: the chair's.
+chair.profession, chair.inferred = "skinning", true
+rows = Trades:Replay()
+eq(Show(Row("Camp Chair", "sold")), "leveling sold cost 100 got 285 profit 185 skinning", "a run marked afterwards is leveling")
+chair.profession, chair.inferred = nil, nil
+rows = Trades:Replay()
+
 local sums = Trades:Breakdown({ days = 0, search = "" })
 local by = {}
 for _, sum in ipairs(sums) do

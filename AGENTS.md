@@ -215,7 +215,9 @@ agent needs that those do not say.
   as long for the next craft: which comes first in this client is not yet seen. Trades
   carries the run's profession down to what it made, what that made and what disenchanting
   it gave, and sums them as Profession leveling. Herbalism, fishing and skinning are left
-  out (the user, 2026-12-12). Runs noted before `skillUp` stay Crafted.
+  out (the user, 2026-12-12). Runs noted before `skillUp` stay Crafted unless marked by
+  hand: `profession` and `inferred = true` on the crafted event, as the user's leveling
+  runs of 2026-12-12 were (Siegfried's blacksmithing, Tiptoe's leatherworking).
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run

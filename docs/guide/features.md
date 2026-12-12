@@ -349,7 +349,8 @@ How you came by the units decides what they cost:
   the reagents, as for any craft. Kept apart, leveling's expected losses do not
   muddy what crafting and disenchanting for profit earn. A craft is noted with
   the points its run raised the skill by, which its tooltip in **Every event**
-  shows; runs from before this was noted have none, so they stay Crafted.
+  shows; runs from before this was noted have none, so they stay Crafted
+  unless added by hand, as their tooltip then says.
   Herbalism, fishing and skinning are left out: they are not leveled by crafting.
 - **Blackwater**: bought in one auction house and sold in the other, such as from
   Blackwater to your faction's. The cost is what you paid.

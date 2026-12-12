@@ -156,7 +156,7 @@ end
 -- would have cost to buy when the craft was made.
 local function Craft(lots, event)
 	local parts, cost = {}, 0
-	local leveling = (event.skillUp or 0) > 0 and event.profession or nil
+	local leveling = event.profession
 	for _, reagent in ipairs(event.reagents) do
 		local itemID, value = reagent[1], reagent[3]
 		local taken, rest = Take(lots, itemID, reagent[2] * event.crafts)
