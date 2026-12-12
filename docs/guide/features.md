@@ -100,7 +100,9 @@ another, remembered per profession.
 
 A craft gives a point for sure while its recipe is orange; from yellow to grey
 the chance falls evenly to nothing, the classic game's rule. So each point costs
-a craft's reagents over its chance, and a recipe an item teaches costs the item,
+a craft's reagents over its chance. The plan uses the recipes your character
+knows and those a trainer teaches; one an item teaches that you have not learned
+only with **Buy recipe items** ticked under Options, and then it costs the item,
 once, however often the plan comes back to it. So does a tool a recipe needs in
 your bags, such as the Arclight Spanner for Flying Tiger Goggles: once, at the
 first step that needs it, for every recipe after that needs it too. Any item that
@@ -150,8 +152,8 @@ leaves out the account bank and your other characters. Point at a step for its
 reagents in all, and its tools; right-click it to put them, its recipe item and any tool bought at auction, on the
 shopping list, or click **Shop all** for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your
-character knows, whether to buy recipe items, and whether a reagent you could
-craft is costed that way.
+character knows, whether to buy recipe items (off to begin with), and whether a
+reagent you could craft is costed that way.
 
 Options can also count back what the crafts make, by any of three ways ticked:
 **Sold at the auction house**, **Disenchanted**, **Sold to a vendor**. Each

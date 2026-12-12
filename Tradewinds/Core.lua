@@ -82,7 +82,7 @@ local TWINK_DEFAULTS = {
 -- The Crafting tab's Advance page: which recipes the cheapest way up may use.
 local ADVANCE_DEFAULTS = {
 	learnedOnly = false, -- only what the character knows
-	buyRecipes = true,   -- also recipes taught by an item, counting the item's price
+	buyRecipes = false,  -- also recipes taught by an item not yet learned, counting the item's price
 	useHoldings = false, -- the account's own reagents, at what selling them would net
 	holdingsOwnOnly = false, -- of them, only this character's bags and bank
 	recoupAuction = false, -- count what the crafts bring back sold at auction,
@@ -474,6 +474,12 @@ local function InitSavedVariables()
 	db.options.hiddenDisenchantColumns = db.options.hiddenDisenchantColumns or {}
 	-- The Crafting tab's Advance page: which recipes, and its hidden columns.
 	db.options.advance = FillDefaults(db.options.advance or {}, ADVANCE_DEFAULTS)
+	-- Recipe items were bought by default until 2026-12-12, when the plan came to keep to
+	-- recipes known and a trainer's: once, a saved tick goes too.
+	if not db.options.advance.learnedDefault then
+		db.options.advance.buyRecipes = false
+		db.options.advance.learnedDefault = true
+	end
 	db.options.hiddenAdvanceColumns = db.options.hiddenAdvanceColumns or {}
 	-- The Twink tab: for whom, at what level, what to show, and its hidden columns.
 	db.options.twink = FillDefaults(db.options.twink or {}, TWINK_DEFAULTS)

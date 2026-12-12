@@ -66,6 +66,8 @@ house.usual = "700:10:14:0;702:4:14:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Advance, options = ns.Advance, ns.db.options
+eq(options.advance.buyRecipes, false, "recipe items not yet learned are left out until ticked: recipes known and a trainer's")
+options.advance.buyRecipes = true -- the plans below buy Pie's recipe item
 
 -- The chance of a point ------------------------------------------------------------------
 local roast = ns.Market:RecipeOfSpell(9102)
@@ -401,6 +403,14 @@ eq(roast.learnAt .. " " .. tostring(cake.notTaught), "5 nil", "a list not whole 
 ns.db.trainers = {}
 ns.Market:ApplyTrainers()
 eq(roast.learnAt .. " " .. tostring(roast.trainerFee), "10 nil", "no trainer seen: the data's level again")
+
+-- A tick saved before recipe items were left out by default goes, once; one ticked since stays.
+options.advance.buyRecipes, options.advance.learnedDefault = true, nil
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+eq(ns.db.options.advance.buyRecipes, false, "an old tick goes")
+ns.db.options.advance.buyRecipes = true
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+eq(ns.db.options.advance.buyRecipes, true, "a tick since stays")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
