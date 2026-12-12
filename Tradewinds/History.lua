@@ -1257,6 +1257,7 @@ local function BuildOptionsMenu(_, root)
 end
 
 local eventsFrame, ownOnly, viewDropdown
+local inset, frameOf, breakdownRows -- the list's inset, the window, and the rows made room for
 
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
@@ -1305,9 +1306,10 @@ local function Build(frame)
 	options:SetPoint("TOPRIGHT", -12, -32)
 	options:SetupMenu(BuildOptionsMenu)
 
-	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
+	inset, frameOf = CreateFrame("Frame", nil, page, "InsetFrameTemplate"), frame
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + ns.Trades.BREAKDOWN_HEIGHT + 4)
+	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + ns.Trades.BreakdownHeight(0) + 4)
+	breakdownRows = 0
 
 	local breakdownInset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	breakdownInset:SetPoint("TOPLEFT", inset, "BOTTOMLEFT", 0, -4)
@@ -1366,6 +1368,14 @@ function History:Refresh(resetScroll)
 	ownOnly:SetShown(not trades)
 	ns.Trades:SetShown(trades)
 	ns.Trades:RefreshBreakdown({ days = filter.days, search = search })
+	-- The breakdown has a row only for each way of trading tried: the list takes the rest.
+	local rows = ns.Trades:BreakdownRows()
+	if rows ~= breakdownRows then
+		breakdownRows = rows
+		inset:ClearAllPoints()
+		inset:SetPoint("TOPLEFT", frameOf.Inset, "TOPLEFT")
+		inset:SetPoint("BOTTOMRIGHT", frameOf, "BOTTOMRIGHT", -6, STATUS_HEIGHT + ns.Trades.BreakdownHeight(rows) + 4)
+	end
 	if trades then
 		ns.Trades:Refresh({ days = filter.days, search = search }, resetScroll)
 		return

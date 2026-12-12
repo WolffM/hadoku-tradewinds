@@ -404,12 +404,13 @@ says so.
 Under the list, a small table sums up each way of trading: crafting, Blackwater
 flips, speculation flips, disenchanting and profession leveling. Each row has its sales, how many made a profit,
 cost, return, lost deposits, profit, margin, and what is still held. Pointing at
-leveling's row also gives each profession's own. A sixth row,
+leveling's row also gives each profession's own. A last row,
 own stock, is what was sold with no cost known, gathered, looted or had before
 Tradewinds: its sales and their return are all gain, less the deposits lost listing
 it and the postage of mailing it, so the table has every lost deposit. Its profit is not in the bottom line's, which
 is the profit of what had a cost, unless own stock is clicked to list it alone. It
-follows the period and the search, never the options, so all six always show. It stays in the
+follows the period and the search, never the options. A way you have never traded
+by, sold, held or used, has no row, and the list above takes its room. It stays in the
 **Every event** view too. Click a row of it to list that way of trading alone, with the
 bottom line summing only it ("Crafting only"); click it again for them all. From
 **Every event**, the click opens the trades. Point at one for its money by kind,

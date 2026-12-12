@@ -153,7 +153,7 @@ local alchemy = leveling.professions.alchemy
 eq(("%s %d %d %d"):format(alchemy.name, alchemy.cost, alchemy.got, alchemy.heldCost), "Alchemy 408 2470 104",
 	"and by profession")
 eq(("%d %d %d"):format(by.crafted.sales, by.crafted.cost, by.crafted.profit), "1 100 185", "crafting keeps the rest")
-eq(by.disenchanted.sales, 0, "disenchanting has none of it")
+eq(by.disenchanted, nil, "disenchanting, with none of its own, is no row")
 
 -- The option hides it from the list.
 db.options.trades.leveling = false

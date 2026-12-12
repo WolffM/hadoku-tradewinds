@@ -214,7 +214,7 @@ eq(Trades:Breakdown({ days = 0, search = "" })[2].lost .. " " .. Trades:Breakdow
 -- Own stock: the 2 Oil O of no cost sold for 950 after the cut, all gain, less the Oil O's
 -- 20 and the Elixir E's 15 lost: 915. The breakdown's profits add up to the 2572 above
 -- and that 950.
-local stockSum = Trades:Breakdown({ days = 0, search = "" })[6]
+local stockSum = Trades:Breakdown({ days = 0, search = "" })[4]
 eq(stockSum.name .. " " .. stockSum.sales .. " " .. stockSum.got .. " " .. stockSum.lost .. " " .. stockSum.profit,
 	"Own stock 1 950 35 915", "own stock: its sales all gain, less its lost deposits")
 local profits = 0
@@ -244,15 +244,11 @@ end
 eq(Breakdown(), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 worth 855 / "
 	.. "Blackwater flip 1 up 1 cost 400 got 1140 lost 30 profit 710 held 1500 worth 1900 / "
 	.. "Speculation flip 1 up 1 cost 400 got 475 lost 0 profit 75 held 0 worth 0 / "
-	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
-	.. "Profession leveling 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
 	.. "Own stock 1 up 1 cost 0 got 950 lost 0 profit 950 held 0 worth 0",
-	"the breakdown: each way of trading on its own; own stock has no cost, so its sales are all gain")
+	"the breakdown: each way of trading tried, on its own; own stock has no cost, so its sales are all gain")
 eq(Breakdown(1), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 worth 855 / "
 	.. "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 / "
 	.. "Speculation flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
-	.. "Disenchanting 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
-	.. "Profession leveling 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
 	.. "Own stock 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
 local _, stockOnly = Trades:List({ days = 0, search = "", how = "stock" })
 eq(stockOnly.profit, 950, "own stock alone: its sales are its profit, as its row says")
@@ -365,14 +361,24 @@ local function BreakdownCells(index)
 	for column, cell in ipairs(breakdownBox.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(#breakdownBox.provider.list, 6, "four ways of trading, leveling, and own stock")
+eq(#breakdownBox.provider.list, 4, "the three ways of trading tried, and own stock")
+-- The list above ends where four rows of breakdown begin: 26 for the status line, the
+-- breakdown's height, and 4 between.
+local listBottom
+for _, frame in ipairs(Stub.frames) do
+	local points = frame.template == "InsetFrameTemplate" and frame.points
+	if points and points[2] and points[2][1] == "BOTTOMRIGHT" and points[2][5] == 26 + ns.Trades.BreakdownHeight(4) + 4 then
+		listBottom = points[2][5]
+	end
+end
+eq(listBottom, 26 + ns.Trades.BreakdownHeight(4) + 4, "the list takes the room of the ways not tried")
 eq(BreakdownCells(1), "Crafting | 1 | 1 | 4.1s | 22.8s | |cff808080-|r | 18.7s | 459% | 8.6s",
 	"a row: method, sales, up, cost, return, lost, profit, margin, holding")
 eq(BreakdownCells(2):match("^[^|]*"), "Blackwater flip ", "then Blackwater")
 eq(BreakdownCells(3):match("^[^|]*"), "Speculation flip ", "then speculation")
 local DASH = "|cff808080-|r"
 -- The 2 Oil O of no cost, 9s 50c after the cut, nothing lost: 9s 50c gained.
-eq(BreakdownCells(6), ("Own stock | 1 | 1 | %s | 9.5s | %s | 9.5s | %s | %s"):format(DASH, DASH, DASH, DASH),
+eq(BreakdownCells(4), ("Own stock | 1 | 1 | %s | 9.5s | %s | 9.5s | %s | %s"):format(DASH, DASH, DASH, DASH),
 	"own stock last: its sales and return, no cost or margin")
 breakdownBox.rows[2].scripts.OnEnter(breakdownBox.rows[2])
 -- Herb A's sale, as its row's tooltip has it: 710.
@@ -396,7 +402,7 @@ local views = Stub.FindByTemplate("WowStyle1DropdownTemplate", 3):GenerateMenu()
 Element("Every event", views).setSelected()
 local eventBox = Stub.FindByTemplate("WowScrollBoxList", 2)
 eq(db.options.history.view .. " " .. #eventBox.provider.list, "events 8", "every event, the craft among them")
-eq(#breakdownBox.provider.list, 6, "the breakdown shows there too")
+eq(#breakdownBox.provider.list, 4, "the breakdown shows there too")
 
 -- A click on a way of trading shows it alone, and opens the Trades view to do it.
 breakdownBox.rows[1].scripts.OnClick(breakdownBox.rows[1], "LeftButton")
@@ -407,7 +413,7 @@ eq(db.options.history.view .. " " .. #box.provider.list .. " " .. next(hows) .. 
 eq(breakdownBox.rows[1].Selected.shown and not breakdownBox.rows[2].Selected.shown, true, "and marks it")
 -- The crafted sale's 1872 and the batch held, with nothing lost: the Profit is the craft's alone.
 eq(TextContaining("Crafting only   |   Profit 0g 18s 72c") ~= nil, true, "the bottom line says so and sums it alone")
-eq(#breakdownBox.provider.list, 6, "the breakdown still has every way")
+eq(#breakdownBox.provider.list, 4, "the breakdown still has every way tried")
 breakdownBox.rows[1].scripts.OnClick(breakdownBox.rows[1], "LeftButton")
 eq(#box.provider.list .. " " .. tostring(breakdownBox.rows[1].Selected.shown), "7 false", "a second click shows them all again")
 Element("Trades", views).setSelected()

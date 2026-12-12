@@ -664,18 +664,26 @@ local function Settle(sum)
 	sum.margin = sum.cost > 0 and sum.profit / sum.cost or nil
 end
 
+-- Only the ways of trading the history has a trade of, sold, held or used, at any time:
+-- one not yet tried is no row.
 function Trades:Breakdown(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
+	local rows, tried = self:Replay(), {}
+	for _, row in ipairs(rows) do
+		tried[row.how] = true
+	end
 	local sums, byHow = {}, {}
 	for _, method in ipairs(METHODS) do
-		local sum = NewSum()
-		sum.how, sum.name, sum.icon, sum.about = method.how, method.name, method.icon, method.about
-		sums[#sums + 1], byHow[method.how] = sum, sum
+		if tried[method.how] then
+			local sum = NewSum()
+			sum.how, sum.name, sum.icon, sum.about = method.how, method.name, method.icon, method.about
+			sums[#sums + 1], byHow[method.how] = sum, sum
+		end
 	end
 	-- Leveling, also by profession: { profession, name, and the sums }.
-	local leveling = byHow[LEVELING]
+	local leveling = byHow[LEVELING] or {}
 	leveling.professions = {}
-	for _, row in ipairs(self:Replay()) do
+	for _, row in ipairs(rows) do
 		local sum = byHow[row.how]
 		if sum and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
 			Count(sum, row, since)
@@ -873,7 +881,10 @@ local BREAKDOWN_COLUMNS = {
 	{ key = "margin", label = "Margin", width = 64, tip = "Profit over cost." },
 	{ key = "heldWorth", label = "Holding", width = 60, tip = "Unsold, worth today after the cut." },
 }
-Trades.BREAKDOWN_HEIGHT = 4 + W.HEADER_HEIGHT + 2 + #METHODS * W.ROW_HEIGHT + 6
+-- The height of the breakdown with so many rows.
+function Trades.BreakdownHeight(rows)
+	return 4 + W.HEADER_HEIGHT + 2 + rows * W.ROW_HEIGHT + 6
+end
 
 local function FillBreakdownRow(cells, sum)
 	local costed = sum.how ~= STOCK
@@ -934,12 +945,28 @@ local function MethodName(how)
 	end
 end
 
+-- Rows the breakdown last showed.
+local shownRows = 0
+
 local function ShowBreakdown()
 	local sums = Trades:Breakdown(lastBreakdown)
 	if breakdown.sortKey then
 		Market:Sort(sums, breakdown.sortKey, breakdown.descending)
 	end
+	shownRows = #sums
+	local shown = false
+	for _, sum in ipairs(sums) do
+		shown = shown or sum.how == chosen
+	end
+	if not shown then
+		chosen = nil
+	end
 	breakdown:SetEntries(sums)
+end
+
+-- Rows the breakdown shows now, for the History tab to make room for.
+function Trades:BreakdownRows()
+	return shownRows
 end
 
 -- The History tab builds it under its list, for both of its views.
