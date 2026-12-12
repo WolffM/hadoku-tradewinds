@@ -208,6 +208,15 @@ agent needs that those do not say.
   `learnAt` given. What crafts bring back (`Advance.Recoup`) counts the auction house
   for at most a week of the house's sold per day (`SALE_DAYS`), searching again with
   how many each recipe makes.
+- **A recipe's tools are the game's `SpellTotems`, and the plan buys each once.**
+  `build_sources.py` writes, per recipe, the items serving each tool it needs: an item
+  of the same `TotemCategory` type whose mask covers the one asked for, as the client
+  matches them (a Gnomish Army Knife, 127, is an Arclight Spanner, 1). Advance charges a
+  tool at the first step needing it, nothing when the account's holdings in the house
+  have one, and keeps a recipe whose tool has no price in the plan at no cost. The user
+  found a plan with Flying Tiger Goggles and no spanner on 2026-12-12. Which items serve
+  is checked against the tables only; that holding one in another character's bank counts
+  (it must be mailed) is a choice, not the game's.
 - **Leveling is what a run of crafts that raised its skill made, unseen in the game.**
   `History.lua` reads each profession's rank (`GetProfessionInfo`, as the game's profession
   book does) when a craft is noted and on `SKILL_LINES_CHANGED` (its rank bar's event), and
@@ -235,8 +244,8 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_tooltip.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
 `tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
-`tests/test_auction.lua`, `tests/test_minimap.lua`, `tests/test_advance.lua` and
-`tests/test_leveling.lua` are
+`tests/test_auction.lua`, `tests/test_minimap.lua`, `tests/test_advance.lua`,
+`tests/test_leveling.lua` and `tests/test_tools.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

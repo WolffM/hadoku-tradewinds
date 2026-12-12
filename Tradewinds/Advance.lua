@@ -1,7 +1,8 @@
 -- The Crafting tab's Advance page: the cheapest way to level a profession at today's
 -- prices. A craft gives a point for sure while its recipe is orange; from yellow to grey
 -- the chance falls evenly to nothing, the classic rule. Each point costs a craft's
--- reagents over that chance, and a recipe an item teaches costs the item once.
+-- reagents over that chance, and a recipe an item teaches costs the item once, as does a
+-- tool a recipe needs in the bags (an Arclight Spanner), for every recipe that needs it.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, ShortMoney, DASH = W.Money, W.ShortMoney, W.DASH
@@ -20,6 +21,7 @@ local TIE = 0.01
 local STEP = 1
 local NO_RECIPE = "No usable recipe"
 local LEARN_LABEL = { auction = "AH", vendor = "Vendor", craft = "Crafted" }
+local TOOL_FROM = { auction = "at auction", vendor = "from a vendor", craft = "crafted" }
 
 ------------------------------------------------------------------------
 -- The plan
@@ -114,8 +116,55 @@ function Advance.Recoup(recipe, options, units)
 	return rest * made, restWay
 end
 
+-- Whether the account has one of the items that serve as a tool: in this character's bags
+-- or bank, or, without ownOnly, anywhere its holdings in this house are.
+local function HasTool(serving, ownOnly)
+	local mine = ns.db.holdings.characters[UnitGUID("player")] or {}
+	local houseKey = not ownOnly and ns.Holdings:House()
+	local all = houseKey and ns.Holdings:Held(houseKey) or {}
+	for _, itemID in ipairs(serving) do
+		if (mine.bags and mine.bags[itemID] or 0) + (mine.bank and mine.bank[itemID] or 0) + (all[itemID] or 0) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- The tools a recipe needs that the account does not have: { key (the item named for the
+-- tool), item, price (nil when none has one), source } each, one table for each tool, so
+-- the recipes that need it share it. tools: key -> that table, filled as recipes ask.
+local function ToolsNeeded(recipe, ownOnly, tools)
+	local needed = {}
+	for _, serving in ipairs(recipe.tools or {}) do
+		local key = serving[1]
+		if tools[key] == nil then
+			local tool = false
+			if not HasTool(serving, ownOnly) then
+				tool = Market:ToolCost(serving, recipe.profession)
+				tool.key = key
+			end
+			tools[key] = tool
+		end
+		if tools[key] then
+			needed[#needed + 1] = tools[key]
+		end
+	end
+	return needed
+end
+
+-- What the tools of a candidate cost that are not owned yet.
+local function ToolCost(candidate, owned)
+	local cost = 0
+	for _, tool in ipairs(candidate.tools or {}) do
+		if not owned[tool.key] then
+			cost = cost + (tool.price or 0)
+		end
+	end
+	return cost
+end
+
 function Advance:Candidates(profession, options, priced, planned)
-	local found = {}
+	local found, tools = {}, {}
 	for _, recipe in ipairs(Market:ProfessionRecipes(profession)) do
 		if recipe.learnAt and recipe.yellow and recipe.grey and not recipe.cooldown
 			and (not recipe.notTaught or KnownHere(recipe.spell)) then
@@ -138,6 +187,7 @@ function Advance:Candidates(profession, options, priced, planned)
 					buy = buy, known = known, taught = taught or nil,
 					fee = not known and not taught and recipe.trainerFee or nil,
 					learn = taught and taught.price or not known and recipe.trainerFee or 0,
+					tools = ToolsNeeded(recipe, options.holdingsOwnOnly, tools),
 					usual = Market:CraftCost(recipe, true) }
 			end
 		end
@@ -213,7 +263,7 @@ local function Split(steps, held)
 		if not candidate then
 			parts[#parts + 1] = step
 		else
-			local recipe, part, learn = candidate.recipe, nil, step.learn
+			local recipe, part, learn, tools = candidate.recipe, nil, step.learn, step.tools or {}
 			for skill = step.from, step.to - 1 do
 				local crafts = 1 / Chance(recipe, skill)
 				local covered, used = {}, {}
@@ -228,8 +278,8 @@ local function Split(steps, held)
 				local key = table.concat(covered, ",")
 				if not part or part.key ~= key then
 					part = { from = skill, to = skill + 1, candidate = candidate, key = key, crafts = 0, used = {},
-						learn = learn }
-					learn = 0
+						learn = learn, tools = tools }
+					learn, tools = 0, {}
 					parts[#parts + 1] = part
 				end
 				part.to, part.crafts = skill + 1, part.crafts + crafts
@@ -257,7 +307,11 @@ local function Split(steps, held)
 			local gross = cost / part.crafts
 			local back = math.min(part.candidate.recoup or 0, gross)
 			part.each, part.back = gross - back, back * part.crafts
-			part.cost = part.each * part.crafts + part.learn
+			part.toolCost = 0
+			for _, tool in ipairs(part.tools) do
+				part.toolCost = part.toolCost + (tool.price or 0)
+			end
+			part.cost = part.each * part.crafts + part.learn + part.toolCost
 			part.key, part.used = nil, nil
 		end
 	end
@@ -291,7 +345,7 @@ end
 -- cost[s] is the least that reaches skill s. A candidate's steps end anywhere in its
 -- window, so for each one the search keeps the best place to have started it: the least of
 -- cost[s] less what its points cost up to s. Every skill point is looked at once per
--- candidate. A recipe in owned costs nothing more to learn.
+-- candidate. A recipe in owned costs nothing more to learn, a tool in owned nothing more to get.
 local function Search(candidates, from, to, owned)
 	local cost, start, via = { [from] = 0 }, {}, {}
 	local sum, best, bestAt = {}, {}, {}
@@ -308,7 +362,7 @@ local function Search(candidates, from, to, owned)
 					best[index], bestAt[index] = here - sum[index], skill
 				end
 				sum[index] = sum[index] + (candidate.each + TIE) / chance
-				local learn = owned[candidate] and 0 or candidate.learn
+				local learn = (owned[candidate] and 0 or candidate.learn) + ToolCost(candidate, owned)
 				local total = best[index] + learn + STEP + sum[index]
 				if total < cost[skill + 1] then
 					cost[skill + 1], start[skill + 1], via[skill + 1] = total, bestAt[index], candidate
@@ -320,8 +374,9 @@ local function Search(candidates, from, to, owned)
 end
 
 -- The steps the search found, in order: { from, to, candidate (nil where no priced recipe
--- gives a point), crafts expected, learn: the recipe item bought at this step, cost }. A
--- recipe used twice in a row is one step; one used again later is bought only the first time.
+-- gives a point), crafts expected, learn: the recipe item bought at this step, tools: those
+-- got at this step, toolCost, cost }. A recipe used twice in a row is one step; one used again
+-- later is bought only the first time, and a tool only for the first step that needs it.
 local function Steps(start, via, from, to)
 	local steps = {}
 	local skill = to
@@ -341,7 +396,14 @@ local function Steps(start, via, from, to)
 		if candidate then
 			step.crafts = Crafts(candidate.recipe, step.from, step.to)
 			step.learn = not bought[candidate] and candidate.learn or 0
-			step.cost = step.crafts * candidate.each + step.learn
+			step.tools, step.toolCost = {}, 0
+			for _, tool in ipairs(candidate.tools or {}) do
+				if not bought[tool.key] then
+					step.tools[#step.tools + 1], step.toolCost = tool, step.toolCost + (tool.price or 0)
+					bought[tool.key] = true
+				end
+			end
+			step.cost = step.crafts * candidate.each + step.learn + step.toolCost
 			step.back = step.crafts * (candidate.gross - candidate.each)
 			bought[candidate] = true
 		end
@@ -363,9 +425,9 @@ local function Cost(steps)
 end
 
 -- The cheapest way from one skill to another: the steps in order (see Steps). The search
--- counts a recipe's price each time a step begins with it; one used again after another is
--- bought once, so the search runs again with what the plan buys already owned, while that
--- finds a cheaper way.
+-- counts a recipe's price, and its tools', each time a step begins with it; one used again
+-- after another is bought once, so the search runs again with what the plan buys already
+-- owned, while that finds a cheaper way.
 function Advance:Plan(candidates, from, to)
 	local owned = {}
 	local function Find()
@@ -378,6 +440,11 @@ function Advance:Plan(candidates, from, to)
 		for _, step in ipairs(steps) do
 			if step.candidate and step.candidate.learn > 0 and not owned[step.candidate] then
 				owned[step.candidate], more = true, true
+			end
+			for _, tool in ipairs(step.candidate and step.candidate.tools or {}) do
+				if (tool.price or 0) > 0 and not owned[tool.key] then
+					owned[tool.key], more = true, true
+				end
 			end
 		end
 		if not more then
@@ -452,14 +519,20 @@ function Advance:Entries(steps)
 			local recipe = candidate.recipe
 			total = total + step.cost
 			local sell = Market:AuctionPrice(recipe.product)
-			entry.recipe, entry.name, entry.station = recipe, recipe.name, recipe.station
+			entry.recipe, entry.name = recipe, recipe.name
+			local needs = { recipe.station }
+			for _, serving in ipairs(recipe.tools or {}) do
+				needs[#needs + 1] = Market:ItemName(serving[1])
+			end
+			entry.needs = #needs > 0 and table.concat(needs, ", ") or nil
 			entry.crafts, entry.each, entry.cost, entry.total = step.crafts, step.each or candidate.each, step.cost, total
 			entry.yours = 0
 			for _, units in pairs(step.held or {}) do
 				entry.yours = entry.yours + units
 			end
 			entry.yours = entry.yours > 0 and entry.yours or nil
-			entry.learn = step.learn > 0 and step.learn or nil
+			local learn = step.learn + (step.toolCost or 0)
+			entry.learn = learn > 0 and learn or nil
 			entry.learnFrom = candidate.known and "Known" or recipe.starter and "Starter"
 				or candidate.taught and LEARN_LABEL[candidate.taught.source] or "Trainer"
 			entry.vsUsual = VsUsual(candidate.buy, candidate.usual)
@@ -603,6 +676,11 @@ function Advance:Shopping(steps)
 			if step.learn > 0 and candidate.taught then
 				Add(candidate.taught.item, 1)
 			end
+			for _, tool in ipairs(step.tools or {}) do
+				if tool.source == "auction" then
+					Add(tool.item, 1)
+				end
+			end
 			local crafts = math.ceil(step.crafts - 1e-9)
 			for _, reagent in ipairs(candidate.recipe.reagents) do
 				local item = reagent[1]
@@ -644,13 +722,13 @@ local COLUMNS = {
 		tip = "Reagents now against their usual prices. Red: a dear time to level on this." },
 	{ key = "yours", label = "Yours", width = 44,
 		tip = "Your own mats this step uses (Use holdings). A step splits where they run out." },
-	{ key = "learn", label = "Learn", width = 52, tip = "The recipe item or the trainer's fee, if one must be paid." },
-	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe." },
+	{ key = "learn", label = "Learn", width = 52, tip = "The recipe or trainer's fee, and any tool to get." },
+	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe and tools." },
 	{ key = "total", label = "Total", width = 64, tip = "Running total." },
 	{ key = "sell", label = "Sells for", width = 58, tip = "Auction price of one craft." },
 	{ key = "learnFrom", label = "From", width = 56,
 		tip = "Known; Starter, which comes with the profession; Trainer (its fee counted once you open the trainer); or where to buy the recipe item." },
-	{ key = "station", label = "Station", width = 90, tip = "Where it's made, if anywhere." },
+	{ key = "needs", label = "Needs", width = 90, tip = "A station or tool it needs." },
 }
 
 local function ChanceText(first, last)
@@ -685,7 +763,7 @@ local function FillRow(cells, entry)
 	cells[10]:SetText(ShortMoney(entry.total))
 	cells[11]:SetText(ShortMoney(entry.sell))
 	cells[12]:SetText(entry.learnFrom)
-	cells[13]:SetText(entry.station or DASH)
+	cells[13]:SetText(entry.needs or DASH)
 end
 
 local function Line(text)
@@ -740,6 +818,22 @@ local function ShowTooltip(row, entry)
 			if skill then
 				Line(("Disenchanting it needs Enchanting %d"):format(skill))
 			end
+		end
+	end
+	for _, serving in ipairs(recipe.tools or {}) do
+		local name, got, had = Market:ItemName(serving[1]), nil, true
+		for _, tool in ipairs(step.tools or {}) do
+			got = tool.key == serving[1] and tool or got
+		end
+		for _, tool in ipairs(candidate.tools or {}) do
+			had = had and tool.key ~= serving[1]
+		end
+		if got and got.price then
+			Line(("Tool: %s, %s %s"):format(Market:ItemName(got.item), Money(got.price), TOOL_FROM[got.source]))
+		elseif got then
+			Line(("Tool: %s, no price; get one first"):format(name))
+		else
+			Line(("Tool: %s, %s"):format(name, had and "yours" or "got for an earlier step"))
 		end
 	end
 	if candidate.known then

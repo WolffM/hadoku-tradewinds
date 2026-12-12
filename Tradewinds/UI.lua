@@ -612,6 +612,13 @@ local function UpdateDetail()
 	if recipe.station then
 		info[#info + 1] = ("Made at: %s"):format(recipe.station)
 	end
+	if recipe.tools then
+		local names = {}
+		for index, serving in ipairs(recipe.tools) do
+			names[index] = Market:ItemName(serving[1])
+		end
+		info[#info + 1] = ("Tools: %s"):format(table.concat(names, ", "))
+	end
 	if recipe.cooldown then
 		local hours = recipe.cooldown / 3600
 		info[#info + 1] = hours < 48 and ("Cooldown: %d |4hour:hours;"):format(math.floor(hours + 0.5))

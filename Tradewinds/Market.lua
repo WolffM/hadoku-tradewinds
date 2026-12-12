@@ -58,6 +58,9 @@ local starters = Tradewinds_Sources and Tradewinds_Sources.starters or {}
 local stationOf = Tradewinds_Sources and Tradewinds_Sources.stations or {}
 -- Seconds before a recipe can be made again, by spell: Transmute: Iron to Gold, an hour.
 local cooldownOf = Tradewinds_Sources and Tradewinds_Sources.cooldowns or {}
+-- The tools a recipe needs in the bags, by spell: for each, the items that serve as it, the
+-- one named for it first. Flying Tiger Goggles: an Arclight Spanner or a Gnomish Army Knife.
+local toolsOf = Tradewinds_Sources and Tradewinds_Sources.tools or {}
 
 ------------------------------------------------------------------------
 -- Recipes
@@ -96,6 +99,7 @@ for index, row in ipairs(data.recipes) do
 	}
 	recipe.station = recipe.spell and stationOf[recipe.spell]
 	recipe.cooldown = recipe.spell and cooldownOf[recipe.spell]
+	recipe.tools = recipe.spell and toolsOf[recipe.spell]
 	recipe.starter = recipe.spell ~= nil and starters[recipe.spell] ~= nil
 	recipe.learnAt = recipe.spell and starters[recipe.spell] or recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
@@ -694,6 +698,30 @@ end
 -- usual: at the usual prices (see UnitCost).
 function Market:CraftCost(recipe, usual)
 	return CraftCost(recipe, 0, usual)
+end
+
+-- The cheapest way to one of the items that serve as a tool: { item, price, source
+-- ("auction", "vendor" or "craft", by a recipe of the profession) }; price is nil when none
+-- of them has one.
+function Market:ToolCost(serving, profession)
+	local best = { item = serving[1] }
+	for _, itemID in ipairs(serving) do
+		local price, source = self:AuctionPrice(itemID), "auction"
+		local vendor = ns.GetVendorBuyPrice(itemID)
+		if vendor and (not price or vendor <= price) then
+			price, source = vendor, "vendor"
+		end
+		for _, recipe in ipairs(recipesByProduct[itemID] or {}) do
+			local crafted = recipe.profession == profession and CraftCost(recipe, 0)
+			if crafted and (not price or crafted / recipe.made < price) then
+				price, source = crafted / recipe.made, "craft"
+			end
+		end
+		if price and (not best.price or price < best.price) then
+			best = { item = itemID, price = price, source = source }
+		end
+	end
+	return best
 end
 
 -- Every recipe of a profession, in the data's order.

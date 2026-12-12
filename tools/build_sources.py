@@ -115,6 +115,42 @@ def stations_of(requirements, focus_objects, spells):
     return stations
 
 
+def tools_of(totems, categories, items, spells):
+    """The tools each recipe needs kept in the bags, by spell: a list with, for each tool, the
+    items that serve as it, the one named for it first. totems: rows of SpellTotems, a tool
+    category (RequiredTotemCategoryID) or an item (Totem) asked for; categories: rows of
+    TotemCategory; items: rows of ItemSparse, whose TotemCategoryID is the tool an item is.
+    An item serves a category of its own type whose mask its own covers, as the game has it:
+    a Gnomish Army Knife (127) is an Arclight Spanner (1) and a Blacksmith Hammer (4), a Runed
+    Arcanite Rod (31) a Runed Copper Rod (1). Recipes needing none are left out."""
+    kind = {int(row["ID"]): (int(row["TotemCategoryType"]), int(row["TotemCategoryMask"])) for row in categories}
+    serving = {}
+    for row in items:
+        category = int(row["TotemCategoryID"] or 0)
+        if category in kind:
+            serving.setdefault(category, []).append(int(row["ID"]))
+
+    def serves(category):
+        wanted_type, wanted = kind[category]
+        exact = sorted(serving.get(category, []))
+        wider = sorted(item for other, (other_type, mask) in kind.items() if other != category
+                       and other_type == wanted_type and mask & wanted == wanted for item in serving.get(other, []))
+        return exact + wider
+
+    tools = {}
+    for row in totems:
+        spell = int(row["SpellID"])
+        if spell not in spells:
+            continue
+        needs = [serves(int(row[f"RequiredTotemCategoryID_{n}"])) for n in (0, 1)
+                 if int(row[f"RequiredTotemCategoryID_{n}"] or 0) in kind]
+        needs += [[int(row[f"Totem_{n}"])] for n in (0, 1) if int(row[f"Totem_{n}"] or 0)]
+        needs = [items_serving for items_serving in needs if items_serving]
+        if needs:
+            tools[spell] = needs
+    return tools
+
+
 def starters_of(abilities, spells):
     """The recipes the game teaches with the profession, by spell: skill -> the skill they
     come at. abilities: rows of SkillLineAbility, where AcquireMethod 1 is learned on reaching
@@ -382,7 +418,7 @@ def no_disenchant_of(items, sparse, loot):
 
 
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
-           no_disenchant=None, starters=None):
+           no_disenchant=None, starters=None, tools=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -407,6 +443,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += [f"  [{spell}]={skill}," for spell, skill in sorted((starters or {}).items())]
     out += ["},", "-- Recipes made at a station: spell -> the station, from the game's tables.", "stations = {"]
     out += [f"  [{spell}]={lua_value(name)}," for spell, name in sorted((stations or {}).items())]
+    out += ["},", "-- Recipes needing tools in the bags: spell -> for each tool, the items that serve as it,",
+            "-- from the game's tables.", "tools = {"]
+    out += [f"  [{spell}]={lua_value(needs)}," for spell, needs in sorted((tools or {}).items())]
     out += ["},", "-- Recipes with a cooldown: spell -> seconds, from the game's tables.", "cooldowns = {"]
     out += [f"  [{spell}]={seconds}," for spell, seconds in sorted((cooldowns or {}).items())]
     out += ["},", "-- Craftsman's Writs: writ item -> the item and count its quest asks for, the quest, the",
@@ -451,6 +490,9 @@ def main():
     stations = stations_of(wago_table(cache_dir, "SpellCastingRequirements", builds["forever"]),
                            wago_table(cache_dir, "SpellFocusObject", builds["forever"]), spells)
     cooldowns = cooldowns_of(wago_table(cache_dir, "SpellCooldowns", builds["forever"]), spells)
+    tools = tools_of(wago_table(cache_dir, "SpellTotems", builds["forever"]),
+                     wago_table(cache_dir, "TotemCategory", builds["forever"]),
+                     wago_table(cache_dir, "ItemSparse", builds["forever"]), spells)
     starters = starters_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]), trainer_spells)
     # Writs are told by name, from the item names the price updater keeps.
     item_names = {int(item): meta[0] for item, meta in update_prices.read_json(cache_dir / "items.json", {}).items() if meta}
@@ -464,7 +506,7 @@ def main():
                                    wago_table(cache_dir, "ItemDisenchantLoot", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
-                                      no_disenchant, starters))
+                                      no_disenchant, starters, tools))
 
     kinds = {}
     for sources in items.values():
@@ -473,7 +515,8 @@ def main():
     print(f"{len(items)} of {len(item_ids)} recipe items have a source ({summary}); "
           f"learn level for {len(learn_at)} of {len(trainer_spells)} trainer recipes, "
           f"{len(starters)} of them come with the profession; "
-          f"{len(stations)} of {len(recipes)} recipes need a station, {len(cooldowns)} have a cooldown; "
+          f"{len(stations)} of {len(recipes)} recipes need a station, {len(tools)} a tool, "
+          f"{len(cooldowns)} have a cooldown; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted -> {args.out}")
     return 0

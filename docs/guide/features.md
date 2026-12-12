@@ -51,7 +51,7 @@ Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom, and again to close it: the list
 has the whole window until a recipe is chosen. The breakdown has each reagent with its price and
 where that price comes from, the cut, the station it is made
-at, its cooldown if it has one, and the item that teaches the recipe. Shift-click a row to link the item in chat.
+at, the tools it needs in the bags, its cooldown if it has one, and the item that teaches the recipe. Shift-click a row to link the item in chat.
 Right-click it to put its reagents on the shopping list (see
 [Shopping and Selling](#shopping-and-selling)); right-click a reagent in the
 breakdown for that reagent alone, as many as one craft takes, or the recipe item for it.
@@ -98,8 +98,15 @@ another, remembered per profession.
 A craft gives a point for sure while its recipe is orange; from yellow to grey
 the chance falls evenly to nothing, the classic game's rule. So each point costs
 a craft's reagents over its chance, and a recipe an item teaches costs the item,
-once, however often the plan comes back to it. Tradewinds weighs every recipe at
-every skill and lists the cheapest way through as steps:
+once, however often the plan comes back to it. So does a tool a recipe needs in
+your bags, such as the Arclight Spanner for Flying Tiger Goggles: once, at the
+first step that needs it, for every recipe after that needs it too. Any item that
+serves counts, as in the game (a Gnomish Army Knife is a spanner and a hammer),
+and one your characters in this house already hold costs nothing. It costs the
+cheapest of the auction, a vendor seen selling it, or crafting it in the same
+profession; a tool nobody lists still shows, at no cost, so the plan never
+leaves it out. Tradewinds weighs every recipe at every skill and lists the
+cheapest way through as steps:
 
 | Column    | What it is                                                                 |
 | --------- | -------------------------------------------------------------------------- |
@@ -110,12 +117,12 @@ every skill and lists the cheapest way through as steps:
 | Each      | Reagents of one craft, priced as on Profit                                 |
 | vs usual  | Those reagents now against their usual prices: red when dear               |
 | Yours     | How many of your own mats the step uses, with Use holdings                 |
-| Learn     | The recipe item, where one must be bought                                  |
-| Cost      | Crafts times reagents, plus the recipe item                                |
+| Learn     | The recipe item, where one must be bought, and any tool to get             |
+| Cost      | Crafts times reagents, plus the recipe item and tools                      |
 | Total     | Running total                                                              |
 | Sells for | What one craft sells for, if you sell what you make                        |
 | From      | Known, Starter (comes with the profession), Trainer, or where the recipe item is bought (AH, Vendor) |
-| Station   | What it is made at, if anything                                            |
+| Needs     | What it is made at, and the tools it needs in the bags                     |
 
 The bottom line gives the whole way's cost and crafts, and its reagents against
 the same crafts at their usual prices: "+17% vs usual" says this is a dear time
@@ -137,7 +144,7 @@ Earthroot: Siegfried's bank 60". It takes from the nearest first: your bags,
 your bank, the account bank, then your other characters in this house. Click it
 to put the list in chat. Under Options, **Only this character's bags and bank**
 leaves out the account bank and your other characters. Point at a step for its
-reagents in all; right-click it to put them, and its recipe item, on the
+reagents in all, and its tools; right-click it to put them, its recipe item and any tool bought at auction, on the
 shopping list, or click **Shop all** for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your
 character knows, whether to buy recipe items, and whether a reagent you could

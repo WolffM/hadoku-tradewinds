@@ -87,6 +87,36 @@ class Sources(unittest.TestCase):
                                     1_800_000_000, starters={3275: 1})
         self.assertIn("starters = {\n  [3275]=1,\n},", text)
 
+    def test_tools_by_spell(self):
+        # Flying Tiger Goggles (3934) need an Arclight Spanner (category 14), which a Gnomish
+        # Army Knife (127) also is; Copper Chain Belt (2661) a Blacksmith Hammer (162), and
+        # Enchant Bracer - Minor Health (7418) a Runed Copper Rod (373), which a Runed Silver Rod
+        # (374, mask 3) covers. A Totem item is asked for by itself. Linen Bandage (3275) needs
+        # none; 9999 is no recipe's spell.
+        totems = [
+            {"SpellID": "3934", "RequiredTotemCategoryID_0": "0", "RequiredTotemCategoryID_1": "14", "Totem_0": "0", "Totem_1": "0"},
+            {"SpellID": "2661", "RequiredTotemCategoryID_0": "162", "RequiredTotemCategoryID_1": "0", "Totem_0": "0", "Totem_1": "0"},
+            {"SpellID": "7418", "RequiredTotemCategoryID_0": "373", "RequiredTotemCategoryID_1": "0", "Totem_0": "0", "Totem_1": "0"},
+            {"SpellID": "3275", "RequiredTotemCategoryID_0": "0", "RequiredTotemCategoryID_1": "0", "Totem_0": "0", "Totem_1": "0"},
+            {"SpellID": "2550", "RequiredTotemCategoryID_0": "0", "RequiredTotemCategoryID_1": "0", "Totem_0": "4471", "Totem_1": "0"},
+            {"SpellID": "9999", "RequiredTotemCategoryID_0": "14", "RequiredTotemCategoryID_1": "0", "Totem_0": "0", "Totem_1": "0"},
+        ]
+        categories = [{"ID": "14", "TotemCategoryType": "24", "TotemCategoryMask": "1"},
+                      {"ID": "162", "TotemCategoryType": "24", "TotemCategoryMask": "4"},
+                      {"ID": "161", "TotemCategoryType": "24", "TotemCategoryMask": "127"},
+                      {"ID": "373", "TotemCategoryType": "3", "TotemCategoryMask": "1"},
+                      {"ID": "374", "TotemCategoryType": "3", "TotemCategoryMask": "3"}]
+        items = [{"ID": "6219", "TotemCategoryID": "14"}, {"ID": "260811", "TotemCategoryID": "161"},
+                 {"ID": "5956", "TotemCategoryID": "162"}, {"ID": "285280", "TotemCategoryID": "162"},
+                 {"ID": "6218", "TotemCategoryID": "373"}, {"ID": "6339", "TotemCategoryID": "374"},
+                 {"ID": "2589", "TotemCategoryID": "0"}]
+        self.assertEqual(build_sources.tools_of(totems, categories, items, {3934, 2661, 7418, 3275, 2550}),
+                         {3934: [[6219, 260811]], 2661: [[5956, 285280, 260811]], 7418: [[6218, 6339]],
+                          2550: [[4471]]})
+        text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
+                                    1_800_000_000, tools={3934: [[6219, 260811]]})
+        self.assertIn("tools = {\n  [3934]={{6219,260811}},\n},", text)
+
     def test_cooldowns_by_spell(self):
         # Iron to Gold (11479): an hour. Arcanite (17187): its category's 47 hours. 2330 has
         # none, and 9999 is not a recipe's spell.
