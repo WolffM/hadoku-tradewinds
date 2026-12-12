@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Selling** moves on to the next item in the list once all of one is posted,
+  not back to the top.
 - **Shopping** takes a quantity for anything sold by the auction, not only for
   commodities: the cheapest auctions holding it are marked, and each click of
   Buyout buys the next of them.

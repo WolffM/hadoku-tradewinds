@@ -109,12 +109,32 @@ local function BagValue(item, key)
 	end
 end
 
+-- Where the item chosen stood in the bags' list when last shown: once all of it is posted,
+-- the one after it, now there, is chosen next.
+local chosenAt, lastShown = 1, {}
+
+-- Notes where the item chosen stands in the list as shown.
+local function NoteChosenAt()
+	for index, item in ipairs(lastShown) do
+		if item.key == selectedKey then
+			chosenAt = index
+		end
+	end
+end
+
+-- The item now where the one chosen stood, or the last when it stood last.
+local function NextAfterChosen(shown)
+	return shown[math.min(chosenAt, #shown)]
+end
+
 local function ShowBags()
 	local shown = {}
 	for _, item in pairs(items) do
 		shown[#shown + 1] = item
 	end
 	W.Sort(bagList, shown, BagValue)
+	lastShown = shown
+	NoteChosenAt()
 	bagList:SetEntries(shown)
 	bagList:SetMessage(#shown == 0 and "Nothing in your bags can be auctioned." or nil)
 	return shown
@@ -334,6 +354,7 @@ end
 
 local function Select(item)
 	selectedKey = item and item.key
+	NoteChosenAt()
 	costs = item and ns.Holdings.Costs() or {}
 	listings, priceTouched = {}, false
 	quantityBox:SetText(item and tostring(C_AuctionHouse.GetAvailablePostCount(item.location)) or "")
@@ -443,7 +464,7 @@ local function Posted()
 		priceTouched = false
 		Select(Selected())
 	else
-		Select(shown[1])
+		Select(NextAfterChosen(shown))
 	end
 end
 
@@ -669,7 +690,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ReadBags()
 		local shown = ShowBags()
 		if not posting and item and not Selected() then
-			Select(shown[1])
+			Select(NextAfterChosen(shown))
 		end
 	end
 end)

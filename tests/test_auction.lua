@@ -460,10 +460,12 @@ eq(#Stub.posts .. " " .. Printed(), posts .. " |cffffd100Tradewinds|r the deposi
 	"a deposit you cannot pay is not sent")
 Stub.money = 1000000
 
--- Sold out of Herb A: the next is chosen.
+-- Sold out of Herb A, second now that the house's 150 prices it (25 x 150 = 37s 50c, under the
+-- recipe's 70s): the one after it, Oil O, is chosen, not the first.
+eq(Rows(bagBox), "Recipe: Elixir E | 1 | 70s | 70s / Herb A | 25 | 1.5s | 37.5s / Oil O | 3 | 5s | 15s", "Herb A second")
 Stub.containers[0][1], Stub.containers[0][3] = false, false
 Stub.Fire("BAG_UPDATE_DELAYED")
-eq(LastSent(), "search 555", "the item gone from the bags, the next is chosen")
+eq(LastSent(), "search 103", "the item gone from the bags, the one after it is chosen")
 -- Gear the game asks for by its sell search, across item levels, as its own sell frame does.
 Stub.isEquipment[555] = true
 Stub.Fire("BAG_UPDATE_DELAYED")
@@ -506,6 +508,25 @@ AuctionHouseFrame:SetDisplayMode("sell")
 Stub.frameTime = 2
 AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(0, 2))
 eq(page:IsShown(), false, "on the game's own sell frame, it stays there")
+
+-- All of one posted that is not the first: the one after it is chosen, not the first again.
+-- The recipe is back, before Herb A (20 at 1.5s) and Oil O.
+Stub.containers[0][7] = Stub.Slot(555, 1)
+Click(sellingTab)
+eq(Rows(bagBox), "Recipe: Elixir E | 1 | 70s | 70s / Herb A | 20 | 1.5s | 30s / Oil O | 3 | 5s | 15s", "three in the bags")
+Click(bagBox.rows[2])
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+Click(postButton)
+Stub.containers[0][1] = false
+Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 4)
+eq(Printed() .. " " .. LastSent(), "|cffffd100Tradewinds|r posted 20 Herb A at 0g 1s 49c each. search 103",
+	"all of Herb A posted: Oil O, now second, is chosen")
+-- The last sold out: the one now last.
+for slot, contents in pairs(Stub.containers[0]) do
+	if contents and contents.itemID == 103 then Stub.containers[0][slot] = false end
+end
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(LastSent(), "search 555", "the last gone: the one now last, the recipe")
 
 ------------------------------------------------------------------------
 -- Cancelling
