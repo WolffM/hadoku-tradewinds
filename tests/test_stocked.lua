@@ -115,7 +115,8 @@ for _, row in ipairs(rows) do
 end
 eq(#used, 1, "the crate's goods are used")
 eq(used[1].how .. " " .. used[1].units .. " " .. used[1].cost .. " " .. used[1].crate,
-	"flip 10 27000 Waylaid Crate: Artisan Ingots", "off the newest lot: the ten bought at 27s, 2g 70s")
+	"stock 10 27000 Waylaid Crate: Artisan Ingots",
+	"off the newest lot: the ten bought at 27s, 2g 70s; bought and used, so own stock, not speculation")
 eq(#sold, 1, "one sale")
 -- 2755 got against the transmute's 1200: 1555 profit. Oldest first without the crate, it
 -- would have been a bought bar at 2700, and a loss of 145.

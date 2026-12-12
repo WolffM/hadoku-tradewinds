@@ -373,7 +373,9 @@ How you came by the units decides what they cost:
 - **Own stock**: gathered, looted, or had before Tradewinds kept track. Nobody
   knows what it cost, so its row shows what it sold for and no profit; its
   tooltip, and its row in the table under the list, count the sale as gain, less
-  the deposits and postage lost on it.
+  the deposits and postage lost on it. What you bought and then used yourself
+  is own stock too, not Speculation or Blackwater, since it was never traded;
+  its row keeps what you paid.
 
 Units are matched oldest first, the way they came in. A sale is also charged the
 deposits that earlier listings of the item lost when they expired or were
@@ -392,7 +394,8 @@ above the usual is often a few listings nobody buys. The tooltip has both, and
 the trend. What of it you have up for auction now says **Listed** instead, in a
 row of its own, valued the same way. **Used** is what
 the account no longer has in any bag, bank or open auction it has seen: drunk,
-learned, equipped, vendored before it was noted, or still in the mail. It is left out of the sums,
+learned, equipped, vendored before it was noted, or still in the mail. What was
+bought and is Used shows as Own stock. It is left out of the sums,
 apart from its lost deposits.
 Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
 noted when you cast it: the gear is what your bags hold one fewer of after the

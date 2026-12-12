@@ -44,7 +44,7 @@ local METHODS = {
 		about = "Crafted to raise a profession's skill, then sold, or disenchanted and what it gave sold." },
 	-- No cost: its sales are all gain, less the deposits lost listing it; no margin.
 	{ how = STOCK, name = "Own stock", icon = "Interface\\Icons\\INV_Misc_Bag_10",
-		about = "Gathered, looted or had before Tradewinds, then sold: no cost, so all of it gain." },
+		about = "Gathered, looted or had before Tradewinds, then sold: no cost, so all of it gain. What you bought and used is own stock too." },
 }
 local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 -- What is held and up for auction now.
@@ -152,6 +152,13 @@ local function HowOf(lot, house)
 	return lot.house == house and FLIP or TRANSFER
 end
 
+-- How units of a lot came to be had, once they were used. Something bought and used was
+-- never a trade, in its own house or across houses: it is own stock, at what it cost.
+local function UsedHowOf(lot)
+	local how = HowOf(lot, HomeHouse())
+	return (how == FLIP or how == TRANSFER) and STOCK or how
+end
+
 -- A craft: its reagents come off the lots, and what was not bought is costed at what it
 -- would have cost to buy when the craft was made.
 local function Craft(lots, event)
@@ -249,7 +256,7 @@ local function Stocked(lots, event, rows)
 	local taken = Take(lots, event.key or event.name, event.count, event.name, true)
 	local groups = {}
 	for _, part in ipairs(taken) do
-		local how = HowOf(part.lot, HomeHouse())
+		local how = UsedHowOf(part.lot)
 		local group = groups[how] or { units = 0, cost = 0, age = 0, parts = {} }
 		groups[how] = group
 		group.units, group.cost = group.units + part.units, group.cost + part.units * part.each
@@ -375,7 +382,7 @@ local function Left(lots, listed, lost, rows)
 			for _, part in ipairs({ { USED, used }, { HOLDING, lot.units - used - onSale }, { HOLDING, onSale, true } }) do
 				local status, units, isListed = part[1], part[2], part[3]
 				if units > 0 then
-					local how = HowOf(lot, home)
+					local how = status == USED and UsedHowOf(lot) or HowOf(lot, home)
 					local name = status .. how .. (isListed and " listed" or "")
 					local group = groups[name] or { status = status, how = how, units = 0, cost = 0, age = 0, parts = {}, t = lot.t,
 						profession = lot.leveling, listed = isListed }
@@ -796,7 +803,7 @@ local function ShowTooltip(row, entry)
 	end
 	local tally = Tally()
 	AccountReturn(entry, tally.add)
-	if entry.how == STOCK then
+	if entry.how == STOCK and not entry.cost then
 		tally.add(NO_COST, 0, true) -- not known: a dash
 	else
 		AccountCost(entry, tally.add, true)

@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **History** files something you bought and then used, drank, equipped or put
+  in a crate under Own stock, at what it cost, not under Speculation or
+  Blackwater: it was never a trade.
+
 ## v3.4.1
 
 - **Advance** plans with the recipes you know and a trainer's, no longer ones you

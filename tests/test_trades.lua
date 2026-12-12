@@ -158,7 +158,8 @@ eq(Find(rows, "Potion P holding"), "Potion P holding crafted x1 cost 204 got 855
 -- Cloth C: two bought, one in Kythe's bank. The older is the one used.
 eq(Find(rows, "Cloth C holding"), "Cloth C holding transfer x1 cost 1500 got 1900 profit 400 held 3d margin 27%",
 	"one still held, worth today's price at home")
-eq(Find(rows, "Cloth C used"), "Cloth C used transfer x1 cost 1500 held 3d", "the one the account no longer has was used")
+eq(Find(rows, "Cloth C used"), "Cloth C used stock x1 cost 1500 held 3d",
+	"the one the account no longer has was used: bought and used is own stock, at what it cost, not a Blackwater flip")
 
 local potionHeld
 for _, row in ipairs(rows) do
@@ -198,7 +199,7 @@ local lostRows = Trades:Replay()
 -- Cloth C held: worth 1900, less the 50 and its 1500 cost: 350, 23% of the cost.
 eq(Find(lostRows, "Cloth C holding"), "Cloth C holding transfer x1 cost 1500 got 1900 lost 50 profit 350 held 3d margin 23%",
 	"a deposit lost on what is still held goes on it")
-eq(Find(lostRows, "Cloth C used"), "Cloth C used transfer x1 cost 1500 held 3d", "not on what of it was used")
+eq(Find(lostRows, "Cloth C used"), "Cloth C used stock x1 cost 1500 held 3d", "not on what of it was used")
 eq(Find(lostRows, "Oil O used"), "Oil O used stock x1 lost 20", "nothing left of it: a row of its own, gone")
 -- Elixir E: 3000 today, no usual, less the 5% cut: 8550 for three.
 eq(Find(lostRows, "Elixir E"), "Elixir E holding stock x3 got 8550 lost 15", "held, of unknown cost: a row of own stock")
@@ -330,6 +331,11 @@ eq(RowTip(RowOf("Potion P", "holding")), "Today: 0g 10s 0c / Usual: 0g 9s 0c / T
 -- Own stock: 2 Oil O of the 3 sold for 1500, 1000, less two thirds of the 75 cut: 950.
 eq(RowTip(stock):match("Sold.*"), "Sold at auction: 0g 10s 0c / Auction cut: -0g 0s 50c / Cost: |cff808080-|r / Profit: 0g 9s 50c",
 	"own stock's: no cost known, so what it brought is its profit")
+-- Cloth C bought at Blackwater and used: own stock, but its 1500 cost is known, so it shows.
+local clothUsed = RowOf("Cloth C", "used")
+eq(Cells(clothUsed):match("Own stock .*"), "Own stock | [Used] | 1 | 15s | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | 3d | |cff808080-|r",
+	"bought and used: own stock, at what it cost")
+eq(RowTip(clothUsed), "Bought: -0g 15s 0c", "its tooltip: what it was bought for, not an unknown cost")
 
 local function TextContaining(pattern)
 	for _, frame in ipairs(Stub.frames) do
