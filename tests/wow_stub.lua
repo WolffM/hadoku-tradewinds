@@ -413,6 +413,26 @@ function G.GetBuybackItemInfo(index)
 	if entry then return entry.name, 0, entry.price, entry.count, -1, true, false end
 end
 function G.GetBuybackItemLink(index) return Stub.buyback[index] and Stub.buyback[index].link end
+-- An open trainer: Stub.trainer.services = { { name, kind, skill name, rank, fee } }, the
+-- step (the profession's rank) at Stub.trainer.step, and the window's filters.
+Stub.trainer = { services = {}, filters = { available = true, unavailable = true, used = false } }
+G.C_Trainer = { GetTrainerType = function() return Stub.trainer.type or 0 end }
+G.Enum.TrainerType = { Class = 0, Pet = 3 }
+function G.GetNumTrainerServices() return #Stub.trainer.services end
+function G.GetTrainerServiceStepIndex() return Stub.trainer.step end
+function G.GetTrainerServiceInfo(index)
+	local service = Stub.trainer.services[index]
+	if service then return service[1], service[2], 0, 0, "" end
+end
+function G.GetTrainerServiceSkillReq(index)
+	local service = Stub.trainer.services[index]
+	if service and service[3] then return service[3], service[4], true end
+end
+function G.GetTrainerServiceCost(index)
+	local service = Stub.trainer.services[index]
+	return service and service[5] or 0, true
+end
+function G.GetTrainerServiceTypeFilter(kind) return Stub.trainer.filters[kind] end
 G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
 G.C_Container = {
 	GetContainerNumSlots = function(bag) return #(Stub.containers[bag] or {}) end,

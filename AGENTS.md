@@ -185,7 +185,11 @@ agent needs that those do not say.
   `AcquireMethod` 1 come with the profession, at its `MinSkillLineRank` (1):
   `build_sources.py` writes them as `starters`, and they count from there. For the
   rest `MinSkillLineRank` is 1 too and says nothing; the trainer window
-  (`GetTrainerServiceSkillReq`) would. The
+  (`GetTrainerServiceSkillReq`) does: `Market:NoteTrainer` reads it on
+  `TRAINER_SHOW` and `TRAINER_UPDATE` into `TradewindsDB.trainers` (level, fee, and
+  what a list seen whole up to a skill lacks), and `ApplyTrainers` puts that over
+  AllTheThings' level. Unseen in the game: that the skill name it gives is the
+  profession's, and that a hidden filter changes what `GetNumTrainerServices` counts. The
   search (`Advance:Plan`) charges a recipe item each time a step begins with it,
   then searches again with what it bought owned, so an item is paid for once.
   The rule is in doubt: on 2026-12-12 Siegfried's 96 Rough Grinding Stones from 35

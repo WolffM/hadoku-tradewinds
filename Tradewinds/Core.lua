@@ -486,6 +486,7 @@ local function InitSavedVariables()
 	db.history.events = db.history.events or {}
 	db.history.buyback = db.history.buyback or {} -- character -> its merchant buyback list as last read
 	db.known = db.known or {}            -- character GUID -> recipe spell -> true, as seen known
+	db.trainers = db.trainers or {}      -- profession -> what its trainers were seen to teach (Market)
 	-- The Shopping page's lists, without Auctionator: name -> { { name, count, itemID } }.
 	db.shopping = db.shopping or {}
 	db.shopping.lists = db.shopping.lists or {}
@@ -513,6 +514,8 @@ events:RegisterEvent("QUEST_DATA_LOAD_RESULT")
 events:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 events:RegisterEvent("TRADE_SKILL_CLOSE")
 events:RegisterEvent("NEW_RECIPE_LEARNED")
+events:RegisterEvent("TRAINER_SHOW")
+events:RegisterEvent("TRAINER_UPDATE")
 -- The list updates again with every craft; the recipes it holds are read once a window.
 local recipesRead = false
 events:SetScript("OnEvent", function(_, event, arg1)
@@ -526,6 +529,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.home = DetectHome()
 		ns.RememberActiveHouse()
 		ns.Market:LoadHouse(ns.ActiveHouseKey())
+		ns.Market:ApplyTrainers()
 		ns.Holdings:Watch()
 		ns.History:Watch()
 		ns.UI:RegisterSettings()
@@ -544,6 +548,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		recipesRead = false
 	elseif event == "NEW_RECIPE_LEARNED" then
 		ns.NoteKnownRecipe(arg1)
+	elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+		ns.Market:NoteTrainer()
 	else
 		RecordMerchantPrices()
 	end

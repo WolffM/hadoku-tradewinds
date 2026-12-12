@@ -11,6 +11,9 @@ What changed for players, newest first. The full guide is at
   more than a week of what it sells; the bottom line says what you spend and
   what comes back. Shop all no longer asks you to buy what an earlier step
   makes.
+- **Advance** reads your trainers: open a profession's trainer once and the plan
+  uses the skill each of its recipes really needs and its fee, and no longer
+  sends you for a recipe that trainer does not teach.
 
 ## v3.3.0
 

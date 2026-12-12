@@ -99,6 +99,7 @@ for index, row in ipairs(data.recipes) do
 	recipe.starter = recipe.spell ~= nil and starters[recipe.spell] ~= nil
 	recipe.learnAt = recipe.spell and starters[recipe.spell] or recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
+	recipe.baseLearnAt = recipe.learnAt -- what the data says, before a trainer seen (ApplyTrainers)
 	recipes[index] = recipe
 	if recipe.spell then
 		recipeBySpell[recipe.spell] = recipe
@@ -112,6 +113,76 @@ for index, row in ipairs(data.recipes) do
 	end
 	for _, itemID in ipairs(recipe.taughtBy or {}) do
 		recipeItems[itemID] = true
+	end
+end
+
+------------------------------------------------------------------------
+-- What the player's trainers teach
+------------------------------------------------------------------------
+-- TradewindsDB.trainers: profession -> { teaches = { [recipe name] = { skill it needs, fee } },
+-- upTo = the highest skill a trainer asked of a list seen whole, seen = when }. What a
+-- trainer was seen to ask is the game's word, over AllTheThings' learn level.
+local professionNamed
+local function ProfessionNamed(name)
+	if not professionNamed then
+		professionNamed = {}
+		for key, label in pairs(Market.professions) do
+			professionNamed[label] = key
+		end
+	end
+	return professionNamed[name]
+end
+
+-- Reads the open trainer window, as the game's own (Blizzard_TrainerUI) does: each
+-- service's name, the skill it needs (GetTrainerServiceSkillReq) and its fee. A list is
+-- whole only with the window showing what can be learnt now and what cannot yet.
+function Market:NoteTrainer()
+	if C_Trainer.GetTrainerType() == Enum.TrainerType.Pet then
+		return
+	end
+	local step = GetTrainerServiceStepIndex()
+	local profession, teaches, upTo = nil, {}, 0
+	for index = 1, GetNumTrainerServices() do
+		local name = index ~= step and GetTrainerServiceInfo(index)
+		local skill, rank = GetTrainerServiceSkillReq(index)
+		local key = name and skill and ProfessionNamed(skill)
+		if key and (not profession or key == profession) then
+			profession = key
+			teaches[name] = { rank or 0, (GetTrainerServiceCost(index)) or 0 }
+			upTo = math.max(upTo, rank or 0)
+		end
+	end
+	if not profession then
+		return
+	end
+	local seen = ns.db.trainers[profession] or { teaches = {} }
+	for name, taught in pairs(teaches) do
+		seen.teaches[name] = taught
+	end
+	if GetTrainerServiceTypeFilter("available") and GetTrainerServiceTypeFilter("unavailable") then
+		seen.upTo = math.max(seen.upTo or 0, upTo)
+	end
+	seen.seen = time()
+	ns.db.trainers[profession] = seen
+	self:ApplyTrainers()
+	ns.UI:Refresh()
+end
+
+-- Puts what the trainers were seen to teach on the recipes: learnAt the skill a trainer
+-- asks, trainerFee its fee, trainerSeen; notTaught for a recipe a whole list up to its
+-- level lacks, that neither comes with the profession nor is taught by an item.
+function Market:ApplyTrainers()
+	for _, recipe in ipairs(recipes) do
+		local seen = ns.db.trainers[recipe.profession]
+		local taught = seen and seen.teaches[recipe.name]
+		recipe.learnAt, recipe.trainerFee, recipe.trainerSeen, recipe.notTaught = recipe.baseLearnAt, nil, nil, nil
+		if taught then
+			recipe.learnAt, recipe.trainerSeen = taught[1], true
+			recipe.trainerFee = taught[2] > 0 and taught[2] or nil
+		elseif seen and seen.upTo and not recipe.starter and not recipe.taughtBy and recipe.learnAt
+			and recipe.learnAt <= seen.upTo then
+			recipe.notTaught = true
+		end
 	end
 end
 

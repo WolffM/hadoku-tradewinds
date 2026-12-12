@@ -370,5 +370,37 @@ local parts = {}
 for index, item in ipairs(wanted) do parts[index] = item[1] .. " x" .. item[2] end
 eq(table.concat(parts, ", "), "Meat x3, Stew S x1", "a later step uses what an earlier one makes before buying")
 
+-- What a trainer teaches -------------------------------------------------------------------
+-- A cooking trainer lists Roast R at 5 for 50c and Soup U at 30 for 20c, its whole list (what
+-- can be learnt now and what cannot yet). Its word replaces the data's 10 and 30. Cake C,
+-- learnable at 1 by the data, is missing from a list that goes up to 30, and neither comes with
+-- the profession nor has a recipe item: no trainer teaches it. Pie P has its recipe item, Stew
+-- comes with the profession: neither is the trainer's business.
+Stub.trainer.services = { { "Roast R", "available", "Cooking", 5, 50 }, { "Soup U", "unavailable", "Cooking", 30, 20 } }
+Stub.Fire("TRAINER_SHOW")
+local soup, cake = ns.Market:RecipeOfSpell(9106), ns.Market:RecipeOfSpell(9105)
+eq(table.concat({ roast.learnAt, roast.trainerFee, soup.learnAt, soup.trainerFee, tostring(cake.notTaught),
+	tostring(pie.notTaught), tostring(stew.notTaught) }, " "), "5 50 30 20 true nil nil",
+	"the trainer's levels and fees; Cake, missing from its list, not taught")
+-- The plan, 1 to 50: Roast now costs its 50c fee, so 10-15 is Stew's, 6.456349 crafts at 10c
+-- = 64.56c, against Roast's 5 x 8c + 50c = 90c. Soup 30-34 is 2 sure crafts, then 1 at 32 and
+-- 2 at 33 (chance (34 - 33) / 2): 5 crafts, 5c, and 20c for it, against Pie's 5.967 crafts at
+-- 5c, 29.84c, less 2c for the two more steps: Soup stays.
+steps = Advance:Way("cooking", 1, 50, options.advance)
+eq(Steps(steps), "1-15 Stew S, 15-30 Pie P, 30-34 Soup U, 34-45 Pie P, 45-50 none", "Roast's fee leaves 10-15 to Stew")
+eq(steps[3].learn .. " " .. steps[3].cost .. " " .. Advance:Totals(steps).recipes, "20 25 1", "Soup: 20c to learn and 5 crafts at 1c; one recipe item to buy, Pie's")
+local shopped = {}
+for index, item in ipairs(Advance:Shopping(steps)) do shopped[index] = item[1] end
+eq(table.concat(shopped, ", "), "Meat, Recipe: Pie P, Fruit, Water", "a trainer's fee is nothing to shop for")
+-- A list seen with what cannot yet be learnt hidden is not whole: levels and fees count, but
+-- nothing is said to be missing.
+ns.db.trainers = {}
+Stub.trainer.filters.unavailable = false
+Stub.Fire("TRAINER_UPDATE")
+eq(roast.learnAt .. " " .. tostring(cake.notTaught), "5 nil", "a list not whole says nothing of what it lacks")
+ns.db.trainers = {}
+ns.Market:ApplyTrainers()
+eq(roast.learnAt .. " " .. tostring(roast.trainerFee), "10 nil", "no trainer seen: the data's level again")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

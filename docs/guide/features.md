@@ -156,12 +156,18 @@ step's tooltip says how its crafts come back and how fast they sell. A
 listing that does not sell, and its deposit, are not counted.
 
 What it does not do: Use holdings does not look inside a crafted reagent, so raw
-cloth you hold does not lower the price of a bolt the recipe needs. It leaves out a trainer's fee, which the data does not
-have, and a recipe with a cooldown, and the next rank a trainer must teach before 75, 150 and 225. The recipes that
+cloth you hold does not lower the price of a bolt the recipe needs. Until you open a trainer it leaves out the trainer's fee,
+and a recipe with a cooldown, and the next rank a trainer must teach before 75, 150 and 225. The recipes that
 come with a profession (Linen Bandage, Smelt Copper, Rough Sharpening Stone) are
 there from 1, as the game's own tables say. Another trainer's recipe is
 learnable at the level the AllTheThings database gives, which for many is the
-skill at which it turns yellow: such a recipe shows no orange stretch. The chance rule is the classic game's, and one run in Forever disagrees
+skill at which it turns yellow, and which is not always Forever's: it had Green
+Iron Bracers at a trainer at 140 and Heavy Sharpening Stone only from 100. So
+open each profession's trainer once, with its window showing what you can learn
+now and what you cannot yet: Tradewinds reads the skill each recipe needs and
+its fee there, plans with those, counts the fee, and leaves out a recipe that
+list lacks though it reaches that skill. A step's tooltip says whose level it
+is. The chance rule is the classic game's, and one run in Forever disagrees
 with it: 96 Rough Grinding Stones from 35 gave about 28 points, where the rule
 expects 33 crafts to reach 63. Treat a long green stretch with doubt.
 

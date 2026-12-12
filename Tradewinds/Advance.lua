@@ -116,7 +116,8 @@ end
 function Advance:Candidates(profession, options, priced, planned)
 	local found = {}
 	for _, recipe in ipairs(Market:ProfessionRecipes(profession)) do
-		if recipe.learnAt and recipe.yellow and recipe.grey and not recipe.cooldown then
+		if recipe.learnAt and recipe.yellow and recipe.grey and not recipe.cooldown
+			and (not recipe.notTaught or KnownHere(recipe.spell)) then
 			local buy = Market:CraftCost(recipe)
 			local each = buy
 			if priced and UsesAny(recipe, priced) then
@@ -133,7 +134,9 @@ function Advance:Candidates(profession, options, priced, planned)
 				local back = math.min(recoup, each)
 				found[#found + 1] = { recipe = recipe, each = each - back, gross = each, recoup = recoup, way = way,
 					sale = sale,
-					buy = buy, known = known, taught = taught or nil, learn = taught and taught.price or 0,
+					buy = buy, known = known, taught = taught or nil,
+					fee = not known and not taught and recipe.trainerFee or nil,
+					learn = taught and taught.price or not known and recipe.trainerFee or 0,
 					usual = Market:CraftCost(recipe, true) }
 			end
 		end
@@ -486,7 +489,7 @@ function Advance:Totals(steps)
 			totals.cost = totals.cost + step.cost
 			totals.back = totals.back + (step.back or 0)
 			totals.crafts = totals.crafts + step.crafts
-			totals.recipes = totals.recipes + (step.learn > 0 and 1 or 0)
+			totals.recipes = totals.recipes + ((step.learn > 0 and step.candidate.taught) and 1 or 0)
 		else
 			totals.missing = totals.missing + step.to - step.from
 		end
@@ -596,7 +599,7 @@ function Advance:Shopping(steps)
 	for _, step in ipairs(steps) do
 		local candidate = step.candidate
 		if candidate then
-			if step.learn > 0 then
+			if step.learn > 0 and candidate.taught then
 				Add(candidate.taught.item, 1)
 			end
 			local crafts = math.ceil(step.crafts - 1e-9)
@@ -640,7 +643,7 @@ local COLUMNS = {
 		tip = "Reagents now against their usual prices. Red: a dear time to level on this." },
 	{ key = "yours", label = "Yours", width = 44,
 		tip = "Your own mats this step uses (Use holdings). A step splits where they run out." },
-	{ key = "learn", label = "Learn", width = 52, tip = "The recipe item, if it must be bought." },
+	{ key = "learn", label = "Learn", width = 52, tip = "The recipe item or the trainer's fee, if one must be paid." },
 	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe." },
 	{ key = "total", label = "Total", width = 64, tip = "Running total." },
 	{ key = "sell", label = "Sells for", width = 58, tip = "Auction price of one craft." },
@@ -742,12 +745,14 @@ local function ShowTooltip(row, entry)
 		Line("Recipe: known")
 	elseif entry.recipe.starter then
 		Line("Recipe: comes with the profession")
-	elseif step.learn > 0 then
-		Line(("Recipe: %s, %s"):format(Market:ItemName(candidate.taught.item), Money(step.learn)))
 	elseif candidate.taught then
-		Line(("Recipe: %s, bought for an earlier step"):format(Market:ItemName(candidate.taught.item)))
+		Line(step.learn > 0 and ("Recipe: %s, %s"):format(Market:ItemName(candidate.taught.item), Money(step.learn))
+			or ("Recipe: %s, bought for an earlier step"):format(Market:ItemName(candidate.taught.item)))
+	elseif recipe.trainerSeen then
+		Line(("Recipe: from a trainer at %d, %s"):format(recipe.learnAt, step.learn > 0 and Money(step.learn)
+			or candidate.fee and "paid for an earlier step" or "no fee"))
 	else
-		Line("Recipe: from a trainer, fee not counted")
+		Line(("Recipe: from a trainer at %d, as AllTheThings says; open a trainer to read its own"):format(recipe.learnAt))
 	end
 	GameTooltip:Show()
 end
