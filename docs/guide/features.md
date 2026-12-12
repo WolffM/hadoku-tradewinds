@@ -91,7 +91,10 @@ none.
 ## Levelling a profession
 
 **Advance**, at the top of the Crafting tab, or `/tw advance`, finds the cheapest
-way to raise the profession chosen beside it, at today's prices. **From** is your
+way to raise the profession chosen beside it, at today's prices. It is on until
+**Profession leveling** is unticked under Options › AddOns, which also stops
+History keeping leveling apart (see [Auction history](#auction-history));
+`/tw advance` ticks it again. **From** is your
 character's skill unless you type another; **To** is 300 unless you type
 another, remembered per profession.
 
@@ -359,6 +362,9 @@ How you came by the units decides what they cost:
   shows; runs from before this was noted have none, so they stay Crafted
   unless added by hand, as their tooltip then says.
   Herbalism, fishing and skinning are left out: they are not leveled by crafting.
+  Unticking **Profession leveling** under Options › AddOns counts all of it as
+  Crafted and Disenchanted again; the skill each run raised is still noted, so
+  ticking it brings the split back.
 - **Blackwater**: bought in one auction house and sold in the other, such as from
   Blackwater to your faction's. The cost is what you paid.
 - **Speculation**: bought and sold in the same house.
