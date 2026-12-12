@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.4.1
+
+- **Advance** plans with the recipes you know and a trainer's, no longer ones you
+  would have to buy a recipe item for; tick Buy recipe items under its Options
+  for those.
+
 ## v3.4.0
 
 - **Selling** moves on to the next item in the list once all of one is posted,
