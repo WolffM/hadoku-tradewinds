@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **History**: what you hold and have up for auction now says Listed instead
+  of Holding.
 - **Advance** can count back what your crafts make: under Options, tick sold at
   the auction house, disenchanted or sold to a vendor, and each craft costs its
   reagents less what it brings back. The auction house is counted on for no

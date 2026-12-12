@@ -47,6 +47,8 @@ local METHODS = {
 		about = "Gathered, looted or had before Tradewinds, then sold: no cost, so all of it gain." },
 }
 local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
+-- What is held and up for auction now.
+local LISTED_LABEL = "Listed"
 -- A sale to a vendor is a sale, with no cut, but shows as what it was.
 local VENDORED_LABEL = "Vendored"
 -- The option that shows each.
@@ -352,7 +354,8 @@ end
 -- held is valued at today's price or the usual one, whichever is less: a price far above
 -- the usual is often a few listings nobody buys, and the sums should not count on them.
 -- Deposits lost since the item last sold go on what is held of it, or else on what was
--- used, and are taken out of lost.
+-- used, and are taken out of lost. What is held and up for auction now is a row of its own,
+-- marked listed, taken from the lots in the order the used units are.
 local function Left(lots, listed, lost, rows)
 	local now, home = time(), HomeHouse()
 	local cut = Market:CutIn(FactionOf(home) == "neutral")
@@ -363,16 +366,19 @@ local function Left(lots, listed, lost, rows)
 		end
 		local have = Have(id, listed)
 		local gone = have and math.max(0, left - have) or 0
-		local groups = {}
+		local groups, up = {}, listed[id] or 0
 		for _, lot in ipairs(queue) do
 			local used = math.min(gone, lot.units)
 			gone = gone - used
-			for status, units in pairs({ [USED] = used, [HOLDING] = lot.units - used }) do
+			local onSale = math.min(up, lot.units - used)
+			up = up - onSale
+			for _, part in ipairs({ { USED, used }, { HOLDING, lot.units - used - onSale }, { HOLDING, onSale, true } }) do
+				local status, units, isListed = part[1], part[2], part[3]
 				if units > 0 then
 					local how = HowOf(lot, home)
-					local name = status .. how
+					local name = status .. how .. (isListed and " listed" or "")
 					local group = groups[name] or { status = status, how = how, units = 0, cost = 0, age = 0, parts = {}, t = lot.t,
-						profession = lot.leveling }
+						profession = lot.leveling, listed = isListed }
 					groups[name] = group
 					group.units, group.cost = group.units + units, group.cost + units * lot.each
 					group.age = group.age + units * (now - lot.t)
@@ -391,7 +397,7 @@ local function Left(lots, listed, lost, rows)
 			local row = {
 				status = group.status, how = group.how, t = group.t, key = lot.key or id, name = lot.name, house = home,
 				units = group.units, parts = group.parts, cost = Round(group.cost), held = group.age / group.units,
-				profession = group.profession,
+				profession = group.profession, listed = group.listed,
 			}
 			if group.status == HOLDING and lot.key then
 				local price = Market:PriceIn(home, lot.key)
@@ -434,6 +440,7 @@ local function LostOnStock(lost, listed, rows, postage)
 		local row = {
 			status = have > 0 and HOLDING or USED, how = STOCK, t = loss.t, key = id, name = loss.name, house = home,
 			units = have > 0 and have or loss.units, parts = {}, lost = Round(loss.amount),
+			listed = have > 0 and (listed[id] or 0) >= have or nil,
 			deposits = loss.amount - (loss.postage or 0), postage = loss.postage,
 		}
 		if have > 0 then
@@ -503,7 +510,8 @@ function Trades:List(filter)
 			row.item = IsKey(row.key) and Market:SplitKey(row.key) or nil
 			row.link = row.item and Market:ListingLink(row.key)
 			row.howLabel = HOW_LABEL[row.how]
-			row.statusLabel = row.event and row.event.kind == "vendored" and VENDORED_LABEL or STATUS_LABEL[row.status]
+			row.statusLabel = row.event and row.event.kind == "vendored" and VENDORED_LABEL
+				or row.listed and LISTED_LABEL or STATUS_LABEL[row.status]
 			entries[#entries + 1] = row
 			summary.lost = summary.lost + (row.lost or 0)
 			if row.status == SOLD and row.cost then
@@ -703,12 +711,12 @@ local COLUMNS = {
 	{ key = "howLabel", label = "How", width = 72,
 		tip = "Crafted, Disenchanted, Leveling (crafted to raise a profession), Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
-		tip = "Sold, Vendored, Holding (valued today) or Used (gone, or into a crate; only its lost deposits count)." },
+		tip = "Sold, Vendored, Holding (valued today), Listed (held and up for auction now, valued today) or Used (gone, or into a crate; only its lost deposits count)." },
 	{ key = "units", label = "Units", width = 44 },
 	{ key = "cost", label = "Cost", width = 60,
 		tip = "Price paid, or a craft's reagents." },
 	{ key = "got", label = "Return", width = 60,
-		tip = "Sold: after the cut. Holding: worth today, after the cut." },
+		tip = "Sold: after the cut. Holding or Listed: worth today, after the cut." },
 	{ key = "lost", label = "Lost", width = 60,
 		tip = "Deposits lost on listings that expired or were cancelled. Sold: since the last sale. Held or used: not yet made up by a sale. Own stock: and the postage of mailing it." },
 	{ key = "profit", label = "Profit", width = 64, tip = "Return less lost deposits and cost." },

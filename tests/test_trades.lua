@@ -166,10 +166,24 @@ for _, row in ipairs(rows) do
 end
 eq(potionHeld.trend, -8, "a held item's trend comes with it")
 
--- Up for auction counts as held.
+-- Up for auction counts as held, in a row of its own that says Listed: the one in the bank
+-- and the one up, 1500 and 1900 each as above.
 table.insert(events, { t = now - 3600, who = KYTHE, kind = "listed", key = 108, name = "Cloth C", count = 1, open = 1, each = 2500, deposit = 10 })
-eq(Find(Trades:Replay(), "Cloth C holding"), "Cloth C holding transfer x2 cost 3000 got 3800 profit 800 held 3d margin 27%",
-	"an auction still up is held, not used")
+local cloth = {}
+for _, row in ipairs(Trades:Replay()) do
+	if row.name == "Cloth C" then
+		cloth[#cloth + 1] = ("%s%s x%d cost %d got %d"):format(row.status, row.listed and " listed" or "", row.units, row.cost, row.got)
+	end
+end
+table.sort(cloth)
+eq(table.concat(cloth, " / "), "holding listed x1 cost 1500 got 1900 / holding x1 cost 1500 got 1900",
+	"an auction still up is held, not used, and marked listed")
+local clothLabels = {}
+for _, entry in ipairs((Trades:List({ days = 0, search = "cloth c" }))) do
+	clothLabels[#clothLabels + 1] = entry.statusLabel
+end
+table.sort(clothLabels)
+eq(table.concat(clothLabels, " "), "Holding Listed", "and says Listed in place of Holding")
 table.remove(events)
 
 -- Deposits lost since an item last sold wait on what is held of it, or else on what was

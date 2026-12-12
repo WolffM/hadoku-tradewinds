@@ -325,7 +325,7 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | -------- | ---------------------------------------------------------------------------- |
 | When     | When it sold; for what is still held, when it was bought or crafted          |
 | How      | Crafted, Disenchanted, Leveling, Blackwater, Speculation or Own stock (below) |
-| Status   | Sold, Vendored, Holding, or Used                                             |
+| Status   | Sold, Vendored, Holding, Listed, or Used                                     |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
 | Return   | What the sale left after the cut, or what it would fetch now after the cut   |
@@ -373,7 +373,8 @@ units when they sell. What you bought or
 crafted and have not sold is **Holding**, valued in your faction's house after
 the cut, at today's price or its usual one, whichever is less: a price far
 above the usual is often a few listings nobody buys. The tooltip has both, and
-the trend. **Used** is what
+the trend. What of it you have up for auction now says **Listed** instead, in a
+row of its own, valued the same way. **Used** is what
 the account no longer has in any bag, bank or open auction it has seen: drunk,
 learned, equipped, vendored before it was noted, or still in the mail. It is left out of the sums,
 apart from its lost deposits.
