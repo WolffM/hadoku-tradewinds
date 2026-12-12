@@ -194,3 +194,126 @@ events:SetScript("OnEvent", function(_, event, name)
 		UpdateMoney()
 	end
 end)
+
+------------------------------------------------------------------------
+-- Asking what is up for an item
+------------------------------------------------------------------------
+-- As Auctionator asks it on Forever (SearchScan.lua, Throttling.lua): a search goes only once
+-- the server takes messages and the game knows the item key, as the house often ignores one
+-- sent before; an answer with nothing loaded and more to come is asked again, as is a search
+-- with no answer after SEARCH_WAIT seconds, SEARCH_TRIES times in all.
+local SEARCH_WAIT, SEARCH_TRIES = 10, 3
+local searches = {} -- asker -> { key, commodity, send, read, tries, sentAt, answered }
+
+local function SameKey(a, b)
+	return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix
+		and a.battlePetSpeciesID == b.battlePetSpeciesID
+end
+
+-- Whether the house holds an answer for the search: nothing loaded with more to come is none.
+local function Loaded(search)
+	local key = search.key
+	if not C_AuctionHouse.HasSearchResults(key) then
+		return false
+	end
+	if search.commodity then
+		return C_AuctionHouse.HasFullCommoditySearchResults(key.itemID)
+			or C_AuctionHouse.GetCommoditySearchResultsQuantity(key.itemID) > 0
+	end
+	return C_AuctionHouse.HasFullItemSearchResults(key) or C_AuctionHouse.GetItemSearchResultsQuantity(key) > 0
+end
+
+local SendSearch
+
+local function Answer(search)
+	search.answered = true
+	search.read(search.key)
+end
+
+-- No answer yet: asked again, or given up, read(nil).
+local function Again(asker, search)
+	if search.tries < SEARCH_TRIES then
+		SendSearch(asker)
+	else
+		searches[asker] = nil
+		search.read(nil)
+	end
+end
+
+function SendSearch(asker)
+	local search = searches[asker]
+	if not search or search.answered then
+		return
+	end
+	local info = C_AuctionHouse.GetItemKeyInfo(search.key)
+	if not info or not C_AuctionHouse.IsThrottledMessageSystemReady() then
+		-- AUCTION_HOUSE_THROTTLED_SYSTEM_READY or ITEM_KEY_ITEM_INFO_RECEIVED sends it, or failing those a second.
+		if not search.waiting then
+			search.waiting = true
+			C_Timer.After(1, function()
+				if searches[asker] == search and search.waiting then
+					search.waiting = false
+					SendSearch(asker)
+				end
+			end)
+		end
+		return
+	end
+	search.waiting, search.commodity = false, info.isCommodity
+	search.tries, search.sentAt = search.tries + 1, time()
+	search.send(search.key)
+	local sentAt = search.sentAt
+	local function Check()
+		if searches[asker] ~= search or search.answered or search.sentAt ~= sentAt then
+			return
+		end
+		if time() - sentAt < SEARCH_WAIT then
+			C_Timer.After(2, Check)
+		elseif Loaded(search) then
+			Answer(search) -- answered under a key the event did not name
+		else
+			Again(asker, search)
+		end
+	end
+	C_Timer.After(2, Check)
+end
+
+-- Asks what is up for an item key for `asker` (a page's name), in place of what it asked
+-- before: send(key) sends the search; read(key) reads the answer, and every update to it
+-- after, read(nil) when none came.
+function Pages:Search(asker, key, send, read)
+	searches[asker] = { key = key, send = send, read = read, tries = 0 }
+	SendSearch(asker)
+end
+
+-- Stops reading what was asked for `asker`.
+function Pages:StopSearch(asker)
+	searches[asker] = nil
+end
+
+local searchEvents = CreateFrame("Frame")
+for _, event in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED",
+	"AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "ITEM_KEY_ITEM_INFO_RECEIVED", "AUCTION_HOUSE_CLOSED" }) do
+	searchEvents:RegisterEvent(event)
+end
+searchEvents:SetScript("OnEvent", function(_, event, arg1)
+	if event == "AUCTION_HOUSE_CLOSED" then
+		wipe(searches)
+		return
+	end
+	for asker, search in pairs(searches) do
+		if event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" or event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
+			if search.waiting then
+				search.waiting = false
+				SendSearch(asker)
+			end
+		elseif search.sentAt and search.commodity == (event == "COMMODITY_SEARCH_RESULTS_UPDATED")
+			and (search.commodity and arg1 == search.key.itemID or not search.commodity and SameKey(arg1, search.key)) then
+			if search.answered or Loaded(search) then
+				Answer(search)
+			else
+				Again(asker, search)
+			end
+		end
+	end
+end)

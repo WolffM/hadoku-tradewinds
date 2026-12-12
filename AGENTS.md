@@ -158,6 +158,12 @@ agent needs that those do not say.
   the stub only: not yet seen in the game, nor whether Forever's house takes copper
   (`SupportsCopperValues`). Cancelling reads an owned commodity's `buyoutAmount` as one
   unit's price and an item's as the whole auction's, as retail does; unseen here.
+  Shopping and Selling ask what is up through `Pages:Search` (`Auction.lua`), as
+  Auctionator 358 asks on Forever (`SearchScan.lua`, `Throttling.lua`): only once the
+  server takes messages and the item key is known, again when an answer has nothing loaded
+  and more to come or none comes in 10 seconds, three tries in all. Sent straight after a
+  name's answer, a search for Hillman's Shoulders stayed "Searching..." in the game on
+  2026-12-12; that the waiting cures it is not yet seen.
 - **Nothing of a player's runs in the background unless asked.** Players do not want
   a process running all day (the user, 2026-12-11). Both installers fetch once and
   leave nothing scheduled; fetching on its own is opt-in (`--auto` on Linux, the

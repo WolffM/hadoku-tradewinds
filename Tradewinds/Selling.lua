@@ -28,6 +28,7 @@ local selectedKey   -- the key of the item chosen
 local commodity     -- whether it is posted as a commodity: nil while the game has not said
 local listings = {} -- what is up for it, cheapest each first
 local searching     -- whether what is up for it was asked and the house has yet to answer
+local unanswered    -- whether the house never answered it
 -- priceSet is the price this page last put in the box: the box tells of a change a frame
 -- after it is set, so a change is typed only when the box holds something else.
 local priceTouched, priceSet = false, nil
@@ -231,18 +232,14 @@ local function ShowListings()
 	local item = Selected()
 	local message
 	if item and commodity ~= nil then
-		message = searching and "Searching..." or #listings == 0 and "None up now." or nil
+		message = searching and "Searching..." or unanswered and "No answer from the auction house."
+			or #listings == 0 and "None up now." or nil
 	end
 	listingList:SetMessage(message)
 	if item and not priceTouched then
 		SetPrice(Suggested(item))
 	end
 	UpdateInfo()
-end
-
-local function SameKey(a, b)
-	return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix
-		and a.battlePetSpeciesID == b.battlePetSpeciesID
 end
 
 local function ReadCommodities(itemID)
@@ -285,14 +282,26 @@ end
 -- price. The sell search for a commodity found none up for Bruiseweed in the game.
 local function Search(item)
 	local itemKey = C_AuctionHouse.GetItemKeyFromItem(item.location)
-	local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
 	local sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
-	searching = true
-	if info and info.isEquipment then
-		C_AuctionHouse.SendSellSearchQuery(itemKey, sorts, false)
-	else
-		C_AuctionHouse.SendSearchQuery(itemKey, sorts, false)
-	end
+	searching, unanswered = true, false
+	Pages:Search(Pages.SELLING, itemKey, function(key)
+		if C_AuctionHouse.GetItemKeyInfo(key).isEquipment then
+			C_AuctionHouse.SendSellSearchQuery(key, sorts, false)
+		else
+			C_AuctionHouse.SendSearchQuery(key, sorts, false)
+		end
+	end, function(key)
+		if selectedKey ~= item.key or not page:IsShown() then
+			return
+		elseif not key then
+			listings, searching, unanswered = {}, false, true
+			ShowListings()
+		elseif commodity then
+			ReadCommodities(key.itemID)
+		else
+			ReadItems(key)
+		end
+	end)
 end
 
 -- Shows the item chosen and asks what is up for it.
@@ -302,7 +311,8 @@ local function ShowSelected()
 		or "Choose an item from your bags.")
 	bagList:UpdateSelection()
 	if not item then
-		listings, commodity, searching = {}, nil, false
+		listings, commodity, searching, unanswered = {}, nil, false, false
+		Pages:StopSearch(Pages.SELLING)
 		ShowListings()
 		return
 	end
@@ -630,7 +640,7 @@ end
 Pages:Register(Pages.SELLING, Selling)
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "ITEM_DATA_LOAD_RESULT",
+for _, event in ipairs({ "ITEM_DATA_LOAD_RESULT",
 	"AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR", "AUCTION_HOUSE_SHOW_ERROR", "BAG_UPDATE_DELAYED",
 	"AUCTION_HOUSE_CLOSED" }) do
 	events:RegisterEvent(event)
@@ -644,15 +654,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		return
 	end
 	local item = Selected()
-	if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
-		if item and commodity and arg1 == item.itemID then
-			ReadCommodities(arg1)
-		end
-	elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
-		if item and commodity == false and SameKey(arg1, C_AuctionHouse.GetItemKeyFromItem(item.location)) then
-			ReadItems(arg1)
-		end
-	elseif event == "ITEM_DATA_LOAD_RESULT" then
+	if event == "ITEM_DATA_LOAD_RESULT" then
 		if item and commodity == nil and arg1 == item.itemID then
 			ShowSelected()
 		end

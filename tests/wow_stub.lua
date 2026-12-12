@@ -563,6 +563,19 @@ function AuctionHouse.SendSellSearchQuery(key, _, separateOwnerItems)
 	Sent("sell", key.itemID)
 end
 function AuctionHouse.GetNumItemSearchResults(key) return #(Stub.itemResults[key.itemID] or {}) end
+-- Whether the house holds an answer for an item: Stub.unloaded[item id] makes it hold none yet,
+-- Stub.partial[item id] none loaded with more to come, as Forever's house sometimes answers.
+Stub.unloaded, Stub.partial = {}, {}
+function AuctionHouse.HasSearchResults(key) return not Stub.unloaded[key.itemID] end
+function AuctionHouse.HasFullCommoditySearchResults(itemID) return not Stub.partial[itemID] end
+function AuctionHouse.HasFullItemSearchResults(key) return not Stub.partial[key.itemID] end
+function AuctionHouse.GetItemSearchResultsQuantity(key)
+	local units = 0
+	for _, auction in ipairs(Stub.partial[key.itemID] and {} or Stub.itemResults[key.itemID] or {}) do
+		units = units + auction[2]
+	end
+	return units
+end
 function AuctionHouse.GetItemSearchResultInfo(key, index)
 	local auction = (Stub.itemResults[key.itemID] or {})[index]
 	return auction and { itemKey = key, auctionID = auction[1], quantity = auction[2], buyoutAmount = auction[3],

@@ -248,8 +248,34 @@ ns.Shopping:SetList("Gear", { { "Recipe: Elixir E" } })
 eq(ns.db.shopping.lists.Gear[1].itemID, 555, "the data knows its id by its name")
 ns.Shopping:Open("Gear")
 Stub.browseResults = { { itemKey = Key(555), minPrice = 7000, totalQuantity = 3, containsOwnerItem = true } }
+-- The name answered while the server takes no message: its auctions wait for it, as the
+-- house drops a search sent before (Auctionator's SearchScan.lua and Throttling.lua).
+Stub.throttled = true
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-eq(LastSent(), "search 555", "its auctions asked for")
+eq(LastSent(), "browse Recipe: Elixir E", "the server takes no message yet: its auctions wait")
+Stub.throttled = false
+Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+eq(LastSent(), "search 555", "and are asked for once it does")
+-- The house ignores the search: after ten seconds it is asked again. An answer with nothing
+-- loaded and more to come is asked again too; after three tries the page gives up.
+Stub.unloaded[555] = true
+Stub.sent = {}
+Stub.RunTimers()
+eq(#Stub.sent .. " " .. tostring(Says("Searching...")), "0 true", "no answer for a while: still searching")
+Later(10, Stub.RunTimers)
+eq(LastSent(), "search 555", "none in ten seconds: asked again")
+Stub.unloaded[555], Stub.partial[555] = nil, true
+Stub.sent = {}
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(LastSent(), "search 555", "nothing loaded and more to come: asked a third time")
+Stub.sent = {}
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(tostring(LastSent()) .. " " .. tostring(Says("No answer from the auction house.")) .. " " .. tostring(Says("None up now.")),
+	"nil true true", "and no more: it says so")
+Stub.partial[555] = nil
+Click(entryBox.rows[1])
+Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eq(LastSent(), "search 555", "chosen again, asked again")
 Stub.itemResults[555] = { { 7, 1, 9000 }, { 8, 1, 7000, true }, { 9, 2, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(lotBox), "Item 555 | 70s | 1 | Yes | 70s / Item 555 | 90s | 1 | No | 90s / Item 555 | - | 2 | No | -",

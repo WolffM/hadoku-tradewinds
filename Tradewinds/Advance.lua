@@ -71,7 +71,8 @@ end
 -- priced, if given, sets the price of some reagents (the ones held). Left out: a recipe with
 -- a cooldown, one without a price, one an item teaches that is not for sale (or, with
 -- buyRecipes off, any of those), and with learnedOnly, any the character does not know. A
--- trainer's fee is not known, so it costs nothing here.
+-- trainer's fee is known once a trainer's window was read (Market:NoteTrainer); until
+-- then it costs nothing here.
 -- The days of the house's sales the auction house is counted on to take a plan's crafts.
 local SALE_DAYS = 7
 
@@ -648,7 +649,7 @@ local COLUMNS = {
 	{ key = "total", label = "Total", width = 64, tip = "Running total." },
 	{ key = "sell", label = "Sells for", width = 58, tip = "Auction price of one craft." },
 	{ key = "learnFrom", label = "From", width = 56,
-		tip = "Known; Starter, which comes with the profession; Trainer (fee not counted); or where to buy the recipe item." },
+		tip = "Known; Starter, which comes with the profession; Trainer (its fee counted once you open the trainer); or where to buy the recipe item." },
 	{ key = "station", label = "Station", width = 90, tip = "Where it's made, if anywhere." },
 }
 

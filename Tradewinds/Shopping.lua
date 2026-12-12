@@ -169,26 +169,6 @@ function ShowChosen()
 	end
 end
 
--- Asks for every listing of the chosen item.
-local function SearchChosen()
-	chosen.lots, chosen.auction, chosen.searching, chosen.none = {}, nil, true, nil
-	C_AuctionHouse.SendSearchQuery(chosen.itemKey, Sorts(), false)
-	ShowChosen()
-end
-
--- The chosen item is this one: once the game knows whether it is a commodity, its listings.
-local function Listings(itemKey)
-	chosen.itemKey = itemKey
-	local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
-	if not info then
-		chosen.awaitingInfo = true -- ITEM_KEY_ITEM_INFO_RECEIVED
-		ShowChosen()
-		return
-	end
-	chosen.awaitingInfo = nil
-	chosen.commodity, chosen.name = info.isCommodity, info.itemName or chosen.row.name
-	SearchChosen()
-end
 
 local function ReadLots()
 	local itemID, lots = chosen.itemKey.itemID, {}
@@ -206,11 +186,6 @@ local function ReadLots()
 	ShowChosen()
 end
 
-local function SameKey(a, b)
-	return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix
-		and a.battlePetSpeciesID == b.battlePetSpeciesID
-end
-
 local function ReadAuctions()
 	local key, auctions = chosen.itemKey, {}
 	for index = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
@@ -226,6 +201,42 @@ local function ReadAuctions()
 	end
 	chosen.lots, chosen.searching = auctions, nil
 	ShowChosen()
+end
+
+-- Asks for every listing of the chosen item.
+local function SearchChosen()
+	local this = chosen
+	this.lots, this.auction, this.searching, this.none = {}, nil, true, nil
+	Pages:Search(Pages.SHOPPING, this.itemKey, function(key)
+		C_AuctionHouse.SendSearchQuery(key, Sorts(), false)
+	end, function(key)
+		if chosen ~= this then
+			return
+		elseif not key then
+			this.searching, this.none = nil, true
+			Status("No answer from the auction house.")
+			ShowChosen()
+		elseif this.commodity then
+			ReadLots()
+		else
+			ReadAuctions()
+		end
+	end)
+	ShowChosen()
+end
+
+-- The chosen item is this one: once the game knows whether it is a commodity, its listings.
+local function Listings(itemKey)
+	chosen.itemKey = itemKey
+	local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
+	if not info then
+		chosen.awaitingInfo = true -- ITEM_KEY_ITEM_INFO_RECEIVED
+		ShowChosen()
+		return
+	end
+	chosen.awaitingInfo = nil
+	chosen.commodity, chosen.name = info.isCommodity, info.itemName or chosen.row.name
+	SearchChosen()
 end
 
 local function Buy()
@@ -393,6 +404,7 @@ end
 
 local function ChooseNone()
 	CancelQuote()
+	Pages:StopSearch(Pages.SHOPPING)
 	chosen = nil
 	leftList:UpdateSelection()
 	ShowChosen()
@@ -776,8 +788,7 @@ Pages:Register(Pages.SHOPPING, Shopping)
 
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_FAILURE",
-	"AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "ITEM_KEY_ITEM_INFO_RECEIVED", "COMMODITY_SEARCH_RESULTS_UPDATED",
-	"ITEM_SEARCH_RESULTS_UPDATED", "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE",
+	"AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "ITEM_KEY_ITEM_INFO_RECEIVED", "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE",
 	"COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
 	"AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_CLOSED" }) do
 	events:RegisterEvent(event)
@@ -803,14 +814,6 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
 	if event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
 		if chosen.awaitingInfo and arg1 == itemKey.itemID then
 			Listings(itemKey)
-		end
-	elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
-		if chosen.commodity and arg1 == itemKey.itemID then
-			ReadLots()
-		end
-	elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
-		if chosen.commodity == false and SameKey(arg1, itemKey) then
-			ReadAuctions()
 		end
 	elseif event == "COMMODITY_PRICE_UPDATED" then
 		if chosen.state == "quoting" then

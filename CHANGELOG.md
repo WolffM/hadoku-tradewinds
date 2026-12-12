@@ -14,6 +14,9 @@ What changed for players, newest first. The full guide is at
 - **Advance** reads your trainers: open a profession's trainer once and the plan
   uses the skill each of its recipes really needs and its fee, and no longer
   sends you for a recipe that trainer does not teach.
+- **Shopping** and **Selling** no longer stay on "Searching..." when the auction
+  house drops a search: they wait until it takes one, ask again when no answer
+  comes, and say so if none ever does.
 
 ## v3.3.0
 
