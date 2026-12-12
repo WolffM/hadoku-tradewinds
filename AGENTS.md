@@ -188,6 +188,13 @@ agent needs that those do not say.
   (`GetTrainerServiceSkillReq`) would. The
   search (`Advance:Plan`) charges a recipe item each time a step begins with it,
   then searches again with what it bought owned, so an item is paid for once.
+  The rule is in doubt: on 2026-12-12 Siegfried's 96 Rough Grinding Stones from 35
+  (yellow 45, grey 85 in both Forever's and classic's `SkillLineAbility`) gave about
+  28 points, worked back from his skill of 100 and the crafts after; the rule expects
+  33 crafts to reach 63. He also made Heavy Sharpening Stones below 100, the
+  `learnAt` given. What crafts bring back (`Advance.Recoup`) counts the auction house
+  for at most a week of the house's sold per day (`SALE_DAYS`), searching again with
+  how many each recipe makes.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run

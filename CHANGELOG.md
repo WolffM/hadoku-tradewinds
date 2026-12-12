@@ -3,6 +3,15 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Advance** can count back what your crafts make: under Options, tick sold at
+  the auction house, disenchanted or sold to a vendor, and each craft costs its
+  reagents less what it brings back. The auction house is counted on for no
+  more than a week of what it sells; the bottom line says what you spend and
+  what comes back. Shop all no longer asks you to buy what an earlier step
+  makes.
+
 ## v3.3.0
 
 - **Crafting** has two pages, chosen at its top: **Profit**, the recipe list as

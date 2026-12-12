@@ -306,6 +306,13 @@ for _, key in ipairs(professions) do
 	check(reached == 300, key .. ": the plan reaches 300")
 	check(not twice, key .. ": no recipe item is bought twice")
 	check(took < 0.2, key .. (": planned in %.3fs"):format(took))
+	-- With what the crafts bring back counted, the search runs up to four times.
+	started = os.clock()
+	local back = ns.Advance:Way(key, 1, 300, { buyRecipes = true, recoupAuction = true, recoupDisenchant = true,
+		recoupVendor = true })
+	took = os.clock() - started
+	check(back[#back].to == 300 and ns.Advance:Totals(back).back >= 0, key .. ": counting back, the plan reaches 300")
+	check(took < 0.5, key .. (": counting back, planned in %.3fs"):format(took))
 	local totals = ns.Advance:Totals(steps)
 	if totals.crafts > 0 then
 		say(("  %-16s %9.2fg %6d crafts %3d recipes %3d missing  %d steps"):format(key, totals.cost / 1e4,

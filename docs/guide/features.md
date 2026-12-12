@@ -143,15 +143,27 @@ recipe covers shows in red. Options chooses whether to use only recipes your
 character knows, whether to buy recipe items, and whether a reagent you could
 craft is costed that way.
 
+Options can also count back what the crafts make, by any of three ways ticked:
+**Sold at the auction house**, **Disenchanted**, **Sold to a vendor**. Each
+craft costs what its reagents cost less the best of those, never below nothing:
+a craft that pays is the Profit page's business, not a reason to make more of
+it here. At auction a product is worth today's price or its usual one, whichever
+is less, after the cut, and the house is counted on to take no more than a
+week of what it sells a day; past that the rest go the next way ticked. A
+disenchant is worth what its materials sell for. The bottom line then reads
+"162g (2,641g spent, 2,479g back)", for what you lay out before selling; a
+step's tooltip says how its crafts come back and how fast they sell. A
+listing that does not sell, and its deposit, are not counted.
+
 What it does not do: Use holdings does not look inside a crafted reagent, so raw
 cloth you hold does not lower the price of a bolt the recipe needs. It leaves out a trainer's fee, which the data does not
-have, and a recipe with a cooldown. It counts nothing for selling what you make,
-nor the next rank a trainer must teach before 75, 150 and 225. The recipes that
+have, and a recipe with a cooldown, and the next rank a trainer must teach before 75, 150 and 225. The recipes that
 come with a profession (Linen Bandage, Smelt Copper, Rough Sharpening Stone) are
 there from 1, as the game's own tables say. Another trainer's recipe is
 learnable at the level the AllTheThings database gives, which for many is the
-skill at which it turns yellow: such a recipe shows no orange stretch. The chance rule is the classic game's, not yet checked against crafts in
-Forever.
+skill at which it turns yellow: such a recipe shows no orange stretch. The chance rule is the classic game's, and one run in Forever disagrees
+with it: 96 Rough Grinding Stones from 35 gave about 28 points, where the rule
+expects 33 crafts to reach 63. Treat a long green stretch with doubt.
 
 ## Blackwater comparison
 

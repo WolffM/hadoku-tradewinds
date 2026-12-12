@@ -315,5 +315,60 @@ box.rows[2].scripts.OnEnter(box.rows[2])
 eq(table.concat(Stub.tooltip, " / "):find("13 x Fruit: 0g 0s 5c each, 13 yours /    from your bags 13", 1, true) ~= nil, true,
 	"a step's tooltip says where its mats are")
 
+-- Counting back what the crafts make ------------------------------------------------------
+useHoldings:SetChecked(false)
+useHoldings.scripts.OnClick(useHoldings)
+ns.db.holdings.characters["Player-91-0000000A"] = nil
+local pie = ns.Market:RecipeOfSpell(9103)
+-- At auction: Pie P is 12c and has no usual price, so 12 less the 5% cut, 11.4c. A vendor pays
+-- 3c for a Roast R, which has no auction price.
+Stub.sellPrice[721] = 3
+local back, way = Advance.Recoup(pie, { recoupAuction = true })
+eq(back .. " " .. way, "11.4 auction", "Pie P back at auction: 12c less the 5% cut")
+back, way = Advance.Recoup(roast, { recoupAuction = true, recoupVendor = true })
+eq(back .. " " .. way, "3 vendor", "Roast R has no auction price: back from a vendor")
+eq(Advance.Recoup(pie, {}), 0, "nothing ticked, nothing back")
+-- Ticked at auction, Stew S (30c, 28.5c back for its 10c Meat) and Pie P (11.4c for its 5c
+-- Fruit) cost nothing a craft at first, and among free crafts the fewer win: Stew 1-15 (9 sure
+-- crafts, then 10/(20 - k) for k 10 to 14: 15.46, 16 made), Pie 15-45 (10 sure, then 20 x H(20)
+-- = 71.95: 81.95, 82 made). But each sells 5 a day, so the house takes a week's, 35. Searched
+-- again, a Pie brings 35 x 11.4 / 82 = 4.865854c and costs 0.134146c: Stew, still free, goes on
+-- to grey at 20 (9 + 10 x H(10) = 38.29 crafts) and Pie runs 20-45 (5 + 71.95 = 76.95 crafts).
+-- Stew's 39 now pass the 35 too, but 35 x 28.5 / 39 = 25.6c still covers its 10c Meat.
+-- Cost: Pie's recipe 1s and 76.954793 x 0.134146c; back: 38.289683 x 10c and 76.954793 x 4.865854c.
+local stewCrafts = 9 + 10 * 2.9289682539682538
+local pieCrafts = 5 + 20 * 3.5977396571436819
+local pieBack = 35 * 11.4 / 82
+steps = Advance:Way("cooking", 1, 50, { buyRecipes = true, recoupAuction = true })
+eq(Steps(steps), "1-20 Stew S, 20-45 Pie P, 45-50 none", "free Stew to grey; Pie, which sells only a week's 35, after")
+local totals = Advance:Totals(steps)
+eq(totals.cost .. " " .. totals.back, (100 + pieCrafts * (5 - pieBack)) .. " " .. (stewCrafts * 10 + pieCrafts * pieBack),
+	"the recipe and what Pie's back leaves; back, the reagents of Stew and most of Pie's")
+-- The page: the bottom line says what comes back, the tooltip how.
+options.advance.recoupAuction = true
+ns.UI:Refresh(true)
+status = nil
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("Cooking 1-300", 1, true) then status = frame.text end
+end
+eq(status:match("Cooking 1%-300: [^)]*%)"), "Cooking 1-300: 0g 1s 10c (0g 8s 68c spent, 0g 7s 57c back)",
+	"the bottom line: 1s 10c, of 1s 10c + 7s 57c spent")
+box.rows[2].scripts.OnEnter(box.rows[2])
+local tip = table.concat(Stub.tooltip, " / ")
+eq(tip:match("Back: [^/]*") .. "/" .. tip:match("Sells about [^/]*"),
+	"Back: 0g 0s 5c a craft sold at auction, 0g 3s 74c in all /Sells about 5 a day here: the plan counts on a week's, 35 of its 82, the rest worth nothing ",
+	"Pie's tooltip: 4.87c back a craft, to the copper, and 3s 74c (76.95 x 4.87c); the house taking 35 of 82")
+options.advance.recoupAuction = false
+
+-- Shop all leaves out what an earlier step makes: 3 Stew S made, then a dish of 2 Stew S
+-- crafted twice wants 4, so 1 is bought.
+local wanted = Advance:Shopping({
+	{ candidate = { recipe = stew }, crafts = 3, learn = 0 },
+	{ candidate = { recipe = { product = 799, made = 1, reagents = { { 720, 2 } } } }, crafts = 2, learn = 0 },
+})
+local parts = {}
+for index, item in ipairs(wanted) do parts[index] = item[1] .. " x" .. item[2] end
+eq(table.concat(parts, ", "), "Meat x3, Stew S x1", "a later step uses what an earlier one makes before buying")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

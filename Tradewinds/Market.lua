@@ -663,6 +663,12 @@ function Market:NoteKnownRecipes()
 	end
 end
 
+-- Units of an item sold a day in the loaded house, or nil.
+function Market:SoldPerDay(itemID)
+	local price = prices[itemID]
+	return price and price[5]
+end
+
 -- Profit of one craft: the sale after the house's cut, minus the deposit and the reagents.
 -- Units sold in a day for each unit listed now: above 1, the stock sells within a day.
 local function Turnover(itemID)

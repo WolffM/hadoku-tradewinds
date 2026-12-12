@@ -76,6 +76,9 @@ local ADVANCE_DEFAULTS = {
 	buyRecipes = true,   -- also recipes taught by an item, counting the item's price
 	useHoldings = false, -- the account's own reagents, at what selling them would net
 	holdingsOwnOnly = false, -- of them, only this character's bags and bank
+	recoupAuction = false, -- count what the crafts bring back sold at auction,
+	recoupDisenchant = false, -- disenchanted,
+	recoupVendor = false, -- or sold to a vendor
 }
 
 local HOLDINGS_DEFAULTS = {

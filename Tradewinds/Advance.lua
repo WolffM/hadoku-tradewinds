@@ -72,7 +72,48 @@ end
 -- a cooldown, one without a price, one an item teaches that is not for sale (or, with
 -- buyRecipes off, any of those), and with learnedOnly, any the character does not know. A
 -- trainer's fee is not known, so it costs nothing here.
-function Advance:Candidates(profession, options, priced)
+-- The days of the house's sales the auction house is counted on to take a plan's crafts.
+local SALE_DAYS = 7
+
+-- What one craft's product brings back by the ways ticked in options (recoupAuction,
+-- recoupDisenchant, recoupVendor), the best of them, when the plan makes `units` of it:
+-- copper a craft, the way ("auction", "disenchant", "vendor") and, at auction, { units
+-- counted sold there, the way the rest go }. The auction house takes no more than a week of
+-- what the house sells a day (SALE_DAYS), at today's price or the usual one, whichever is
+-- less, after the cut; past that the rest go the next best way. A disenchant is what its
+-- materials bring (Disenchant:Value).
+function Advance.Recoup(recipe, options, units)
+	local product, made = recipe.product, recipe.made or 1
+	local rest, restWay = 0, nil
+	if options.recoupDisenchant then
+		local outcomes = ns.Disenchant:Of(product)
+		local value = outcomes and (ns.Disenchant:Value(ns.ActiveHouseKey(), outcomes))
+		if value and value > rest then
+			rest, restWay = value, "disenchant"
+		end
+	end
+	if options.recoupVendor then
+		local value = ns.GetVendorSellPrice(product)
+		if value and value > rest then
+			rest, restWay = value, "vendor"
+		end
+	end
+	local price = options.recoupAuction and Market:AuctionPrice(product)
+	local sold = price and Market:SoldPerDay(product)
+	if sold and sold > 0 then
+		local usual = Market:UsualIn(ns.ActiveHouseKey(), product)
+		local each = math.min(price, usual or price) * (1 - Market:Cut())
+		units = units or 0
+		local there = math.min(units, sold * SALE_DAYS)
+		local value = units > 0 and (there * each + (units - there) * rest) / units or each
+		if each > rest and value > rest then
+			return value * made, "auction", { units = units > 0 and there or nil, planned = units, rest = restWay }
+		end
+	end
+	return rest * made, restWay
+end
+
+function Advance:Candidates(profession, options, priced, planned)
 	local found = {}
 	for _, recipe in ipairs(Market:ProfessionRecipes(profession)) do
 		if recipe.learnAt and recipe.yellow and recipe.grey and not recipe.cooldown then
@@ -86,8 +127,14 @@ function Advance:Candidates(profession, options, priced)
 			local usable = each and (known or not options.learnedOnly
 				and (not taught or options.buyRecipes and taught.price ~= nil))
 			if usable then
-				found[#found + 1] = { recipe = recipe, each = each, buy = buy, known = known, taught = taught or nil,
-					learn = taught and taught.price or 0, usual = Market:CraftCost(recipe, true) }
+				-- What the product brings back comes off, down to nothing: a craft that pays is
+				-- the Profit page's business, not a reason to craft more of it here.
+				local recoup, way, sale = Advance.Recoup(recipe, options, planned and planned[recipe])
+				local back = math.min(recoup, each)
+				found[#found + 1] = { recipe = recipe, each = each - back, gross = each, recoup = recoup, way = way,
+					sale = sale,
+					buy = buy, known = known, taught = taught or nil, learn = taught and taught.price or 0,
+					usual = Market:CraftCost(recipe, true) }
 			end
 		end
 	end
@@ -203,12 +250,27 @@ local function Split(steps, held)
 					whole[item] = whole[item] - part.held[item]
 				end
 			end
-			part.each = cost / part.crafts
-			part.cost = cost + part.learn
+			local gross = cost / part.crafts
+			local back = math.min(part.candidate.recoup or 0, gross)
+			part.each, part.back = gross - back, back * part.crafts
+			part.cost = part.each * part.crafts + part.learn
 			part.key, part.used = nil, nil
 		end
 	end
 	return parts
+end
+
+-- What the steps make of each recipe's product, its crafts rounded up: recipe -> units.
+local function Makes(steps)
+	local makes = {}
+	for _, step in ipairs(steps) do
+		local candidate = step.candidate
+		if candidate then
+			local recipe = candidate.recipe
+			makes[recipe] = (makes[recipe] or 0) + math.ceil(step.crafts - 1e-9) * (recipe.made or 1)
+		end
+	end
+	return makes
 end
 
 -- Crafts expected to take a recipe from one skill to another: one over the chance at each.
@@ -276,6 +338,7 @@ local function Steps(start, via, from, to)
 			step.crafts = Crafts(candidate.recipe, step.from, step.to)
 			step.learn = not bought[candidate] and candidate.learn or 0
 			step.cost = step.crafts * candidate.each + step.learn
+			step.back = step.crafts * (candidate.gross - candidate.each)
 			bought[candidate] = true
 		end
 	end
@@ -337,33 +400,42 @@ end
 -- the search runs again until that settles. The steps are then split where the held mats
 -- run out (Split): each part's held says what of it is the account's.
 function Advance:Way(profession, from, to, options, held)
-	local priced = {}
+	local priced, planned = {}, {}
 	for item, mine in pairs(held or {}) do
 		priced[item] = mine.buy and math.min(mine.sell, mine.buy) or mine.sell
 	end
 	local steps
 	for _ = 1, 4 do
-		steps = self:Plan(self:Candidates(profession, options, held and priced), from, to)
-		if not held then
-			return steps
-		end
-		local need, settled = Needs(steps), true
-		for item, mine in pairs(held) do
-			local wanted, price = need[item] or 0, priced[item]
-			if wanted > mine.units and mine.buy then
-				price = (mine.units * math.min(mine.sell, mine.buy) + (wanted - mine.units) * mine.buy) / wanted
-			elseif wanted <= mine.units then
-				price = mine.buy and math.min(mine.sell, mine.buy) or mine.sell
+		steps = self:Plan(self:Candidates(profession, options, held and priced, planned), from, to)
+		local settled = true
+		if held then
+			local need = Needs(steps)
+			for item, mine in pairs(held) do
+				local wanted, price = need[item] or 0, priced[item]
+				if wanted > mine.units and mine.buy then
+					price = (mine.units * math.min(mine.sell, mine.buy) + (wanted - mine.units) * mine.buy) / wanted
+				elseif wanted <= mine.units then
+					price = mine.buy and math.min(mine.sell, mine.buy) or mine.sell
+				end
+				if math.abs(price - priced[item]) > 0.01 then
+					priced[item], settled = price, false
+				end
 			end
-			if math.abs(price - priced[item]) > 0.01 then
-				priced[item], settled = price, false
+		end
+		if options.recoupAuction then
+			-- What each recipe makes, the most any search so far has planned: the auction house
+			-- takes only so many (Recoup), and a recipe dropped stays priced at that.
+			for recipe, units in pairs(Makes(steps)) do
+				if units > (planned[recipe] or 0) + 0.5 then
+					planned[recipe], settled = units, false
+				end
 			end
 		end
 		if settled then
 			break
 		end
 	end
-	return Split(steps, held)
+	return held and Split(steps, held) or steps
 end
 
 -- Rows for the page: each step with what the columns show, and a running total.
@@ -401,7 +473,7 @@ end
 -- What the whole plan costs: copper, crafts, recipes to buy, the skill points no priced
 -- recipe gives, and vsUsual: its reagents today against the same crafts at usual prices.
 function Advance:Totals(steps)
-	local totals = { cost = 0, crafts = 0, recipes = 0, missing = 0, held = 0 }
+	local totals = { cost = 0, crafts = 0, recipes = 0, missing = 0, held = 0, back = 0 }
 	local now, usual = 0, 0
 	for _, step in ipairs(steps) do
 		if step.candidate then
@@ -412,6 +484,7 @@ function Advance:Totals(steps)
 				totals.held = totals.held + units
 			end
 			totals.cost = totals.cost + step.cost
+			totals.back = totals.back + (step.back or 0)
 			totals.crafts = totals.crafts + step.crafts
 			totals.recipes = totals.recipes + (step.learn > 0 and 1 or 0)
 		else
@@ -519,6 +592,7 @@ function Advance:Shopping(steps)
 		end
 		counts[itemID] = (counts[itemID] or 0) + count
 	end
+	local made = {} -- what the steps so far make: a later step uses that before buying
 	for _, step in ipairs(steps) do
 		local candidate = step.candidate
 		if candidate then
@@ -527,11 +601,16 @@ function Advance:Shopping(steps)
 			end
 			local crafts = math.ceil(step.crafts - 1e-9)
 			for _, reagent in ipairs(candidate.recipe.reagents) do
-				local wanted = reagent[2] * crafts - (step.held and step.held[reagent[1]] or 0)
-				if wanted > 0 and not ns.GetVendorBuyPrice(reagent[1]) then
-					Add(reagent[1], wanted)
+				local item = reagent[1]
+				local wanted = reagent[2] * crafts - (step.held and step.held[item] or 0)
+				local own = math.min(made[item] or 0, math.max(wanted, 0))
+				made[item], wanted = (made[item] or 0) - own, wanted - own
+				if wanted > 0 and not ns.GetVendorBuyPrice(item) then
+					Add(item, wanted)
 				end
 			end
+			local product = candidate.recipe.product
+			made[product] = (made[product] or 0) + crafts * (candidate.recipe.made or 1)
 		end
 	end
 	local wanted = {}
@@ -609,6 +688,8 @@ local function Line(text)
 	GameTooltip_AddHighlightLine(GameTooltip, text, true)
 end
 
+local RECOUP_LABEL = { auction = "sold at auction", disenchant = "disenchanted", vendor = "sold to a vendor" }
+
 local function ShowTooltip(row, entry)
 	local step = entry.step
 	if not entry.recipe then
@@ -635,7 +716,27 @@ local function ShowTooltip(row, entry)
 		Line(("Reagents of a craft: %s now, usually %s"):format(Money(candidate.buy), Money(candidate.usual)))
 	end
 	if entry.yours then
-		Line(("With yours at what they would sell for: %s a craft"):format(Money(entry.each)))
+		Line(("With yours at what they would sell for: %s a craft"):format(Money(step.each + (step.back or 0) / step.crafts)))
+	end
+	if (step.back or 0) > 0 then
+		local makes = crafts * (recipe.made or 1)
+		Line(("Back: %s a craft %s, %s in all"):format(Money(candidate.recoup), RECOUP_LABEL[candidate.way],
+			Money(step.back)))
+		local sale = candidate.sale
+		if candidate.way == "auction" then
+			local text = ("Sells about %s a day here"):format(FormatLargeNumber(math.floor(Market:SoldPerDay(recipe.product))))
+			if sale.units and sale.units < sale.planned then
+				text = ("%s: the plan counts on a week's, %s of its %s, the rest %s"):format(text,
+					FormatLargeNumber(math.floor(sale.units)), FormatLargeNumber(sale.planned),
+					sale.rest and RECOUP_LABEL[sale.rest] or "worth nothing")
+			end
+			Line(text)
+		elseif candidate.way == "disenchant" then
+			local _, skill = ns.Disenchant:Of(recipe.product)
+			if skill then
+				Line(("Disenchanting it needs Enchanting %d"):format(skill))
+			end
+		end
 	end
 	if candidate.known then
 		Line("Recipe: known")
@@ -668,6 +769,11 @@ local function BuildOptionsMenu(_, root)
 	root:CreateDivider()
 	root:CreateTitle("Use holdings")
 	Checkbox("Only this character's bags and bank", options.advance, "holdingsOwnOnly")
+	root:CreateDivider()
+	root:CreateTitle("Count back what crafts make")
+	Checkbox("Sold at the auction house", options.advance, "recoupAuction")
+	Checkbox("Disenchanted", options.advance, "recoupDisenchant")
+	Checkbox("Sold to a vendor", options.advance, "recoupVendor")
 	root:CreateDivider()
 	list:AddColumnsMenu(root)
 end
@@ -850,8 +956,9 @@ local function UpdateStatus(key, start, target, totals)
 		UI.SetStatus(text)
 		return
 	end
-	local plan = ("%s %d-%d: %s, about %s crafts"):format(Market.professions[key] or key, start, target,
-		Money(totals.cost), FormatLargeNumber(math.ceil(totals.crafts - 1e-9)))
+	local plan = ("%s %d-%d: %s%s, about %s crafts"):format(Market.professions[key] or key, start, target,
+		Money(totals.cost), totals.back > 0 and (" (%s spent, %s back)"):format(Money(totals.cost + totals.back),
+			Money(totals.back)) or "", FormatLargeNumber(math.ceil(totals.crafts - 1e-9)))
 	if totals.vsUsual then
 		plan = plan .. (", reagents %s vs usual"):format(W.SignedPercent(totals.vsUsual, true))
 	end
