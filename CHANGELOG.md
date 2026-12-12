@@ -17,6 +17,8 @@ What changed for players, newest first. The full guide is at
 - **Shopping** and **Selling** no longer stay on "Searching..." when the auction
   house drops a search: they wait until it takes one, ask again when no answer
   comes, and say so if none ever does.
+- The auction house window can be dragged by MoveAny or BlizzMove on the
+  Shopping, Selling and Cancelling tabs too.
 
 ## v3.3.0
 

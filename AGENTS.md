@@ -153,7 +153,10 @@ agent needs that those do not say.
   not made, and right-click shopping fills Auctionator's list as before. They are
   frames of Tradewinds' own over the game's auction house: `hooksecurefunc` on its
   `SetDisplayMode` and `SetPostItem`, and on the post-confirm dialog's `OnAccept`,
-  is all they touch of it. Buying and posting call `C_AuctionHouse` from their own
+  is all they touch of it. The page is a child of the game's frame that passes it the clicks
+  it does not take (`SetPropagateMouseClicks`), so a window mover hooking its `OnMouseDown`
+  (MoveAny, BlizzMove) drags it from our tabs too; a player's MoveAny could not, with the
+  page a child of `UIParent`. Unseen with a mover in the game. Buying and posting call `C_AuctionHouse` from their own
   buttons, as the game's frames do. Checked against the client's interface code and
   the stub only: not yet seen in the game, nor whether Forever's house takes copper
   (`SupportsCopperValues`). Cancelling reads an owned commodity's `buyoutAmount` as one

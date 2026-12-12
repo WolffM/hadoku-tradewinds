@@ -83,6 +83,8 @@ rawset(_G, "Auctionator", nil)
 
 Stub.Fire("AUCTION_HOUSE_SHOW")
 local page = TradewindsAuctionFrame
+eq(tostring(page:GetParent() == AuctionHouseFrame) .. " " .. tostring(page.propagatesClicks), "true true",
+	"the page is the game's frame's, and hands it the clicks it does not take, for a window mover to drag it by")
 local shoppingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 1)
 local sellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 2)
 local cancellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 3)

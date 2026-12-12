@@ -73,6 +73,7 @@ function methods:GetText() return self.text or "" end
 function methods:SetChecked(checked) self.checked = checked and true or false end
 function methods:GetChecked() return self.checked == true end
 function methods:GetParent() return self.parent end
+function methods:SetPropagateMouseClicks(propagate) self.propagatesClicks = propagate end
 function methods:SetWidth(width) self.width = width end
 function methods:SetSize(width, height) self.width, self.height = width, height end
 function methods:GetStringWidth() return 100 end

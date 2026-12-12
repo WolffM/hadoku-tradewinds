@@ -93,12 +93,15 @@ function Pages:Show(page)
 end
 
 -- The frame over the game's, the same size, with the credit Umbral Market asks for and
--- the character's money, which it covers.
+-- the character's money, which it covers. A child of the game's frame that hands it the
+-- clicks none of its own widgets take: a window mover (MoveAny, BlizzMove) drags the game's
+-- frame from its OnMouseDown, which a frame of UIParent's over it kept from ever coming.
 local function Build()
-	frame = CreateFrame("Frame", "TradewindsAuctionFrame", UIParent, "ButtonFrameTemplate")
+	frame = CreateFrame("Frame", "TradewindsAuctionFrame", AuctionHouseFrame, "ButtonFrameTemplate")
 	frame:SetAllPoints(AuctionHouseFrame)
 	frame:SetFrameStrata("HIGH")
 	frame:EnableMouse(true)
+	frame:SetPropagateMouseClicks(true)
 	frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_02")
 	frame.Inset:Hide()
 	-- Its close button closes the auction house, as the game's own does.
