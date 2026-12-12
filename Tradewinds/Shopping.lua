@@ -29,7 +29,7 @@ local page, listDropdown, statusText, leftList, lotList, searchBox
 local quantityBox, quantityValue, unitValue, totalValue, buyButton, addBox
 local found  -- what a name searched for found, shown on the left in place of the list: { text, rows }
 local browse -- the name asked of the house: { text, entry, sentAt, waiting }
-local chosen -- the row chosen on the left: { row, itemKey, commodity, lots, searching, none, state, quote, auction, bidOn }
+local chosen -- the row chosen on the left: { row, itemKey, commodity, lots, searching, none, state, quote, auction, next, bidOn }
 
 local function Sorts()
 	return { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
@@ -105,6 +105,32 @@ local function Plan(lots, quantity)
 	return quantity > 0 and left == 0 and cost or nil
 end
 
+-- An item's auctions are bought whole, a click each: marks the cheapest by unit, with a
+-- buyout and not the owner's, until they hold `quantity` units, as lot.take; returns what
+-- they cost, the units they hold, how many and the cheapest, or nil when too few are up.
+local function PlanAuctions(lots, quantity)
+	local open = {}
+	for _, lot in ipairs(lots) do
+		lot.take = 0
+		if lot.price and not lot.mine then
+			open[#open + 1] = lot
+		end
+	end
+	table.sort(open, function(a, b)
+		return a.each < b.each
+	end)
+	local cost, units, count = 0, 0, 0
+	for _, lot in ipairs(open) do
+		if units >= quantity then
+			break
+		end
+		lot.take, cost, units, count = lot.units, cost + lot.price, units + lot.units, count + 1
+	end
+	if quantity > 0 and units >= quantity then
+		return cost, units, count, open[1]
+	end
+end
+
 local function ChosenItemID()
 	return chosen and (chosen.itemKey and chosen.itemKey.itemID or chosen.row.itemID)
 end
@@ -127,10 +153,15 @@ end
 function ShowChosen()
 	local row = chosen and chosen.row
 	local commodity = chosen ~= nil and chosen.commodity == true
-	quantityBox:SetShown(commodity)
-	quantityValue:SetShown(not commodity)
+	quantityBox:SetShown(chosen ~= nil)
+	quantityValue:SetShown(chosen == nil)
 	local lots = chosen and chosen.lots or {}
 	local cost = commodity and chosen.state == nil and Plan(lots, Quantity()) or nil
+	-- An item's: the auction clicked on alone, else the auctions holding the units typed.
+	local auctions = {}
+	if chosen and not commodity then
+		auctions = { PlanAuctions(lots, chosen.auction and 0 or Quantity()) }
+	end
 	W.Sort(lotList, lots, LotValue)
 	lotList:SetEntries(lots, true)
 	local message
@@ -162,10 +193,22 @@ function ShowChosen()
 			buyButton:SetEnabled(cost ~= nil)
 			chosen.expected = cost
 		end
-	else
+	elseif chosen.auction then
+		-- One auction clicked on: that one alone.
 		local auction = chosen.auction
-		ShowPrice(auction and auction.units, auction and auction.price)
-		buyButton:SetEnabled(state == nil and auction ~= nil and auction.price ~= nil and not auction.mine)
+		chosen.next = not auction.mine and auction.price and auction or nil
+		ShowPrice(auction.units, auction.price)
+		buyButton:SetEnabled(state == nil and chosen.next ~= nil)
+	else
+		-- The units typed: the auctions holding them, the cheapest bought first.
+		local cost, units, count, cheapest = unpack(auctions, 1, 4)
+		chosen.next = cost and cheapest or nil
+		local tooFew = not cost and Quantity() > 0 and #lots > 0
+		ShowPrice(units, cost, tooFew and "Too few up" or nil)
+		if count and count > 1 then
+			buyButton:SetText(("%s (%d)"):format(AUCTION_HOUSE_BUYOUT_BUTTON, count))
+		end
+		buyButton:SetEnabled(state == nil and chosen.next ~= nil)
 	end
 end
 
@@ -253,8 +296,8 @@ local function Buy()
 			C_AuctionHouse.StartCommoditiesPurchase(itemID, chosen.quote.quantity)
 		end
 	else
-		local auction = chosen.auction
-		if auction and auction.price and not auction.mine then
+		local auction = chosen.next
+		if auction then
 			chosen.state, chosen.bidOn = "buying", auction
 			C_AuctionHouse.PlaceBid(auction.id, auction.price)
 		end
@@ -278,6 +321,10 @@ end
 
 local function Bought(units, cost)
 	ns.Print(("bought %d %s for %s."):format(units, chosen.row.name, W.Money(cost)))
+	if not chosen.commodity then
+		-- Auctions go a click each: what is left of the units typed, for the next.
+		quantityBox:SetText(tostring(math.max(0, Quantity() - units)))
+	end
 	chosen.state, chosen.quote, chosen.bidOn = nil, nil, nil
 	Status("")
 	SearchChosen()
@@ -664,23 +711,23 @@ local function BuildListings()
 		tooltip = function(owner, lot)
 			ItemTooltip(owner, lot.itemID)
 		end,
-		-- Gear is bought an auction at a time; a commodity's cheapest units go first.
+		-- An item's auction clicked on is bought alone; a commodity's cheapest units go first.
 		select = function(lot)
 			if chosen and not chosen.commodity and chosen.state ~= "buying" then
 				chosen.auction = lot
+				quantityBox:SetText(tostring(lot.units))
 				lotList:UpdateSelection()
 				ShowChosen()
 			end
 		end,
-		-- Marked: the auction chosen, or the listings the units set come from.
+		-- Marked: the auction clicked on, or the listings the units typed come from.
 		isSelected = function(lot)
 			if not chosen then
 				return false
+			elseif chosen.auction then
+				return chosen.auction == lot
 			end
-			if chosen.commodity then
-				return (lot.take or 0) > 0
-			end
-			return chosen.auction == lot
+			return (lot.take or 0) > 0
 		end,
 		onSort = ShowChosen,
 	})
@@ -717,6 +764,7 @@ local function BuildListings()
 	quantityBox:HookScript("OnTextChanged", function(_, byUser)
 		if byUser and chosen then
 			CancelQuote()
+			chosen.auction = nil
 			Status("")
 			ShowChosen()
 		end

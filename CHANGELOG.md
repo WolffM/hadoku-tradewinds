@@ -5,6 +5,18 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Shopping** takes a quantity for anything sold by the auction, not only for
+  commodities: the cheapest auctions holding it are marked, and each click of
+  Buyout buys the next of them.
+- **History** keeps profession leveling apart: crafts that raised a skill, what
+  they made and what disenchanting it gave sum up as Profession leveling, not
+  as crafting for profit. Herbalism, fishing and skinning are left out. Untick
+  Profession leveling under Options > AddOns to count them as before, and to
+  hide the Advance page.
+- **History**'s table under the list shows only the ways of trading you have
+  used.
+- **Advance** plans buy the tools a recipe needs, such as an Arclight Spanner,
+  once, unless one of your characters already has it.
 - The price updater is optional: the window no longer asks you to get it, and
   shows Umbral Market's credit only with the prices it fetched. The prices that
   come with a release are credited under Options > AddOns.

@@ -292,7 +292,8 @@ Stub.itemResults[555] = { { 7, 1, 9000 }, { 8, 1, 7000, true }, { 9, 2, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(lotBox), "Item 555 | 70s | 1 | Yes | 70s / Item 555 | 90s | 1 | No | 90s / Item 555 | - | 2 | No | -",
 	"its auctions, cheapest first, a bid without a buyout last")
-eq(Buying(), "Buyout (off) | - | - | -", "nothing to buy until one is chosen")
+-- One wanted, as the row asks no count: the cheapest not your own, auction 7.
+eq(Buying() .. " " .. Marked(lotBox), "Buyout | 1 | 0g 90s 0c | 0g 90s 0c .x.", "one wanted: the cheapest not yours, marked")
 Click(lotBox.rows[1])
 eq(Buying(), "Buyout (off) | 1 | 0g 70s 0c | 0g 70s 0c", "not your own")
 Click(lotBox.rows[2])
@@ -301,6 +302,27 @@ Click(buyButton)
 eq(LastSent(), "bid 7 9000", "buying out another's, in one click")
 Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 7)
 eq(Printed(), "|cffffd100Tradewinds|r bought 1 Recipe: Elixir E for 0g 90s 0c.", "and says so")
+
+-- More wanted than one auction holds: whole auctions, cheapest each first, a click each.
+-- 7 wanted: auction 10 (5 at 50s each, 2g 50s) and 11 (3 at 60s, 1g 80s) hold 8 for 4g
+-- 30s, 53s 75c each; 13 is yours, 12 the dearest.
+Stub.itemResults[555] = { { 10, 5, 25000 }, { 11, 3, 18000 }, { 12, 4, 40000 }, { 13, 2, 6000, true } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(Buying(), "Buyout (off) | 0 | - | -", "the auction bought, none left wanted")
+quantityBox:SetText("7")
+quantityBox.scripts.OnTextChanged(quantityBox, true)
+eq(Buying() .. " " .. Marked(lotBox), "Buyout (2) | 7 | 0g 53s 75c | 4g 30s 0c .xx.", "7 typed: two auctions, marked, their cost")
+Click(buyButton)
+eq(LastSent(), "bid 10 25000", "a click buys the cheapest")
+Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
+Stub.itemResults[555] = { { 11, 3, 18000 }, { 12, 4, 40000 }, { 13, 2, 6000, true } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(Buying(), "Buyout | 2 | 0g 60s 0c | 1g 80s 0c", "2 left wanted: the next, for the next click")
+Click(buyButton)
+eq(LastSent(), "bid 11 18000", "and buys it")
+quantityBox:SetText("10")
+quantityBox.scripts.OnTextChanged(quantityBox, true)
+eq(Buying(), "Buyout (off) | 10 | - | Too few up", "more than are up: says so")
 
 -- Lists: typed in, taken off, made and dropped.
 local addBox

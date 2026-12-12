@@ -837,8 +837,11 @@ the list, and clear the box for the list again. A commodity is bought from its
 cheapest units: set the quantity, and beside **Buy** its unit and total price
 show, as in the game's buy frame, and the listings they come from are marked.
 One click buys, unless the house's price has risen since: then the new price
-shows and a second click pays it. Your own units are never bought. Gear is
-bought one auction at a time: click a listing, then **Buyout**.
+shows and a second click pays it. Your own units are never bought. Anything
+else is sold an auction at a time, a click each: set the quantity and the
+cheapest auctions by the unit that hold it are marked, with their unit and total
+price; **Buyout** buys the cheapest, and the quantity goes down by what it held,
+so the next click buys the next. Click a listing to buy that one alone.
 
 **Selling** lists what your bags hold that the house takes, with its price here
 and its value, the dearest first. Click one, or right-click it in your bags, to
