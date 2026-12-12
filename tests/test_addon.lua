@@ -581,17 +581,21 @@ ns.loadedAt = os.time() - 180 * 60
 eq(StatusAt(200):find("Newer: /reload", 1, true) ~= nil, true,
 	"20 minutes old when read three hours ago: they aged during play, and newer ones wait for a /reload")
 ns.loadedAt = loadedAt
--- Prices that came with a release say so, and point at the updater.
+-- Prices that came with a release say so and how old they are, and point nowhere: the
+-- updater is the player's to find. Umbral Market's credit shows with the updater's prices only.
+local function CreditShown()
+	for _, widget in ipairs(Stub.frames) do
+		if widget.parent == TradewindsFrame and (widget.text or ""):find("Data by Umbral Market", 1, true) then
+			return widget.shown
+		end
+	end
+end
+eq(CreditShown(), true, "the updater's prices: the credit shows")
 Tradewinds_Prices.bundled = true
-eq(StatusAt(3 * 24 * 60):find(", bundled (3 days)  Get the updater", 1, true) ~= nil,
-	true, "prices shipped with the addon")
-nudge = UpdaterButton()
-eq(nudge and nudge.nudge, "Get the updater", "the nudge can be clicked")
-nudge.scripts.OnClick(nudge)
-eq(Stub.popups[#Stub.popups].data, "https://github.com/WolffM/hadoku-tradewinds#install",
-	"for the install page's address")
-eq(Stub.popups[#Stub.popups].textArg:find("came with the addon", 1, true) ~= nil, true,
-	"saying where these prices came from")
+local bundledStatus = StatusAt(3 * 24 * 60)
+eq(bundledStatus:find(", bundled (3 days)", 1, true) ~= nil and bundledStatus:find("updater", 1, true) == nil,
+	true, "prices shipped with the addon: how old, and no nudge")
+eq(tostring((UpdaterButton())) .. " " .. tostring(CreditShown()), "nil false", "nothing to click, and no credit")
 Tradewinds_Prices.bundled = nil
 StatusAt(30)
 eq(UpdaterButton(), nil, "fresh prices: nothing to click")

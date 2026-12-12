@@ -14,8 +14,11 @@ name reagents that are not listed in any auction house.
 Their terms (<https://umbralmarket.com/forever/developers#terms>) ask for a
 visible "Data by Umbral Market" credit wherever the prices show, whole-house
 requests about once per hourly scan, a User-Agent that names the tool, and that
-the data is not sold or republished as a price feed. The addon shows the credit
-at the bottom of its window; `tools/update_prices.py` keeps the rest.
+the data is not sold or republished as a price feed. With the prices the updater
+wrote, the addon shows the credit at the bottom of its window and its auction
+house pages. With the prices a release shipped, it is in the addon list's notes
+and under Options > AddOns, and on the CurseForge page. `tools/update_prices.py`
+keeps the rest.
 
 Sold-per-day and sale-rate values in that API are
 [TradeSkillMaster](https://tradeskillmaster.com)'s regional figures.

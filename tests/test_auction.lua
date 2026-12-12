@@ -85,6 +85,16 @@ Stub.Fire("AUCTION_HOUSE_SHOW")
 local page = TradewindsAuctionFrame
 eq(tostring(page:GetParent() == AuctionHouseFrame) .. " " .. tostring(page.propagatesClicks), "true true",
 	"the page is the game's frame's, and hands it the clicks it does not take, for a window mover to drag it by")
+local creditText
+for _, widget in ipairs(Stub.frames) do
+	if widget.parent == page and widget.text == "Data by Umbral Market" then creditText = widget end
+end
+eq(creditText.shown, true, "with the updater's prices, Umbral Market's credit")
+Tradewinds_Prices.bundled = true
+Stub.Fire("AUCTION_HOUSE_SHOW")
+eq(creditText.shown, false, "with the prices a release shipped, none")
+Tradewinds_Prices.bundled = nil
+Stub.Fire("AUCTION_HOUSE_SHOW")
 local shoppingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 1)
 local sellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 2)
 local cancellingTab = Stub.FindByTemplate("AuctionHouseFrameTabTemplate", 3)

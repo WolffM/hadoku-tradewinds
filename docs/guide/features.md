@@ -960,11 +960,12 @@ use and the Blackwater that goes with each.
 
 Installed from a release zip, the addon starts with the prices of every house
 as they were when the release was built, and the bottom of the window says how
-old they are. They are good for a first look, not for trading: the updater
-replaces them with your houses' latest scans. Until it does, the bottom of the
-window says **Get the updater**; click it for what to do and the address of
-the install steps, ready to copy. Prices already over three hours old when the
-game loaded them say **Update prices**, clicked the same way.
+old they are. They are good for a first look; prices the addon sees at the
+auction house, in your searches and full scans, replace them as you go. The
+updater is optional: it replaces them with your houses' latest scans. With its
+prices, the bottom of the window credits Umbral Market, and prices already over
+three hours old when the game loaded them say **Update prices**; click it for
+what to do and the address of the install steps, ready to copy.
 
 On Windows, `TradewindsUpdater.exe` from the release page installs both parts.
 Double-clicked, it finds the game and installs the newest release of the addon,

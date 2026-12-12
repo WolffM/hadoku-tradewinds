@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- The price updater is optional: the window no longer asks you to get it, and
+  shows Umbral Market's credit only with the prices it fetched. The prices that
+  come with a release are credited under Options > AddOns.
 - **History**: what you hold and have up for auction now says Listed instead
   of Holding.
 - **Advance** can count back what your crafts make: under Options, tick sold at

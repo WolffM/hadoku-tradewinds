@@ -37,7 +37,10 @@ agent needs that those do not say.
 - **Umbral Market's terms are part of the design.** One whole-house request per
   house per hourly scan, never a loop over `/item/{id}` or `/history/{id}`; a
   User-Agent that names the tool; the "Data by Umbral Market" credit visible in
-  the window; no price data committed to the repo. A handful of per-item calls
+  the window while the updater's prices are loaded (`ns.ShowsCredit`); no price
+  data committed to the repo. With the prices a release shipped the credit is in
+  Options > AddOns and the TOC notes only, and the window does not point at the
+  updater: the user chose this on 2026-12-12, to make the updater optional. A handful of per-item calls
   to investigate something is fine; a feature built on them is not.
 - **The addon cannot reach the web.** Anything it needs from outside arrives as
   a Lua file in `Data/`, read at login and on `/reload`.

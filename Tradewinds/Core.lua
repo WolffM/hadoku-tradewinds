@@ -6,6 +6,14 @@ ns.CREDIT = "Data by Umbral Market"
 ns.HOME = "https://umbralmarket.com/forever"
 ns.SOURCES_CREDIT = "Recipe sources from AllTheThings"
 
+-- Whether the window and the auction house pages show Umbral Market's credit: only with
+-- prices the updater wrote. Prices a release shipped are credited in Options > AddOns and
+-- the addon list, so a player without the updater is not pointed at it (the user chose
+-- this on 2026-12-12).
+function ns.ShowsCredit()
+	return Tradewinds_Prices ~= nil and not Tradewinds_Prices.bundled
+end
+
 BINDING_HEADER_TRADEWINDS = "Tradewinds"
 BINDING_NAME_TRADEWINDS_TOGGLE = "Show or hide Tradewinds"
 

@@ -27,7 +27,9 @@ the file. Change the description only when something it says stops being true.
 It states what a CurseForge install gets: release-day prices until the updater
 runs. Keep that up front, as most who install from
 CurseForge will never run the updater. It must also keep the "Data by Umbral
-Market" credit (their terms; see `THIRD-PARTY-NOTICES.md`).
+Market" credit (their terms; see `THIRD-PARTY-NOTICES.md`): the window shows it
+only with the updater's prices, so for a CurseForge install this page and the
+addon's Options > AddOns panel are where it stands.
 
 Screenshots go on the project's Images tab and need the game: one of each tab,
 an item tooltip, and the Buy Now warning.

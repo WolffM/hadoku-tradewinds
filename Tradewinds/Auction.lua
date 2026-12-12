@@ -23,7 +23,7 @@ local TAB_PADDING, TAB_MIN_WIDTH = 20, 70
 -- says. Overlapping them by its XML's -15 stacked ours one on another in the game.
 local TAB_GAP = 3
 
-local frame, holder, money
+local frame, holder, money, credit
 local tabs = {}    -- page -> its tab
 local modules = {} -- page -> what draws it: { Build(self, parent), SetShown(self, shown) }
 local current      -- the page shown, or nil while the game's own frame is
@@ -92,8 +92,8 @@ function Pages:Show(page)
 	return true
 end
 
--- The frame over the game's, the same size, with the credit Umbral Market asks for and
--- the character's money, which it covers. A child of the game's frame that hands it the
+-- The frame over the game's, the same size, with the character's money, which it covers,
+-- and the credit Umbral Market asks for while the updater's prices are loaded. A child of the game's frame that hands it the
 -- clicks none of its own widgets take: a window mover (MoveAny, BlizzMove) drags the game's
 -- frame from its OnMouseDown, which a frame of UIParent's over it kept from ever coming.
 local function Build()
@@ -110,7 +110,7 @@ local function Build()
 	end)
 	frame:Hide()
 
-	local credit = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	credit = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	credit:SetPoint("BOTTOMRIGHT", -12, 9)
 	credit:SetText(ns.CREDIT)
 	money = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -171,6 +171,7 @@ local function OnOpen()
 	if not frame then
 		Build()
 	end
+	credit:SetShown(ns.ShowsCredit())
 	holder:Show()
 end
 

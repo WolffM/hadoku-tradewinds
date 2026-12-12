@@ -17,17 +17,13 @@ local STALE_AFTER = 3 * 3600
 local SCAN_INTERVAL = 3600
 local UPDATER_INTERVAL = 120
 local ALL_CATEGORIES = "*"
--- The status line's nudges toward the price updater; clicked, each says what to do and
--- gives the address of the install page, as the addon cannot open a browser.
+-- The status line's nudge to run the price updater, for a player whose updater wrote the
+-- prices; clicked, it says what to do and gives the address of the install page, as the
+-- addon cannot open a browser. Prices a release shipped get none.
 local UPDATER_PAGE = "https://github.com/WolffM/hadoku-tradewinds#install"
-local GET_UPDATER = "Get the updater"
 local OLD_PRICES = "Update prices"
-local UPDATER_HELP = {
-	[GET_UPDATER] = "These prices came with the addon.\n\nFor today's, install the price updater, then /reload."
-		.. " Run it again whenever you want newer prices.\n\nHow to install it:",
-	[OLD_PRICES] = "These prices were over three hours old when the game loaded them.\n\nFor newer ones, run"
-		.. " the price updater (on Windows: Tradewinds prices, in the Start menu), then /reload.\n\nNot installed yet?",
-}
+local UPDATER_HELP = "These prices were over three hours old when the game loaded them.\n\nFor newer ones, run"
+	.. " the price updater (on Windows: Tradewinds prices, in the Start menu), then /reload.\n\nNot installed yet?"
 local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
@@ -126,7 +122,7 @@ local function GroupPage(group)
 end
 -- craftPage holds everything of the crafting tab's Profit page, craftList its recipe list;
 -- craftHeader what Profit and Advance share, the profession.
-local frame, craftPage, craftHeader, craftList, statusText, updaterButton, detail
+local frame, craftPage, craftHeader, craftList, statusText, updaterButton, detail, credit
 local professionDropdown, categoryDropdown, maxSkillBox
 local list = {}
 local awaitingItems, refreshQueued = false, false
@@ -901,18 +897,17 @@ local function BuildControls()
 end
 
 local function BuildStatusBar()
-	-- Umbral Market asks for a visible credit wherever its prices are shown.
-	local credit = CreateFrame("Button", nil, frame)
+	-- Umbral Market asks for a visible credit wherever its prices are shown: here, with
+	-- prices the updater wrote (ns.ShowsCredit).
+	credit = CreateFrame("Button", nil, frame)
 	credit:SetPoint("BOTTOMRIGHT", -12, 5)
 	credit:SetNormalFontObject("GameFontHighlightSmall")
 	credit:SetText(LINK_COLOR .. ns.CREDIT .. "|r")
 	credit:SetSize(credit:GetFontString():GetStringWidth() + 4, 16)
 
 	-- The status line stops short of the credit: one too long for the room is cut, never
-	-- drawn under it.
+	-- drawn under it. UI.SetStatus places it.
 	statusText = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	statusText:SetPoint("BOTTOMLEFT", 12, 9)
-	statusText:SetPoint("RIGHT", credit, "LEFT", -12, 0)
 	statusText:SetJustifyH("LEFT")
 	statusText:SetWordWrap(false)
 	credit:SetScript("OnClick", function()
@@ -931,7 +926,7 @@ local function BuildStatusBar()
 	updaterButton:SetAllPoints(statusText)
 	updaterButton:Hide()
 	updaterButton:SetScript("OnClick", function(self)
-		StaticPopup_Show("TRADEWINDS_COPY_LINK", UPDATER_HELP[self.nudge], nil, UPDATER_PAGE)
+		StaticPopup_Show("TRADEWINDS_COPY_LINK", UPDATER_HELP, nil, UPDATER_PAGE)
 	end)
 	updaterButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -984,7 +979,6 @@ function UI.PricesAge(house)
 		-- Installed from an addon site, with the prices of its release.
 		local when, at = Newest(house, date("%b %d", house.ts) .. ", bundled")
 		return ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
-			.. ORANGE_FONT_COLOR:WrapTextInColorCode("  " .. GET_UPDATER)
 	end
 	local when, at = Newest(house, date("%H:%M", house.ts))
 	local text = ("Prices %s (%s)%s"):format(when, Age(now - at), SeenSince(house))
@@ -1002,11 +996,19 @@ function UI.PricesAge(house)
 end
 
 -- The line at the bottom left of the window; each tab writes its own. One that nudges
--- toward the updater can be clicked.
+-- toward the updater can be clicked. The credit beside it shows with the updater's prices.
 function UI.SetStatus(text)
+	local credited = ns.ShowsCredit()
+	credit:SetShown(credited)
+	statusText:ClearAllPoints()
+	statusText:SetPoint("BOTTOMLEFT", 12, 9)
+	if credited then
+		statusText:SetPoint("RIGHT", credit, "LEFT", -12, 0)
+	else
+		statusText:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
+	end
 	statusText:SetText(text)
-	updaterButton.nudge = text:find(GET_UPDATER, 1, true) and GET_UPDATER
-		or text:find(OLD_PRICES, 1, true) and OLD_PRICES or nil
+	updaterButton.nudge = text:find(OLD_PRICES, 1, true) and OLD_PRICES or nil
 	updaterButton:SetShown(updaterButton.nudge ~= nil)
 end
 
