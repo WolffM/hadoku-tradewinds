@@ -399,6 +399,7 @@ local HISTORY_DEFAULTS = {
 local TRADES_DEFAULTS = {
 	crafted = true,
 	disenchanted = true, -- what disenchanting gave
+	leveling = true,  -- crafted to raise a profession's skill, and what came of it
 	transfers = true, -- bought in one house, sold in another
 	flips = true,     -- bought and sold in the same house
 	stock = true,     -- sold from stock whose cost is not known

@@ -46,7 +46,9 @@ end
 --   expired, cancelled  deposit (lost; nil for a listing never seen), from
 --   sold                also usual (what one usually went for in that house, then)
 --   crafted             crafts, spell, last (when the last of them was made), reagents:
---                       { item, units a craft, what one would have cost to buy then }
+--                       { item, units a craft, what one would have cost to buy then };
+--                       skillUp (points the run raised its profession by, nil for none),
+--                       skill (the rank it raised it to) and profession, with skillUp
 --   mailed              postage (this attachment's share of what the mail cost), to
 --   disenchanted        got: { item, units, what one would have cost to buy then } a
 --                       material it gave; nil when its loot was not seen
@@ -163,6 +165,71 @@ local function ReagentValue(itemID)
 	return vendor or auction
 end
 
+------------------------------------------------------------------------
+-- Leveling
+-- A run of crafts that raised its profession's skill was made to level it, and Trades sums
+-- it apart. The point a craft brings shows in GetProfessionInfo a moment before or after
+-- its UNIT_SPELLCAST_SUCCEEDED, with SKILL_LINES_CHANGED, the event the game's profession
+-- book and rank bar read it on. So the skills are read at both: a rise goes on the run of
+-- its profession's crafts made within SKILL_UP_WITHIN seconds, or waits as long for one.
+-- Gathering professions are left out: their few crafts are not how they are leveled.
+------------------------------------------------------------------------
+local GATHERING = { herbalism = true, fishing = true, skinning = true }
+local SKILL_UP_WITHIN = 5
+local EVENTS_LOOKED_BACK = 20 -- other events noted since a run of crafts, at most
+local skills = {} -- profession -> its rank when last read, this session
+local risen = {}  -- profession -> { points, rank, t }: a rise no run has taken yet
+
+-- Reads every profession's skill: the rises since the last read, { profession -> points }.
+local function ReadSkills()
+	local rose = {}
+	for _, profession in ipairs(ns.PlayerProfessions()) do
+		local rank = ns.ProfessionSkill(profession)
+		if rank and skills[profession] and rank > skills[profession] and not GATHERING[profession] then
+			rose[profession] = rank - skills[profession]
+		end
+		skills[profession] = rank
+	end
+	return rose
+end
+
+-- This character's run of a profession's crafts made in the last SKILL_UP_WITHIN seconds.
+local function RecentRun(profession, now)
+	local events, who = ns.db.history.events, UnitGUID("player")
+	for index = #events, math.max(1, #events - EVENTS_LOOKED_BACK), -1 do
+		local event = events[index]
+		if event.kind == CRAFTED and event.who == who then
+			local recipe = Market:RecipeOfSpell(event.spell)
+			if now - event.last <= SKILL_UP_WITHIN and recipe and recipe.profession == profession then
+				return event
+			end
+			return nil
+		end
+	end
+end
+
+local function Raise(run, profession, points)
+	run.skillUp, run.skill, run.profession = (run.skillUp or 0) + points, skills[profession], profession
+end
+
+-- Puts each rise on its run, or keeps it for the craft that brought it.
+local function TakeRises(rose, now)
+	for profession, points in pairs(rose) do
+		local run = RecentRun(profession, now)
+		if run then
+			Raise(run, profession, points)
+		else
+			local waiting = risen[profession]
+			risen[profession] = { points = points + (waiting and now - waiting.t <= SKILL_UP_WITHIN and waiting.points or 0), t = now }
+		end
+	end
+end
+
+local function OnSkillsChanged()
+	TakeRises(ReadSkills(), time())
+	Changed()
+end
+
 local function OnSpellcast(unit, spellID)
 	if unit ~= "player" or (issecretvalue and issecretvalue(spellID)) then
 		return
@@ -187,6 +254,20 @@ local function OnSpellcast(unit, spellID)
 			count = recipe.made, crafts = 1, spell = spellID, reagents = reagents,
 		}
 	end
+	-- A point already shown, or seen just before, is this craft's.
+	local profession = recipe.profession
+	local run = events[#events]
+	local rose = ReadSkills()
+	local waiting = risen[profession]
+	if waiting and now - waiting.t <= SKILL_UP_WITHIN then
+		rose[profession] = (rose[profession] or 0) + waiting.points
+	end
+	risen[profession] = nil
+	if rose[profession] then
+		Raise(run, profession, rose[profession])
+		rose[profession] = nil
+	end
+	TakeRises(rose, now)
 	Changed()
 end
 
@@ -890,7 +971,7 @@ function History:Watch()
 		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "ITEM_LOCK_CHANGED",
 		"UNIT_SPELLCAST_SENT",
 		"LOOT_READY", "LOOT_OPENED", "BAG_UPDATE_DELAYED",
-		"MERCHANT_SHOW", "MERCHANT_UPDATE", "MERCHANT_CLOSED", "PLAYER_ENTERING_WORLD",
+		"MERCHANT_SHOW", "MERCHANT_UPDATE", "MERCHANT_CLOSED", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED",
 	}) do
 		watcher:RegisterEvent(event)
 	end
@@ -925,6 +1006,9 @@ function History:Watch()
 			if created then
 				ns.db.history.buyback[UnitGUID("player")] = nil
 			end
+			ReadSkills()
+		elseif event == "SKILL_LINES_CHANGED" then
+			OnSkillsChanged()
 		elseif event == "MERCHANT_SHOW" or event == "MERCHANT_UPDATE" then
 			merchantOpen = true
 			ReadVendor()
@@ -1087,6 +1171,9 @@ local function ShowTooltip(row, entry)
 	elseif event.kind == BOUGHT then
 		Pair("Seller", event.other or "several")
 	elseif event.kind == CRAFTED then
+		if event.skillUp then
+			Pair(Market.professions[event.profession] or event.profession, ("+%d, to %d"):format(event.skillUp, event.skill))
+		end
 		for _, reagent in ipairs(event.reagents) do
 			local units = reagent[2] * event.crafts
 			Pair(("%s x%d"):format(Market:ItemName(reagent[1]), units),

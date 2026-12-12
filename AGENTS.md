@@ -208,6 +208,14 @@ agent needs that those do not say.
   `learnAt` given. What crafts bring back (`Advance.Recoup`) counts the auction house
   for at most a week of the house's sold per day (`SALE_DAYS`), searching again with
   how many each recipe makes.
+- **Leveling is what a run of crafts that raised its skill made, unseen in the game.**
+  `History.lua` reads each profession's rank (`GetProfessionInfo`, as the game's profession
+  book does) when a craft is noted and on `SKILL_LINES_CHANGED` (its rank bar's event), and
+  puts a rise on the run of that profession's crafts made within five seconds, or holds it
+  as long for the next craft: which comes first in this client is not yet seen. Trades
+  carries the run's profession down to what it made, what that made and what disenchanting
+  it gave, and sums them as Profession leveling. Herbalism, fishing and skinning are left
+  out (the user, 2026-12-12). Runs noted before `skillUp` stay Crafted.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -225,7 +233,8 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_tooltip.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
 `tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
-`tests/test_auction.lua`, `tests/test_minimap.lua` and `tests/test_advance.lua` are
+`tests/test_auction.lua`, `tests/test_minimap.lua`, `tests/test_advance.lua` and
+`tests/test_leveling.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

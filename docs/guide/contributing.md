@@ -145,7 +145,12 @@ once the cast is done.
 craft adds a lot of units at a cost, and a craft or a sale takes units off the
 oldest lots of the item, goods into a crate off the newest. Units a sale finds
 no lot for are own stock, at an unknown cost. What is left of the lots is held, up to what the last seen bags,
-banks and open listings have; the rest counts as used.
+banks and open listings have; the rest counts as used. A lot made by a crafted event with
+`skillUp`, made of reagents from such a lot, or given by disenchanting one carries the
+profession as `leveling`, and its rows go to the Leveling way of trading.
+`History.lua` notes `skillUp` from the profession's rank (`GetProfessionInfo`), read when
+the craft is noted and on `SKILL_LINES_CHANGED`: a rise goes on the run of that
+profession's crafts made within five seconds, or waits as long for the next.
 
 `Tooltip.lua` adds its lines through `TooltipDataProcessor` and watches the
 auction house with `hooksecurefunc` on `AuctionHouseFrame:StartCommoditiesPurchase`,

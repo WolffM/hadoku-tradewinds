@@ -2,6 +2,8 @@
 -- and what is still held against what it would fetch now. It judges a speculation by
 -- what it made: reagents bought to craft, gear bought to disenchant, goods moved from
 -- Blackwater to the faction's house, or stock kept in the bank for a better price.
+-- What was crafted to raise a profession's skill is summed apart, as leveling: made in a
+-- run of crafts that raised it, or of what such a run made, or what disenchanting it gave.
 --
 -- The history is replayed oldest first. A purchase or a craft adds a lot of units at a
 -- cost; a craft takes its reagents from those lots, a disenchant its gear, and a sale
@@ -21,12 +23,12 @@ local Trades = {}
 ns.Trades = Trades
 
 -- How the units came to be had.
-local CRAFTED, DISENCHANTED, TRANSFER, FLIP, STOCK = "crafted", "disenchanted", "transfer", "flip", "stock"
+local CRAFTED, DISENCHANTED, LEVELING, TRANSFER, FLIP, STOCK = "crafted", "disenchanted", "leveling", "transfer", "flip", "stock"
 -- What became of them.
 local SOLD, HOLDING, USED = "sold", "holding", "used"
-local HOW_ORDER = { CRAFTED, DISENCHANTED, TRANSFER, FLIP, STOCK }
+local HOW_ORDER = { LEVELING, CRAFTED, DISENCHANTED, TRANSFER, FLIP, STOCK }
 
-local HOW_LABEL = { [CRAFTED] = "Crafted", [DISENCHANTED] = "Disenchanted", [TRANSFER] = "Blackwater", [FLIP] = "Speculation", [STOCK] = "Own stock" }
+local HOW_LABEL = { [CRAFTED] = "Crafted", [DISENCHANTED] = "Disenchanted", [LEVELING] = "Leveling", [TRANSFER] = "Blackwater", [FLIP] = "Speculation", [STOCK] = "Own stock" }
 -- The ways of trading the History tab sums up at its bottom. A transfer is between
 -- Blackwater and a faction house: the factions cannot trade with each other directly.
 local METHODS = {
@@ -38,6 +40,8 @@ local METHODS = {
 		about = "Bought and sold in the same house." },
 	{ how = DISENCHANTED, name = "Disenchanting", icon = "Interface\\Icons\\INV_Enchant_Disenchant",
 		about = "Gear bought and disenchanted, then what it gave sold." },
+	{ how = LEVELING, name = "Profession leveling", icon = "Interface\\Icons\\INV_Misc_Book_09",
+		about = "Crafted to raise a profession's skill, then sold, or disenchanted and what it gave sold." },
 	-- No cost: its sales are all gain, less the deposits lost listing it; no margin.
 	{ how = STOCK, name = "Own stock", icon = "Interface\\Icons\\INV_Misc_Bag_10",
 		about = "Gathered, looted or had before Tradewinds, then sold: no cost, so all of it gain." },
@@ -47,7 +51,7 @@ local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 local VENDORED_LABEL = "Vendored"
 -- The option that shows each.
 local SHOWN_BY = {
-	[CRAFTED] = "crafted", [DISENCHANTED] = "disenchanted", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
+	[CRAFTED] = "crafted", [DISENCHANTED] = "disenchanted", [LEVELING] = "leveling", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
 }
 -- A tooltip names this many costs at most.
 local LOTS_SHOWN = 6
@@ -77,7 +81,8 @@ end
 ------------------------------------------------------------------------
 -- A lot: { t, units (left), each (cost of one), name, key, house (where it was bought)
 -- or parts (for a craft: { name, units, cost, paid, unknown } a reagent) or from (for
--- what a disenchant gave: the gear's { lot, units } taken) }.
+-- what a disenchant gave: the gear's { lot, units } taken); leveling, the profession, for
+-- what came of leveling it }.
 
 -- The history oldest first. A mail's time is worked back from how long it has left, so
 -- events are not always noted in order; those noted at one time keep the order they were.
@@ -135,7 +140,9 @@ end
 
 -- How units of a lot came to be had, for a sale in a house.
 local function HowOf(lot, house)
-	if lot.parts then
+	if lot.leveling then
+		return LEVELING
+	elseif lot.parts then
 		return CRAFTED
 	elseif lot.from then
 		return DISENCHANTED
@@ -147,6 +154,7 @@ end
 -- would have cost to buy when the craft was made.
 local function Craft(lots, event)
 	local parts, cost = {}, 0
+	local leveling = (event.skillUp or 0) > 0 and event.profession or nil
 	for _, reagent in ipairs(event.reagents) do
 		local itemID, value = reagent[1], reagent[3]
 		local taken, rest = Take(lots, itemID, reagent[2] * event.crafts)
@@ -154,6 +162,7 @@ local function Craft(lots, event)
 			local paid = part.units * part.each
 			parts[#parts + 1] = { name = part.lot.name, units = part.units, cost = paid, paid = part.lot }
 			cost = cost + paid
+			leveling = leveling or part.lot.leveling
 		end
 		if rest > 0 then
 			parts[#parts + 1] = { name = Market:ItemName(itemID), units = rest, cost = value and rest * value, unknown = not value }
@@ -162,7 +171,7 @@ local function Craft(lots, event)
 	end
 	Add(lots, event.key, {
 		t = event.t, units = event.count, made = event.count, each = cost / event.count, name = event.name, key = event.key,
-		parts = parts,
+		parts = parts, leveling = leveling,
 	})
 end
 
@@ -174,9 +183,10 @@ local function Disenchanted(lots, event)
 	if not (taken[1] and event.got) then
 		return
 	end
-	local cost, worth, units = 0, 0, 0
+	local cost, worth, units, leveling = 0, 0, 0, nil
 	for _, part in ipairs(taken) do
 		cost = cost + part.units * part.each
+		leveling = leveling or part.lot.leveling
 	end
 	for _, item in ipairs(event.got) do
 		worth, units = worth + item[2] * (item[3] or 0), units + item[2]
@@ -185,7 +195,7 @@ local function Disenchanted(lots, event)
 		local share = worth > 0 and item[2] * (item[3] or 0) / worth or item[2] / units
 		Add(lots, item[1], {
 			t = event.t, units = item[2], each = cost * share / item[2], name = Market:ItemName(item[1]), key = item[1],
-			from = taken,
+			from = taken, leveling = leveling,
 		})
 	end
 end
@@ -243,6 +253,7 @@ local function Stocked(lots, event, rows)
 		group.units, group.cost = group.units + part.units, group.cost + part.units * part.each
 		group.age = group.age + part.units * (event.t - part.lot.t)
 		group.parts[#group.parts + 1] = part
+		group.profession = group.profession or part.lot.leveling
 	end
 	for _, how in ipairs(HOW_ORDER) do
 		local group = groups[how]
@@ -251,7 +262,7 @@ local function Stocked(lots, event, rows)
 			rows[#rows + 1] = {
 				status = USED, how = how, t = event.t, event = event, key = lot.key or event.key, name = event.name,
 				house = HomeHouse(), units = group.units, parts = group.parts, cost = Round(group.cost),
-				held = group.age / group.units, crate = event.crateName,
+				held = group.age / group.units, crate = event.crateName, profession = group.profession,
 			}
 		end
 	end
@@ -276,6 +287,7 @@ local function Sale(lots, event, lost, rows, postage)
 		group.age = group.age + part.units * (event.t - part.lot.t)
 		group.parts[#group.parts + 1] = part
 		group.key = group.key or part.lot.key
+		group.profession = group.profession or part.lot.leveling
 	end
 	if rest > 0 then
 		groups[STOCK] = { units = rest, parts = {}, postage = TakePostage(postage, id, rest) }
@@ -290,7 +302,7 @@ local function Sale(lots, event, lost, rows, postage)
 		if group then
 			local row = {
 				status = SOLD, how = how, t = event.t, event = event, key = key, name = event.name, house = house,
-				units = group.units, each = each, parts = group.parts, usual = usual,
+				units = group.units, each = each, parts = group.parts, usual = usual, profession = group.profession,
 				got = Round(group.units * net), lost = Round(group.units * lostEach + (group.postage or 0)),
 				deposits = group.units * lostEach, postage = group.postage,
 				vsUsual = usual and (each - usual) / usual,
@@ -359,7 +371,8 @@ local function Left(lots, listed, lost, rows)
 				if units > 0 then
 					local how = HowOf(lot, home)
 					local name = status .. how
-					local group = groups[name] or { status = status, how = how, units = 0, cost = 0, age = 0, parts = {}, t = lot.t }
+					local group = groups[name] or { status = status, how = how, units = 0, cost = 0, age = 0, parts = {}, t = lot.t,
+						profession = lot.leveling }
 					groups[name] = group
 					group.units, group.cost = group.units + units, group.cost + units * lot.each
 					group.age = group.age + units * (now - lot.t)
@@ -378,6 +391,7 @@ local function Left(lots, listed, lost, rows)
 			local row = {
 				status = group.status, how = group.how, t = group.t, key = lot.key or id, name = lot.name, house = home,
 				units = group.units, parts = group.parts, cost = Round(group.cost), held = group.age / group.units,
+				profession = group.profession,
 			}
 			if group.status == HOLDING and lot.key then
 				local price = Market:PriceIn(home, lot.key)
@@ -613,38 +627,66 @@ local function ShowTally(tally, profit)
 	end
 end
 
+local function NewSum()
+	return { sales = 0, up = 0, cost = 0, got = 0, lost = 0, heldCost = 0, heldWorth = 0, tally = Tally() }
+end
+
+-- Counts a row into a sum, as the breakdown counts it.
+local function Count(sum, row, since)
+	if row.lost and (row.status == HOLDING or row.t >= since) then
+		sum.lost = sum.lost + row.lost
+		AccountLost(row, sum.tally.add)
+	end
+	if row.status == SOLD and row.cost and row.t >= since then
+		sum.sales, sum.up = sum.sales + 1, sum.up + (row.profit > 0 and 1 or 0)
+		sum.cost, sum.got = sum.cost + row.cost, sum.got + row.got
+		AccountReturn(row, sum.tally.add)
+		AccountCost(row, sum.tally.add)
+	elseif row.status == SOLD and row.how == STOCK and row.t >= since then
+		sum.sales, sum.up = sum.sales + 1, sum.up + (row.got > (row.lost or 0) and 1 or 0)
+		sum.got = sum.got + row.got
+		AccountReturn(row, sum.tally.add)
+	elseif row.status == HOLDING and row.got and row.cost then
+		sum.heldCost, sum.heldWorth = sum.heldCost + row.cost, sum.heldWorth + row.got
+	end
+end
+
+local function Settle(sum)
+	sum.profit = sum.got - sum.lost - sum.cost
+	sum.margin = sum.cost > 0 and sum.profit / sum.cost or nil
+end
+
 function Trades:Breakdown(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local sums, byHow = {}, {}
 	for _, method in ipairs(METHODS) do
-		local sum = { how = method.how, name = method.name, icon = method.icon, about = method.about,
-			sales = 0, up = 0, cost = 0, got = 0, lost = 0, heldCost = 0, heldWorth = 0, tally = Tally() }
+		local sum = NewSum()
+		sum.how, sum.name, sum.icon, sum.about = method.how, method.name, method.icon, method.about
 		sums[#sums + 1], byHow[method.how] = sum, sum
 	end
+	-- Leveling, also by profession: { profession, name, and the sums }.
+	local leveling = byHow[LEVELING]
+	leveling.professions = {}
 	for _, row in ipairs(self:Replay()) do
 		local sum = byHow[row.how]
 		if sum and (filter.search == "" or row.name:lower():find(filter.search, 1, true)) then
-			if row.lost and (row.status == HOLDING or row.t >= since) then
-				sum.lost = sum.lost + row.lost
-				AccountLost(row, sum.tally.add)
-			end
-			if row.status == SOLD and row.cost and row.t >= since then
-				sum.sales, sum.up = sum.sales + 1, sum.up + (row.profit > 0 and 1 or 0)
-				sum.cost, sum.got = sum.cost + row.cost, sum.got + row.got
-				AccountReturn(row, sum.tally.add)
-				AccountCost(row, sum.tally.add)
-			elseif row.status == SOLD and row.how == STOCK and row.t >= since then
-				sum.sales, sum.up = sum.sales + 1, sum.up + (row.got > (row.lost or 0) and 1 or 0)
-				sum.got = sum.got + row.got
-				AccountReturn(row, sum.tally.add)
-			elseif row.status == HOLDING and row.got and row.cost then
-				sum.heldCost, sum.heldWorth = sum.heldCost + row.cost, sum.heldWorth + row.got
+			Count(sum, row, since)
+			if sum == leveling and row.profession then
+				local each = leveling.professions[row.profession]
+				if not each then
+					each = NewSum()
+					each.profession, each.name = row.profession, Market.professions[row.profession] or row.profession
+					leveling.professions[row.profession] = each
+				end
+				Count(each, row, since)
 			end
 		end
 	end
 	for _, sum in ipairs(sums) do
-		sum.profit = sum.got - sum.lost - sum.cost
-		sum.margin = sum.cost > 0 and sum.profit / sum.cost or nil
+		Settle(sum)
+	end
+	for _, each in pairs(leveling.professions) do
+		Settle(each)
 	end
 	return sums
 end
@@ -659,7 +701,7 @@ local COLUMNS = {
 	{ key = "t", label = "When", width = 70,
 		tip = "When sold; for what is held or used, when bought or crafted." },
 	{ key = "howLabel", label = "How", width = 72,
-		tip = "Crafted, Disenchanted, Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
+		tip = "Crafted, Disenchanted, Leveling (crafted to raise a profession), Blackwater (between houses), Speculation (same house) or Own stock (cost unknown)." },
 	{ key = "statusLabel", label = "Status", width = 60,
 		tip = "Sold, Vendored, Holding (valued today) or Used (gone, or into a crate; only its lost deposits count)." },
 	{ key = "units", label = "Units", width = 44 },
@@ -758,6 +800,7 @@ function Trades:AddOptions(root)
 	for _, option in ipairs({
 		{ "Crafted", "crafted" },
 		{ "Disenchanted", "disenchanted" },
+		{ "Profession leveling", "leveling" },
 		{ "Blackwater flips", "transfers" },
 		{ "Speculation flips", "flips" },
 		{ "Own stock", "stock" },
@@ -848,6 +891,25 @@ local function ShowBreakdownTooltip(row, sum)
 	if sum.heldCost > 0 then
 		Pair("Held, cost", Money(sum.heldCost))
 		Pair("Held, worth", Money(sum.heldWorth))
+	end
+	local professions = {}
+	for _, each in pairs(sum.professions or {}) do
+		professions[#professions + 1] = each
+	end
+	table.sort(professions, function(a, b) return a.name < b.name end)
+	for _, each in ipairs(professions) do
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		GameTooltip_AddHighlightLine(GameTooltip, each.name)
+		Pair("Cost of what sold", Money(each.cost))
+		Pair("Return", Money(each.got))
+		if each.lost > 0 then
+			Pair("Deposits lost", SignedMoney(-each.lost))
+		end
+		Pair("Profit", SignedMoney(each.profit))
+		if each.heldCost > 0 then
+			Pair("Held, cost", Money(each.heldCost))
+			Pair("Held, worth", Money(each.heldWorth))
+		end
 	end
 	GameTooltip:Show()
 end

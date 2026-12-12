@@ -324,7 +324,7 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | Column   | What it is                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
 | When     | When it sold; for what is still held, when it was bought or crafted          |
-| How      | Crafted, Disenchanted, Blackwater, Speculation or Own stock (below)          |
+| How      | Crafted, Disenchanted, Leveling, Blackwater, Speculation or Own stock (below) |
 | Status   | Sold, Vendored, Holding, or Used                                             |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
@@ -343,6 +343,14 @@ How you came by the units decides what they cost:
 - **Disenchanted**: what disenchanting gear gave. The gear's cost, postage
   included, is shared out over the materials by what each was worth then. Gear
   of unknown cost gives materials of unknown cost: own stock.
+- **Leveling**: crafted to raise a profession's skill. A run of crafts that
+  raised the skill is leveling, and so is what came of it: the crafts sold or
+  kept, what disenchanting them gave, and what was crafted from them. Its cost is
+  the reagents, as for any craft. Kept apart, leveling's expected losses do not
+  muddy what crafting and disenchanting for profit earn. A craft is noted with
+  the points its run raised the skill by, which its tooltip in **Every event**
+  shows; runs from before this was noted have none, so they stay Crafted.
+  Herbalism, fishing and skinning are left out: they are not leveled by crafting.
 - **Blackwater**: bought in one auction house and sold in the other, such as from
   Blackwater to your faction's. The cost is what you paid.
 - **Speculation**: bought and sold in the same house.
@@ -385,13 +393,14 @@ been added to the history by hand where purchases show them; their tooltip
 says so.
 
 Under the list, a small table sums up each way of trading: crafting, Blackwater
-flips, speculation flips and disenchanting. Each row has its sales, how many made a profit,
-cost, return, lost deposits, profit, margin, and what is still held. A fifth row,
+flips, speculation flips, disenchanting and profession leveling. Each row has its sales, how many made a profit,
+cost, return, lost deposits, profit, margin, and what is still held. Pointing at
+leveling's row also gives each profession's own. A sixth row,
 own stock, is what was sold with no cost known, gathered, looted or had before
 Tradewinds: its sales and their return are all gain, less the deposits lost listing
 it and the postage of mailing it, so the table has every lost deposit. Its profit is not in the bottom line's, which
 is the profit of what had a cost, unless own stock is clicked to list it alone. It
-follows the period and the search, never the options, so all five always show. It stays in the
+follows the period and the search, never the options, so all six always show. It stays in the
 **Every event** view too. Click a row of it to list that way of trading alone, with the
 bottom line summing only it ("Crafting only"); click it again for them all. From
 **Every event**, the click opens the trades. Point at one for its money by kind,
