@@ -85,6 +85,9 @@ local CRAFTING_GROUP = {
 }
 UI.CRAFT_CONTROLS_X = 354
 local WRITS_GROUP = { pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300 }
+-- Pages of a group that an option can hide, as TABS' third field does a tab: the Advance
+-- page goes with profession leveling.
+local PAGE_OPTION = { [TAB_ADVANCE] = "leveling" }
 local GROUPS = { CRAFTING_GROUP, WRITS_GROUP }
 -- The tabs under the window, left to right: label (false for Blackwater's, named by the
 -- game), its page or group of pages, and the option that shows it, if it can be hidden.
@@ -110,11 +113,11 @@ for index, tab in ipairs(TABS) do
 		BUTTON_OF[tab[2]] = index
 	end
 end
--- The page of a group last open, or its first.
+-- The page of a group last open, unless an option hides it, or its first.
 local function GroupPage(group)
 	local saved = ns.char[group.saved]
 	for _, page in ipairs(group.pages) do
-		if page == saved then
+		if page == saved and (not PAGE_OPTION[page] or ns.db.options[PAGE_OPTION[page]]) then
 			return saved
 		end
 	end
@@ -1067,6 +1070,7 @@ end
 local function TabShown(page)
 	local option = BUTTON_OF[page] and TABS[BUTTON_OF[page]][3]
 	return BUTTON_OF[page] ~= nil and (not option or ns.db.options[option])
+		and (not PAGE_OPTION[page] or ns.db.options[PAGE_OPTION[page]])
 end
 
 -- The tab the character last had open, if it is still shown.
@@ -1082,6 +1086,13 @@ local tabButtons
 -- Shows the tabs switched on, each after the last shown, as PanelTemplates_AnchorTabs
 -- places them all.
 local function PlaceTabs()
+	for _, group in ipairs(GROUPS) do
+		for index, page in ipairs(group.pages) do
+			if group.tabs then
+				group.tabs:SetTabShown(index, TabShown(page))
+			end
+		end
+	end
 	local previous
 	for index, button in ipairs(tabButtons) do
 		local option = TABS[index][3]
@@ -1129,6 +1140,7 @@ local function BuildTabs()
 		end
 		group.tabs = tabs
 	end
+	PlaceTabs()
 end
 
 local function Build()
@@ -1327,9 +1339,10 @@ local function OpenTab(tab)
 	if not frame then
 		Build()
 	end
-	local option = TABS[BUTTON_OF[tab]][3]
-	if option and not ns.db.options[option] then
-		UI:SetTabShown(option, true)
+	for _, option in ipairs({ TABS[BUTTON_OF[tab]][3] or false, PAGE_OPTION[tab] or false }) do
+		if option and not ns.db.options[option] then
+			UI:SetTabShown(option, true)
+		end
 	end
 	ns.char.tab = tab
 	if frame:IsShown() then
@@ -1414,7 +1427,8 @@ function UI:RegisterSettings()
 	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
 		ns.CREDIT, ns.HOME))
 
-	-- What only some players want, off until switched on here: a tick box for each.
+	-- What only some players want, off until switched on here: a tick box for each. Profession
+	-- leveling, which most do, is on until switched off.
 	local previous = credits
 	local function Switch(option, label, apply)
 		local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
@@ -1437,6 +1451,9 @@ function UI:RegisterSettings()
 			end)
 		end
 	end
+	Switch("leveling", "Profession leveling: the Advance page, and leveling apart in History", function(shown)
+		UI:SetTabShown("leveling", shown)
+	end)
 	Switch("minimapButton", "Show a minimap button", function(shown)
 		ns.MinimapButton:SetShown(shown)
 	end)

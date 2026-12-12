@@ -29,6 +29,7 @@ local OPTION_DEFAULTS = {
 	buyWarning = true,      -- warn in the auction house before buying far above either
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
+	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
 	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
 	minimapAngle = 225,     -- where on the edge, in degrees counterclockwise from its right
 }

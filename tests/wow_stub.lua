@@ -131,6 +131,10 @@ function methods:AddTab(text)
 end
 function methods:SetTabSelectedCallback(callback) self.tabSelectedCallback = callback end
 function methods:SetTabVisuallySelected(tabID) self.selectedTabID = tabID end
+function methods:SetTabShown(tabID, shown)
+	self.tabShown = self.tabShown or {}
+	self.tabShown[tabID] = shown
+end
 function methods:SetTab(tabID, isUserAction)
 	if not self.tabSelectedCallback(tabID, isUserAction) then
 		self:SetTabVisuallySelected(tabID)

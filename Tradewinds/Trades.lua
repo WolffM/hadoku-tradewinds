@@ -142,7 +142,7 @@ end
 
 -- How units of a lot came to be had, for a sale in a house.
 local function HowOf(lot, house)
-	if lot.leveling then
+	if lot.leveling and ns.db.options.leveling then
 		return LEVELING
 	elseif lot.parts then
 		return CRAFTED
@@ -813,14 +813,14 @@ end
 function Trades:AddOptions(root)
 	local options = ns.db.options.trades
 	root:CreateTitle("Show")
-	for _, option in ipairs({
-		{ "Crafted", "crafted" },
-		{ "Disenchanted", "disenchanted" },
-		{ "Profession leveling", "leveling" },
-		{ "Blackwater flips", "transfers" },
-		{ "Speculation flips", "flips" },
-		{ "Own stock", "stock" },
-	}) do
+	local shown = { { "Crafted", "crafted" }, { "Disenchanted", "disenchanted" } }
+	if ns.db.options.leveling then
+		shown[#shown + 1] = { "Profession leveling", "leveling" }
+	end
+	shown[#shown + 1] = { "Blackwater flips", "transfers" }
+	shown[#shown + 1] = { "Speculation flips", "flips" }
+	shown[#shown + 1] = { "Own stock", "stock" }
+	for _, option in ipairs(shown) do
 		root:CreateCheckbox(option[1], function()
 			return options[option[2]]
 		end, function()

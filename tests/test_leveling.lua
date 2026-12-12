@@ -155,6 +155,18 @@ eq(("%s %d %d %d"):format(alchemy.name, alchemy.cost, alchemy.got, alchemy.heldC
 eq(("%d %d %d"):format(by.crafted.sales, by.crafted.cost, by.crafted.profit), "1 100 185", "crafting keeps the rest")
 eq(by.disenchanted, nil, "disenchanting, with none of its own, is no row")
 
+-- Switched off under Options > AddOns, leveling is crafting and disenchanting again.
+db.options.leveling = false
+rows = Trades:Replay()
+eq(Show(Row("Cloth C", "sold")):match("^%S+") .. " " .. Show(Row("Potion P", "sold")):match("^%S+"), "disenchanted crafted",
+	"leveling off: its trades are crafted and disenchanted")
+by = {}
+for _, sum in ipairs(Trades:Breakdown({ days = 0, search = "" })) do
+	by[sum.how] = sum
+end
+eq(tostring(by.leveling) .. " " .. by.crafted.sales .. " " .. by.disenchanted.sales, "nil 2 1", "and the breakdown has no row of it")
+db.options.leveling = true
+
 -- The option hides it from the list.
 db.options.trades.leveling = false
 local entries = Trades:List({ days = 0, search = "" })

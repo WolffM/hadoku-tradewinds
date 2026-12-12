@@ -178,5 +178,22 @@ switches.writsTab.scripts.OnClick(switches.writsTab)
 eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[6]) .. " " .. ns.char.tab .. " " .. TradewindsFrame.selectedTab,
 	"false true 1 3", "unticking Writs & Crates hides its tab, Twink moves up, and the window leaves Crates for Crafting")
 
+-- Profession leveling is on until switched off: the Advance page goes with it.
+local crafting = Stub.FindByTemplate("TabSystemTemplate", 1)
+eq(switches.leveling.Text.text .. " " .. tostring(ns.db.options.leveling) .. " " .. tostring(crafting.tabShown[2]),
+	"Profession leveling: the Advance page, and leveling apart in History true true", "leveling is on, Advance with it")
+SlashCmdList.TRADEWINDS("advance")
+eq(ns.char.tab, 10, "on the Advance page")
+switches.leveling:SetChecked(false)
+switches.leveling.scripts.OnClick(switches.leveling)
+eq(tostring(crafting.tabShown[2]) .. " " .. ns.char.tab .. " " .. crafting.selectedTabID, "false 1 1",
+	"unticked, Advance's tab goes, and the window leaves it for Profit")
+tabs[2].scripts.OnClick(tabs[2])
+tabs[3].scripts.OnClick(tabs[3])
+eq(ns.char.tab, 1, "the Crafting tab opens on Profit, not the Advance page last open")
+SlashCmdList.TRADEWINDS("advance")
+eq(tostring(ns.db.options.leveling) .. " " .. tostring(crafting.tabShown[2]) .. " " .. ns.char.tab, "true true 10",
+	"/tw advance switches it back on")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
