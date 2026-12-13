@@ -8,7 +8,8 @@ What changed for players, newest first. The full guide is at
 - **Shopping**: a quantity over what is up comes down to what can be bought, in
   place of "Too few up".
 - **Speculation**'s tabs fit the window: the item column no longer takes the room of
-  the other tabs' columns, and none is cut off on the right.
+  the other tabs' columns, none is cut off on the right, and none is stretched: a
+  tab with few columns leaves room on the right.
 - **The profession window** shows, under a recipe's reagents, what one craft costs
   and what it makes after the cut against what it usually makes, and a **Search** button that puts its reagents on
   the shopping list, for as many crafts as the count beside Create All. Only without

@@ -690,10 +690,11 @@ local function Build(frame)
 	views:SetTabVisuallySelected(ViewIndex())
 
 	-- The window's width, not every tab's columns summed; the item column no wider than
-	-- its name needs, the rest shared by the tab's own.
+	-- its name needs, the rest shared by the tab's own up to half as wide again, and what
+	-- is left over empty: the Yours tab's four columns would stretch to three times.
 	list = W.CreateList({
 		parent = page, inset = inset, columns = COLUMNS, sortKey = "peakTimes",
-		width = UI.LIST_WIDTH, maxText = 260,
+		width = UI.LIST_WIDTH, maxText = 260, maxGrow = 1.5,
 		hidden = function()
 			return shownInView
 		end,

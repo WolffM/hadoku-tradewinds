@@ -225,7 +225,8 @@ local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- Where each column sits: { x, width }, or false for one that is switched off. A column
 -- is at least as wide as its header's label and sort arrow (`fit`); the left-aligned text
 -- columns share what the others leave, in proportion to their widths, up to
--- config.maxText: past it, the others share the rest the same way.
+-- config.maxText: past it, the others share the rest the same way, each up to
+-- config.maxGrow times its width, and what is still left stays empty on the right.
 function List:LayoutColumns()
 	local hidden = self.config.hidden()
 	local textWidth, textShare, lastText = self.width, 0, nil
@@ -254,6 +255,9 @@ function List:LayoutColumns()
 			else
 				width = math.max(column.width, self.fit[index] or 0)
 				local more = index == lastNumber and spareLeft or math.floor(spare * width / numberWidth)
+				if self.config.maxGrow then
+					more = math.min(more, math.floor(width * (self.config.maxGrow - 1)))
+				end
 				spareLeft, width = spareLeft - more, width + more
 			end
 			self.layout[index] = { x = x, width = width }
@@ -448,6 +452,7 @@ end
 --   inset      the inset it fills
 --   width      the list's width; optional, else its columns' widths summed
 --   maxText    the widest the name column grows to, past which the others grow; optional
+--   maxGrow    how many times its width another column grows to at most; optional
 --   columns    { key, label, width, left = true for the one name column, tip: a text, or
 --              a function returning one for what changes }
 --   sortKey    the column sorted by at first

@@ -214,8 +214,9 @@ for _, element in ipairs(optionsMenu:GenerateMenu().elements) do
 end
 eq(table.concat(columnBoxes, ", "), "Held, Yours, Past sold, Past profit", "Columns lists the tab's own")
 views:SetTab(1, true)
--- Each tab fills the window's width, and no more: the item no wider than 260, the tab's
--- own columns sharing the rest.
+-- Each tab within the window's width: the item no wider than 260, each other column from
+-- its base (its width, or its label's room: in the stub 6 a character and 24 for the margins
+-- and sort arrow) to half as wide again, what is left empty. Yours' four columns leave room.
 for tab = 1, 3 do
 	views:SetTab(tab, true)
 	local total, item, row = 0, nil, nil
@@ -224,12 +225,21 @@ for tab = 1, 3 do
 			row, item = frame.parent, frame.width
 		end
 	end
+	local within = true
 	for _, frame in ipairs(Stub.frames) do
 		if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent == row and frame.shown ~= false then
 			total = total + frame.width
+			local base = math.max(frame.column.width, 6 * #frame.column.label + 24)
+			if frame.column.label ~= "Item" then
+				within = within and frame.width >= base and frame.width <= math.floor(base * 1.5)
+			end
 		end
 	end
-	eq(total .. " " .. item, ns.UI.LIST_WIDTH .. " 260", ("tab %d: the window's width, the item 260 of it"):format(tab))
+	eq(item .. " " .. tostring(within) .. " " .. tostring(total <= ns.UI.LIST_WIDTH), "260 true true",
+		("tab %d: the item 260, each column between its base and half again, within the window"):format(tab))
+	if tab == 3 then
+		eq(total < ns.UI.LIST_WIDTH - 200, true, "Yours: room left empty on the right, not stretched into")
+	end
 end
 views:SetTab(1, true)
 
