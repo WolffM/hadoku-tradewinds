@@ -375,6 +375,7 @@ local function Build(frame)
 		hidden = function()
 			return ns.db.options.hiddenTransferColumns
 		end,
+		follow = true,
 		item = function(entry)
 			return entry.item
 		end,

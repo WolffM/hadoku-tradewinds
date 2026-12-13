@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- An item clicked on one tab stays chosen on the others: open another tab and its
+  row is chosen there and scrolled to.
 - **Writs** counts the gold a writ's quest pays back. A **Profit** tab beside
   **Reputation** shows what each writ makes, and the cost per 1000 reputation is
   now what is left after the gold. The gold is what the quest window showed once

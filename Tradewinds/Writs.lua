@@ -320,6 +320,7 @@ local function Build(frame)
 		view = function()
 			return ns.db.options.writs.view
 		end,
+		follow = true,
 		item = function(entry)
 			return entry.item
 		end,

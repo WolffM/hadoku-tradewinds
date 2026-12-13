@@ -243,6 +243,7 @@ local function Build(frame)
 		hidden = function()
 			return ns.db.options.hiddenCratesColumns
 		end,
+		follow = true,
 		item = function(entry)
 			return entry.item
 		end,

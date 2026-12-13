@@ -459,9 +459,40 @@ function List:SortBy(key)
 end
 
 -- Show these entries, already sorted. Keeps the scroll position unless told to reset it.
+-- The item last chosen on any page, so that the other pages choose it too: version counts
+-- the choices, and a list that follows them adopts the newest when it next lists its entries.
+local chosen = { version = 0 }
+
+-- Makes an item the one chosen, or none; the list it was chosen in has it already.
+function List:Choose(itemID)
+	chosen.item, chosen.version = itemID, chosen.version + 1
+	self.followed = chosen.version
+end
+
+-- The first of the entries that is the item chosen since the list last looked, or nil; false
+-- when nothing was chosen since.
+function List:Newly(entries)
+	if not (self.config.follow or self.config.adopt) or self.followed == chosen.version then
+		return false
+	end
+	self.followed = chosen.version
+	for _, entry in ipairs(entries) do
+		if chosen.item and self.config.item(entry) == chosen.item then
+			return entry
+		end
+	end
+end
+
 function List:SetEntries(entries, resetScroll)
+	local newly = self:Newly(entries)
+	if newly ~= false and self.config.adopt then
+		self.config.adopt(newly)
+	end
 	self.scrollBox:SetDataProvider(CreateDataProvider(entries),
 		not resetScroll and ScrollBoxConstants.RetainScrollPosition or nil)
+	if newly then
+		self.scrollBox:ScrollToElementData(newly)
+	end
 	self:UpdateHeaders()
 end
 
@@ -512,11 +543,26 @@ end
 --   select     function(entry), on a plain left click; optional
 --   isSelected function(entry); optional
 --   onSort     function(), after a header changed the order
+--   follow     true: a click chooses the row's item, a second click none, and the row of the
+--              item chosen on any page shows chosen, scrolled to once it is; optional
+--   adopt      function(entry or nil), for a list with select of its own: given the row of the
+--              item chosen on another page since, or nil when it lists none, before its rows
+--              draw; it calls list:Choose(item) as its own rows are chosen; optional
 function W.CreateList(config)
 	local list = setmetatable({
 		config = config, columns = config.columns, sortKey = config.sortKey, descending = true,
-		layout = {}, layoutVersion = 0, headers = {}, width = 0, fit = {},
+		layout = {}, layoutVersion = 0, headers = {}, width = 0, fit = {}, followed = chosen.version,
 	}, List)
+	if config.follow then
+		config.select = function(entry)
+			local item = config.item(entry)
+			list:Choose(chosen.item ~= item and item or nil)
+			list:UpdateSelection()
+		end
+		config.isSelected = function(entry)
+			return chosen.item ~= nil and config.item(entry) == chosen.item
+		end
+	end
 	for _, column in ipairs(list.columns) do
 		list.width = list.width + column.width
 	end

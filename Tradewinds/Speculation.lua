@@ -682,13 +682,19 @@ local function Build(frame)
 		shop = function(entry)
 			return { { entry.name } }
 		end,
+		-- A click shows its recipes below; a second click on it, none.
 		select = function(entry)
-			selected = entry.item
+			selected = selected ~= entry.item and entry.item or nil
+			list:Choose(selected)
 			list:UpdateSelection()
 			RefreshRecipes()
 		end,
 		isSelected = function(entry)
 			return entry.item == selected
+		end,
+		-- An item chosen on another page: its recipes below, or none.
+		adopt = function(entry)
+			selected = entry and entry.item
 		end,
 		onSort = function()
 			UI:Refresh(true)

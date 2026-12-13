@@ -196,6 +196,10 @@ eq(Shopping(), [["Craftsman's Writ: Oil O";;;;;;;;;;;#;;1 / "Oil O";;;;;;;;;;;#;
 Stub.shoppingLists.Tradewinds = nil
 Click(1, "LeftButton")
 eq(Shopping(), "", "a left-click leaves the list alone")
+eq(tostring(box.rows[1].Selected:IsShown()) .. " " .. tostring(box.rows[2].Selected:IsShown()), "true false",
+	"but chooses the row's item, as on the other pages")
+Click(1, "LeftButton")
+eq(box.rows[1].Selected:IsShown(), false, "and a second click, none")
 popups = #Stub.popups
 Stub.controlDown = true
 Click(1)

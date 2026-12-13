@@ -150,6 +150,7 @@ end
 
 -- Scroll list: draws the first rows the way the real one would.
 local VISIBLE_ROWS = 15
+function methods:ScrollToElementData(data) self.scrolledTo = data end
 function methods:SetDataProvider(provider)
 	self.provider = provider
 	self.rows = self.rows or {}

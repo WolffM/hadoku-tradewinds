@@ -243,6 +243,7 @@ for tab = 1, 3 do
 end
 views:SetTab(1, true)
 
+
 -- The recipes panel under the list: empty until a reagent is clicked.
 local recipeBox
 for _, frame in ipairs(Stub.frames) do
@@ -289,6 +290,61 @@ herbs.setSelected()
 eq(options.speculation.type .. " " .. #box.provider.list, "Herbs 1", "choosing herbs lists Herb A only")
 typeMenu.elements[1].setSelected()
 eq(options.speculation.type == nil and #box.provider.list == 2, true, "and any type lists both again")
+
+-- An item chosen on one page is chosen on the others -------------------------------------
+-- The first list a page built: Holdings' own, before its weeks.
+local function FirstBox(from)
+	for index = from + 1, #Stub.frames do
+		if Stub.frames[index].template == "WowScrollBoxList" then return Stub.frames[index] end
+	end
+end
+local function BoxWith(test)
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "WowScrollBoxList" and frame.provider and frame.provider.list[1] and test(frame.provider.list[1]) then
+			return frame
+		end
+	end
+end
+local function Chosen(listBox)
+	local names = {}
+	for _, row in ipairs(listBox.rows or {}) do
+		if row.Selected:IsShown() then names[#names + 1] = row.entry.name end
+	end
+	return table.concat(names, ", ")
+end
+local function ClickItem(listBox, itemID)
+	for _, row in ipairs(listBox.rows) do
+		if row.entry.item == itemID or (row.entry.recipe and row.entry.recipe.product == itemID) then
+			row.scripts.OnClick(row, "LeftButton")
+			return
+		end
+	end
+	error("no row of item " .. itemID)
+end
+local before = #Stub.frames
+SlashCmdList.TRADEWINDS("holdings")
+local holdings = FirstBox(before)
+eq(Chosen(holdings), "", "Holdings: nothing chosen yet")
+ClickItem(holdings, 103)
+eq(Chosen(holdings), "Oil O", "Oil O chosen in Holdings")
+SlashCmdList.TRADEWINDS("spec")
+eq(Chosen(box) .. " " .. tostring(box.scrolledTo and box.scrolledTo.item), "Oil O 103",
+	"and in Speculation, scrolled to")
+SlashCmdList.TRADEWINDS("alchemy")
+local crafting = BoxWith(function(entry) return entry.recipe ~= nil end)
+eq(Chosen(crafting), "Oil O", "and in Crafting, the recipe making it")
+-- Herb A chosen in Speculation: Holdings lists none, so chooses nothing; back on Speculation,
+-- a second click on it chooses nothing anywhere.
+SlashCmdList.TRADEWINDS("spec")
+ClickItem(box, 100)
+eq(Chosen(box), "Herb A", "Herb A chosen in Speculation")
+SlashCmdList.TRADEWINDS("holdings")
+eq(Chosen(holdings), "", "Holdings has none of it: nothing chosen there")
+SlashCmdList.TRADEWINDS("alchemy")
+eq(Chosen(crafting), "", "nor in Crafting, which makes none")
+SlashCmdList.TRADEWINDS("spec")
+ClickItem(box, 100)
+eq(Chosen(box), "", "a second click on Herb A: none chosen")
 
 -- Hourly ceilings: what the daily history averages away ----------------------------------
 -- An hourly scan saw Oil O's cheapest reach 4s, and units leave while it cost 3s.

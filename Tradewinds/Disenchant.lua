@@ -424,6 +424,7 @@ local function Build(frame)
 		hidden = function()
 			return ns.db.options.hiddenDisenchantColumns
 		end,
+		follow = true,
 		item = function(entry)
 			return entry.item
 		end,

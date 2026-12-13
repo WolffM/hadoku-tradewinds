@@ -963,6 +963,11 @@ the first time it is shown, because the game has to be asked for it.
 
 ## Filters and columns
 
+A row clicked on one tab stays chosen on the others: click Big Bear Meat in
+Holdings, open Speculation, and its row there is chosen and scrolled to, its
+recipes below; Crafting chooses the first recipe making it. A tab that does not
+list the item chooses nothing, and a second click on the row clears the choice.
+
 At the top of the crafting tab:
 
 - the **category** dropdown narrows a profession to one kind of product;

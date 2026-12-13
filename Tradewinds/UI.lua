@@ -411,6 +411,10 @@ local function BuildList(inset)
 		isSelected = function(entry)
 			return entry.recipe == state.selected
 		end,
+		-- An item chosen on another page: the first recipe making it, or none.
+		adopt = function(entry)
+			state.selected = entry and entry.recipe
+		end,
 		onSort = function()
 			UI:Refresh(true)
 		end,
@@ -688,6 +692,7 @@ end
 -- A click on a recipe opens its breakdown; a click on the same one closes it.
 function UI:Select(entry)
 	state.selected = state.selected ~= entry.recipe and entry.recipe or nil
+	craftList:Choose(state.selected and state.selected.product)
 	craftList:UpdateSelection()
 	UpdateDetail()
 end

@@ -717,6 +717,7 @@ local function Build(frame)
 		hidden = function()
 			return ns.db.options.hiddenTwinkColumns
 		end,
+		follow = true,
 		item = function(entry)
 			return entry.item
 		end,

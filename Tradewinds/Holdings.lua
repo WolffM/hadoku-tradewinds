@@ -491,6 +491,7 @@ end
 -- A click on a row opens its weeks; a click on the same row closes them.
 local function Select(entry)
 	selected = (not selected or selected.key ~= entry.key) and entry or nil
+	list:Choose(selected and selected.item)
 	Place()
 	ShowWeeks()
 	list:UpdateSelection()
@@ -579,6 +580,11 @@ local function Build(frame)
 		select = Select,
 		isSelected = function(entry)
 			return selected ~= nil and entry.key == selected.key
+		end,
+		-- An item chosen on another page: its weeks, or none.
+		adopt = function(entry)
+			selected = entry
+			Place()
 		end,
 		onSort = function()
 			UI:Refresh(true)
