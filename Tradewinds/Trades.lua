@@ -509,27 +509,36 @@ function Trades:Replay()
 	return rows
 end
 
--- What each crafted product sold, as Replay counts it: item id -> { units, profit } of its
--- sales that came of crafting for profit (not leveling). Worked out again only when the
--- history has grown or the leveling option changed.
-local craftSales, craftSalesOf
-function Trades:CraftSales()
+-- What each item sold by one way of trading, as Replay counts it: how -> item id -> { units,
+-- profit } of its sales. Worked out again only when the history has grown or the leveling
+-- option changed.
+local salesBy, salesOf = {}, nil
+function Trades:SalesBy(how)
 	local events = ns.db.history.events
 	local stamp = #events .. ":" .. tostring((events[#events] or {}).t) .. ":" .. tostring(ns.db.options.leveling)
-	if craftSalesOf ~= stamp then
-		craftSales, craftSalesOf = {}, stamp
+	if salesOf ~= stamp then
+		salesBy, salesOf = {}, stamp
 		for _, row in ipairs(self:Replay()) do
-			if row.status == SOLD and row.how == CRAFTED and row.key then
-				local item = IsKey(row.key) and Market:SplitKey(row.key)
-				if item then
-					local sum = craftSales[item] or { units = 0, profit = 0 }
-					sum.units, sum.profit = sum.units + row.units, sum.profit + row.profit
-					craftSales[item] = sum
-				end
+			local item = row.status == SOLD and row.key and IsKey(row.key) and Market:SplitKey(row.key)
+			if item and row.profit then
+				salesBy[row.how] = salesBy[row.how] or {}
+				local sum = salesBy[row.how][item] or { units = 0, profit = 0 }
+				sum.units, sum.profit = sum.units + row.units, sum.profit + row.profit
+				salesBy[row.how][item] = sum
 			end
 		end
 	end
-	return craftSales
+	return salesBy[how] or {}
+end
+
+-- What each crafted product sold, made for profit (not leveling): the Crafting tab's Past.
+function Trades:CraftSales()
+	return self:SalesBy(CRAFTED)
+end
+
+-- What each item sold of what was bought and sold in the same house: Speculation's Yours.
+function Trades:FlipSales()
+	return self:SalesBy(FLIP)
 end
 
 -- Whether any craft made for profit has sold: the Crafting tab's Past columns show then.

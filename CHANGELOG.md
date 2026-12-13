@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Speculation** splits its columns into tabs at the top: Price, Volume and
+  Yours. Price adds the weekly price trend, Volume the units listed now, and
+  Yours what you have bought and sold of it here before and what that made.
 - **Speculation** has Supply/wk: units listed on an average day of the last week
   against the week before, red when more are listed. Room now sits beside Peak.
   Supply/wk needs the price updater's next daily history, within six hours.

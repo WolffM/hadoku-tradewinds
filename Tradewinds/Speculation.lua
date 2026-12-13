@@ -278,6 +278,7 @@ function Speculation:List(filter)
 	local usual = Market:HouseUsual(houseKey)
 	local spiked, ceilings = Market:HouseSpikes(houseKey), Market:HouseCeilings(houseKey)
 	local supplies = Market:HouseSupply(houseKey)
+	local past = ns.Trades:FlipSales()
 	local held, up = ns.Holdings:Held(houseKey), ns.History:Up(houseKey)
 	local cut = Market:CutIn(false)
 	local entries, counted = {}, 0
@@ -298,6 +299,8 @@ function Speculation:List(filter)
 					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
 					need = need, buying = best.buying, held = held[itemID], yours = up[itemID],
 					supplyWeek = weeks and weeks[2] > 0 and weeks[1] / weeks[2] - 1 or nil,
+					trend = norm[3], pastSold = past[itemID] and past[itemID].units,
+					pastProfit = past[itemID] and past[itemID].profit,
 					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
 					spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
 					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
@@ -357,36 +360,47 @@ local function HomeLabel()
 	return ns.FACTION_LABEL[ns.home.faction]
 end
 
+-- The list's columns, each on one of the tabs at the top (view), the item on all of them:
+-- what it costs and can reach, how much of it there is, and what you did with it.
+local VIEWS = { { "price", "Price" }, { "volume", "Volume" }, { "yours", "Yours" } }
 local COLUMNS = {
 	{ key = "name", label = "Item", width = 220, left = true },
-	{ key = "held", label = "Held", width = 44,
-		tip = "Units your characters hold: banks, bags, account bank." },
-	{ key = "yours", label = "Yours", width = 44,
-		tip = "Units you have listed now." },
-	{ key = "usual", label = "Usual", width = 60,
+	{ key = "usual", label = "Usual", width = 60, view = "price",
 		tip = "Median daily market value, last 14 days." },
-	{ key = "now", label = "Now", width = 60,
+	{ key = "now", label = "Now", width = 60, view = "price",
 		tip = "Cheapest listed now. Green: 3x usual or more." },
-	{ key = "multiple", label = "vs usual", width = 56,
+	{ key = "multiple", label = "vs usual", width = 56, view = "price",
 		tip = "Now against usual. Below 0: cheap today." },
-	{ key = "peakTimes", label = "Peak", width = 50,
+	{ key = "trend", label = "Trend", width = 62, view = "price",
+		tip = "Its price's steady change a week, when the days agree on a direction." },
+	{ key = "peakTimes", label = "Peak", width = 50, view = "price",
 		tip = "A spike over usual: the middle spike day, or the dearest hourly sale." },
-	{ key = "room", label = "Room", width = 50,
+	{ key = "room", label = "Room", width = 50, view = "price",
 		tip = "Can pay over usual price." },
-	{ key = "spikeDays", label = "Spikes", width = 46,
+	{ key = "spikeDays", label = "Spikes", width = 46, view = "price",
 		tip = "Days this month at 3x usual or more." },
-	{ key = "canPay", label = "Can pay", width = 60,
+	{ key = "canPay", label = "Can pay", width = 60, view = "price",
 		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
-	{ key = "need", label = "Need/day", width = 56,
+	{ key = "listed", label = "Listed", width = 56, view = "volume",
+		tip = "Units listed now." },
+	{ key = "need", label = "Need/day", width = 56, view = "volume",
 		tip = "Units a day crafters use, over crafts that pay." },
-	{ key = "supply", label = "Supply", width = 54,
+	{ key = "supply", label = "Supply", width = 54, view = "volume",
 		tip = "Days of need that today's listings cover." },
-	{ key = "supplyWeek", label = "Supply/wk", width = 62,
+	{ key = "supplyWeek", label = "Supply/wk", width = 62, view = "volume",
 		tip = "Units listed on an average day of the last 7 days against the 7 before. Red: more listed." },
-	{ key = "buyAll", label = "Buy all", width = 60,
+	{ key = "buyAll", label = "Buy all", width = 60, view = "volume",
 		tip = "Cost of every unit listed now." },
-	{ key = "deposit", label = "Deposit", width = 56,
+	{ key = "deposit", label = "Deposit", width = 56, view = "volume",
 		tip = "A day's listing, per unit." },
+	{ key = "held", label = "Held", width = 44, view = "yours",
+		tip = "Units your characters hold: banks, bags, account bank." },
+	{ key = "yours", label = "Yours", width = 44, view = "yours",
+		tip = "Units you have listed now." },
+	{ key = "pastSold", label = "Past sold", width = 60, view = "yours",
+		tip = "Units you bought and sold in this house, as History noted them." },
+	{ key = "pastProfit", label = "Past profit", width = 66, view = "yours",
+		tip = "What those sales made: after the cut, less what they cost and the deposits lost." },
 }
 
 local function Times(multiple)
@@ -405,22 +419,35 @@ local function Count(units)
 	return units and units > 0 and FormatLargeNumber(units) or DASH
 end
 
+-- Each column's text, by its key.
+local CELL = {
+	name = function(entry) return W.ColoredItemName(entry.item, entry.name) end,
+	usual = function(entry) return ShortMoney(entry.usual) end,
+	now = function(entry)
+		return entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.now)) or ShortMoney(entry.now)
+	end,
+	multiple = function(entry) return VsUsual(entry.multiple) end,
+	trend = function(entry) return W.Trend(entry.trend) end,
+	peakTimes = function(entry) return Times(entry.peakTimes) end,
+	room = function(entry) return Times(entry.room) end,
+	spikeDays = function(entry) return entry.spikeDays and tostring(entry.spikeDays) or DASH end,
+	canPay = function(entry) return ShortMoney(entry.canPay) end,
+	listed = function(entry) return Count(entry.listed) end,
+	need = function(entry) return PerDay(entry.need) end,
+	supply = function(entry) return entry.supply and ("%.1fd"):format(entry.supply) or DASH end,
+	supplyWeek = function(entry) return entry.supplyWeek and W.SignedPercent(entry.supplyWeek, true) or DASH end,
+	buyAll = function(entry) return ShortMoney(entry.buyAll) end,
+	deposit = function(entry) return entry.waiting and DASH or ShortMoney(entry.deposit) end,
+	held = function(entry) return Count(entry.held) end,
+	yours = function(entry) return Count(entry.yours) end,
+	pastSold = function(entry) return Count(entry.pastSold) end,
+	pastProfit = function(entry) return entry.pastProfit and W.ShortSignedMoney(entry.pastProfit) or DASH end,
+}
+
 local function FillRow(cells, entry)
-	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
-	cells[2]:SetText(Count(entry.held))
-	cells[3]:SetText(Count(entry.yours))
-	cells[4]:SetText(ShortMoney(entry.usual))
-	cells[5]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.now)) or ShortMoney(entry.now))
-	cells[6]:SetText(VsUsual(entry.multiple))
-	cells[7]:SetText(Times(entry.peakTimes))
-	cells[8]:SetText(Times(entry.room))
-	cells[9]:SetText(entry.spikeDays and tostring(entry.spikeDays) or DASH)
-	cells[10]:SetText(ShortMoney(entry.canPay))
-	cells[11]:SetText(PerDay(entry.need))
-	cells[12]:SetText(entry.supply and ("%.1fd"):format(entry.supply) or DASH)
-	cells[13]:SetText(entry.supplyWeek and W.SignedPercent(entry.supplyWeek, true) or DASH)
-	cells[14]:SetText(ShortMoney(entry.buyAll))
-	cells[15]:SetText(entry.waiting and DASH or ShortMoney(entry.deposit))
+	for index, column in ipairs(COLUMNS) do
+		cells[index]:SetText(CELL[column.key](entry))
+	end
 end
 
 local function Line(text)
@@ -576,6 +603,24 @@ local function RefreshRecipes()
 	recipeList:SetMessage(not selected and "Click a reagent above to see the recipes made from it." or nil)
 end
 
+-- The columns switched off under Options, and those of the other tabs at the top: what is
+-- switched on or off writes through to the saved option.
+local VIEW_OF = {}
+for _, column in ipairs(COLUMNS) do
+	VIEW_OF[column.key] = column.view
+end
+local shownInView = setmetatable({}, {
+	__index = function(_, key)
+		if VIEW_OF[key] and VIEW_OF[key] ~= ns.db.options.speculation.view then
+			return true
+		end
+		return ns.db.options.hiddenSpeculationColumns[key]
+	end,
+	__newindex = function(_, key, value)
+		ns.db.options.hiddenSpeculationColumns[key] = value
+	end,
+})
+
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
@@ -620,10 +665,37 @@ local function Build(frame)
 		onSort = RefreshRecipes,
 	})
 
+	-- Price, Volume and Yours, at the top, as Crafting has Profit and Advance.
+	local views = CreateFrame("Frame", nil, page, "TabSystemTemplate")
+	views:SetPoint("TOPLEFT", 290, -26)
+	views.minTabWidth, views.maxTabWidth = 72, 72
+	for _, view in ipairs(VIEWS) do
+		views:AddTab(view[2])
+	end
+	local function ViewIndex()
+		for index, view in ipairs(VIEWS) do
+			if view[1] == ns.db.options.speculation.view then
+				return index
+			end
+		end
+		return 1
+	end
+	views:SetTabSelectedCallback(function(tabID)
+		ns.db.options.speculation.view = VIEWS[tabID][1]
+		views:SetTabVisuallySelected(tabID)
+		list:ApplyColumns()
+		UI:Refresh()
+		return true
+	end)
+	views:SetTabVisuallySelected(ViewIndex())
+
 	list = W.CreateList({
 		parent = page, inset = inset, columns = COLUMNS, sortKey = "peakTimes",
 		hidden = function()
-			return ns.db.options.hiddenSpeculationColumns
+			return shownInView
+		end,
+		view = function()
+			return ns.db.options.speculation.view
 		end,
 		item = function(entry)
 			return entry.item

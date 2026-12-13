@@ -132,8 +132,14 @@ eq(Items(List({ type = "Herbs" })), "100", "only herbs")
 ns.db.holdings.characters["Player-91-00000001"] = { name = "Kythe", house = "us-rppvp-alliance", bank = { [103] = 40 }, bags = { [103] = 5 } }
 ns.db.holdings.account = { items = { [103] = 10 } }
 table.insert(ns.db.history.events, { t = time(), kind = "listed", key = 103, name = "Oil O", count = 20, open = 12, hours = 24 })
+-- Ten Oil O bought here at 30c and sold here for 6s less a 30c cut: a flip of 6s - 30c - 3s = 2s 70c.
+table.insert(ns.db.history.events, { t = time() - 7200, who = "Player-91-00000001", kind = "bought", key = 103,
+	name = "Oil O", count = 10, price = 300, from = "Alliance Auction House" })
+table.insert(ns.db.history.events, { t = time() - 3600, who = "Player-91-00000001", kind = "sold", key = 103,
+	name = "Oil O", count = 10, price = 600, cut = 30, from = "Alliance Auction House" })
 local mine = List({})
 eq(mine[1].held .. " " .. mine[1].yours, "55 12", "Oil O held and listed")
+eq(mine[1].pastSold .. " " .. mine[1].pastProfit, "10 270", "and bought and sold here before: 10, for 2s 70c")
 eq(mine[2].held == nil and mine[2].yours == nil, true, "none of Herb A")
 
 -- The page ------------------------------------------------------------------------------
@@ -146,10 +152,13 @@ end
 eq(#box.provider.list, 2, "the page lists both")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
--- Now 48c against a usual 55c: 0.873 of it, 13% under. Supply: 12 a day against 8, 50% more.
-eq(table.concat(cells, " | "), "Oil O | 55 | 12 | 55c | 48c | -13% | 4.5x | 56.1x | 6 | 30.9s | 380 | 3.4d | "
-	.. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 7c",
-	"a row: item, held, yours, usual, now, against usual, peak, room, spike days, can pay, need, supply, supply a week, buy all, deposit")
+-- Now 48c against a usual 55c: 0.873 of it, 13% under; no steady trend. Supply: 12 a day
+-- against 8, 50% more.
+eq(table.concat(cells, " | "), "Oil O | 55c | 48c | -13% | " .. ns.Widgets.Trend(0) .. " | 4.5x | 56.1x | 6 | 30.9s | "
+	.. "1300 | 380 | 3.4d | " .. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 7c | 55 | 12 | 10 | "
+	.. ns.Widgets.ShortSignedMoney(270),
+	"a row: Price's item, usual, now, against usual, trend, peak, room, spike days, can pay; Volume's listed, need, "
+	.. "supply, supply a week, buy all, deposit; Yours' held, listed, past sold and profit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
@@ -170,8 +179,41 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, Now, Sold/day, Can pay, Need/day, Counted, "
-	.. "Item, Held, Yours, Usual, Now, vs usual, Peak, Room, Spikes, Can pay, Need/day, Supply, Supply/wk, Buy all, Deposit",
+	.. "Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Can pay, Listed, Need/day, Supply, Supply/wk, Buy all, "
+	.. "Deposit, Held, Yours, Past sold, Past profit",
 	"its columns: the recipes of the selected item, then the list")
+
+-- Tabs at the top show one group of columns at a time: Price first.
+local views = Stub.FindByTemplate("TabSystemTemplate", 3)
+local function Shown()
+	local labels = {}
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == box.parent
+			and frame.parent ~= Stub.FindByTemplate("WowScrollBoxList", 1).parent and frame.shown ~= false then
+			labels[#labels + 1] = frame.column.label
+		end
+	end
+	return table.concat(labels, ", ")
+end
+eq(table.concat(views.tabLabels, ", ") .. " / " .. views.selectedTabID, "Price, Volume, Yours / 1", "three tabs, on Price")
+eq(Shown():match("Item.*"), "Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Can pay", "Price: what it costs and can reach")
+views:SetTab(2, true)
+eq(Shown():match("Item.*") .. " / " .. ns.db.options.speculation.view, "Item, Listed, Need/day, Supply, Supply/wk, Buy all, Deposit / volume",
+	"Volume: how much there is, remembered")
+views:SetTab(3, true)
+eq(Shown():match("Item.*"), "Item, Held, Yours, Past sold, Past profit", "Yours: what you did with it")
+local columnBoxes = {}
+local optionsMenu
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowStyle1FilterDropdownTemplate" and frame.parent == views.parent then optionsMenu = frame end
+end
+for _, element in ipairs(optionsMenu:GenerateMenu().elements) do
+	if element.text == "Columns" then
+		for _, item in ipairs(element.elements) do columnBoxes[#columnBoxes + 1] = item.text end
+	end
+end
+eq(table.concat(columnBoxes, ", "), "Held, Yours, Past sold, Past profit", "Columns lists the tab's own")
+views:SetTab(1, true)
 
 -- The recipes panel under the list: empty until a reagent is clicked.
 local recipeBox

@@ -477,22 +477,30 @@ Elixir of Holy Power is made from it. The tab is for buying low and waiting for
 a spike: it opens sorted by Peak, what a reagent's spikes bring, and vs usual
 tells what is cheap today.
 
-| Column     | What it is                                                                      |
-| ---------- | ------------------------------------------------------------------------------- |
-| Held       | Units your characters hold, in banks, bags and the account bank                 |
-| Yours      | Units you have listed now                                                       |
-| Usual      | What it usually goes for in your faction's auction house                        |
-| Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
-| vs usual   | How far Now is above (+) or below (-) the usual price                           |
-| Peak       | What a spike brings, as a multiple of the usual price (below)                   |
-| Room       | Can pay as a multiple of the usual price: how far it can rise                   |
-| Spikes     | Days this month it spiked, at three times the usual price or more               |
-| Can pay    | The best price to sell it at (see below)                                        |
-| Need/day   | Units crafters use a day to keep up with what its products sell                 |
-| Supply     | How many days of that need the units listed now would cover                     |
-| Supply/wk  | Units listed on an average day of the last 7 days against the 7 before; red when more are listed |
-| Buy all    | About what buying every unit listed now would cost                              |
-| Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
+Tabs at the top of the list show one group of columns at a time, beside the item:
+**Price**, what it costs and can reach; **Volume**, how much of it there is; and
+**Yours**, what you hold and have done with it. The tab you last chose stays.
+
+| Tab    | Column     | What it is                                                                      |
+| ------ | ---------- | ------------------------------------------------------------------------------- |
+| Price  | Usual      | What it usually goes for in your faction's auction house                        |
+| Price  | Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
+| Price  | vs usual   | How far Now is above (+) or below (-) the usual price                           |
+| Price  | Trend      | Its price's steady change a week, when the days agree on a direction            |
+| Price  | Peak       | What a spike brings, as a multiple of the usual price (below)                   |
+| Price  | Room       | Can pay as a multiple of the usual price: how far it can rise                   |
+| Price  | Spikes     | Days this month it spiked, at three times the usual price or more               |
+| Price  | Can pay    | The best price to sell it at (see below)                                        |
+| Volume | Listed     | Units listed now                                                                |
+| Volume | Need/day   | Units crafters use a day to keep up with what its products sell                 |
+| Volume | Supply     | How many days of that need the units listed now would cover                     |
+| Volume | Supply/wk  | Units listed on an average day of the last 7 days against the 7 before; red when more are listed |
+| Volume | Buy all    | About what buying every unit listed now would cost                              |
+| Volume | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
+| Yours  | Held       | Units your characters hold, in banks, bags and the account bank                 |
+| Yours  | Yours      | Units you have listed now                                                       |
+| Yours  | Past sold  | Units you bought and sold in this house, as History's Speculation flips count them |
+| Yours  | Past profit | What those sales made: after the cut, less what they cost and the deposits lost |
 
 Peak is the higher of two: the middle one of the item's spike days, and the
 dearest it sold for within an hour. The daily history averages an hour's spike

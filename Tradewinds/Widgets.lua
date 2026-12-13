@@ -81,6 +81,17 @@ end
 
 -- A change as a signed percent, "+35%" or "-12%": green on the good side, red on the other.
 -- Above is good unless lowIsGood (buying under a price, say).
+-- A price's steady weekly trend in percent, as the updater found it: "+5%/wk" green, a fall
+-- red, "none" grey when the days agree on no direction, a dash when there are too few.
+function W.Trend(weekly)
+	if not weekly then
+		return DASH
+	elseif weekly == 0 then
+		return GRAY_FONT_COLOR:WrapTextInColorCode("none")
+	end
+	return (weekly < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR):WrapTextInColorCode(("%+d%%/wk"):format(weekly))
+end
+
 function W.SignedPercent(share, lowIsGood)
 	if not share then
 		return DASH
@@ -401,12 +412,14 @@ function List:SetEntries(entries, resetScroll)
 	self:UpdateHeaders()
 end
 
--- A "Columns" submenu with a box for every column but the name, which always shows.
+-- A "Columns" submenu with a box for every column but the name, which always shows; with
+-- config.view, only those of the view shown (column.view) and those of every view.
 function List:AddColumnsMenu(root)
 	local hidden = self.config.hidden()
+	local view = self.config.view and self.config.view()
 	local menu = root:CreateButton("Columns")
 	for _, column in ipairs(self.columns) do
-		if not column.left then
+		if not column.left and (not view or not column.view or column.view == view) then
 			menu:CreateCheckbox(column.label, function()
 				return not hidden[column.key]
 			end, function()

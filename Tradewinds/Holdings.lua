@@ -317,14 +317,7 @@ local COLUMNS = {
 
 local Above = W.SignedPercent
 
-local function Trend(weekly)
-	if not weekly then
-		return DASH
-	elseif weekly == 0 then
-		return GRAY_FONT_COLOR:WrapTextInColorCode("none")
-	end
-	return (weekly < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR):WrapTextInColorCode(("%+d%%/wk"):format(weekly))
-end
+local Trend = W.Trend
 
 local function FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))

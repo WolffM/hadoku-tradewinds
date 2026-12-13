@@ -51,6 +51,7 @@ local SPECULATION_DEFAULTS = {
 	craftable = false,  -- only what a character of the account knows a recipe for
 	busy = true,        -- only what crafters use 100 or more of a day
 	room = true,        -- only what crafters can pay twice the usual price for; else any rise
+	view = "price",     -- which of the tabs at the top: price, volume or yours
 }
 
 -- The Writs tab's own; with no tier, every tier shows.
