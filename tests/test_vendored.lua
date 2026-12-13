@@ -93,9 +93,33 @@ Stub.Fire("MERCHANT_SHOW")
 eq(Vendored(), "120 x4 200, 120 x4 200", "after a logout the same sale is a new one")
 Stub.Fire("MERCHANT_CLOSED")
 
+-- Deleting -----------------------------------------------------------------------------------
+-- The two pages left, deleted: the game asks with them on the cursor, then its dialog deletes.
+local function Deleted()
+	local found = {}
+	for _, event in ipairs(ns.db.history.events) do
+		if event.kind == "deleted" then
+			found[#found + 1] = ("%s x%d %d"):format(tostring(event.key), event.count, event.price)
+		end
+	end
+	return table.concat(found, ", ")
+end
+Stub.containers[0] = { Stub.Slot(120, 2), Stub.Slot(121, 1) }
+Stub.cursor = ItemLocation:CreateFromBagAndSlot(0, 2)
+Stub.Fire("DELETE_ITEM_CONFIRM", "Broken Tooth", 0, 0, 0)
+DeleteCursorItem()
+eq(Deleted(), "", "junk the history has never seen is left out")
+Stub.cursor = ItemLocation:CreateFromBagAndSlot(0, 1)
+Stub.Fire("DELETE_ITEM_CONFIRM", "Page X", 1, 0, 0)
+eq(Deleted(), "", "asked is not deleted: the dialog may be turned down")
+DeleteCursorItem()
+eq(Deleted(), "120 x2 0", "deleted: both pages, a sale for nothing")
+DeleteCursorItem()
+eq(Deleted(), "120 x2 0", "once")
+
 -- The Trades view --------------------------------------------------------------------------
 -- The first four: 2s with no cut, less the 30c deposit lost before, less 4 x 1s = -2s 30c.
--- The next four: 2s less 4s = -2s. The two left are held.
+-- The next four: 2s less 4s = -2s. The two left were deleted: nothing back, less 2 x 1s.
 local events = ns.db.history.events
 events[#events - 1].t, events[#events].t = now - DAY, now - 60
 local sales = {}
@@ -104,9 +128,19 @@ for _, row in ipairs(ns.Trades:List({ days = 0, search = "" })) do
 		row.lost or 0, row.cost or 0, row.profit or 0)
 end
 table.sort(sales)
-eq(table.concat(sales, " / "), "Holding holding 2 got 0 lost 0 cost 200 profit 0 / "
+eq(table.concat(sales, " / "), "Deleted sold 2 got 0 lost 0 cost 200 profit -200 / "
 	.. "Vendored sold 4 got 200 lost 0 cost 400 profit -200 / Vendored sold 4 got 200 lost 30 cost 400 profit -230",
-	"each sale to a vendor is a sale with no cut, set against what the pages cost")
+	"each sale to a vendor is a sale with no cut, set against what the pages cost; the deleted two, a loss of what they cost")
+-- The deleted pages count against the way they were had, as a sale for nothing.
+local how
+for _, row in ipairs(ns.Trades:List({ days = 0, search = "" })) do
+	if row.statusLabel == "Deleted" then how = row.how end
+end
+local deletedIn
+for _, sum in ipairs(ns.Trades:Breakdown({ days = 0, search = "" })) do
+	if sum.how == how then deletedIn = sum.sales .. " sales, profit " .. sum.profit end
+end
+eq(deletedIn, "3 sales, profit -630", "in its way's row: 3 sales, -200 - 230 - 200")
 
 -- Every event: a sale to a vendor adds to what was sold.
 local list, summary = ns.History:List({ days = 0, ownOnly = false, search = "", listings = true, sales = true,
@@ -114,8 +148,9 @@ local list, summary = ns.History:List({ days = 0, ownOnly = false, search = "", 
 local vendored = 0
 for _, entry in ipairs(list) do
 	if entry.kind == "vendored" then vendored = vendored + entry.gain end
+	if entry.kind == "deleted" then vendored = vendored + 1000 * entry.gain end
 end
-eq(vendored .. " " .. summary.sold .. " " .. summary.gain, "400 400 -630", "sold 4s, less 10s bought and 30c lost")
+eq(vendored .. " " .. summary.sold .. " " .. summary.gain, "400 400 -630", "sold 4s, less 10s bought and 30c lost; deleting adds nothing")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

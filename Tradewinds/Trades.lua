@@ -50,7 +50,7 @@ local STATUS_LABEL = { [SOLD] = "Sold", [HOLDING] = "Holding", [USED] = "Used" }
 -- What is held and up for auction now.
 local LISTED_LABEL = "Listed"
 -- A sale to a vendor is a sale, with no cut, but shows as what it was.
-local VENDORED_LABEL = "Vendored"
+local VENDORED_LABEL, DELETED_LABEL = "Vendored", "Deleted"
 -- The option that shows each.
 local SHOWN_BY = {
 	[CRAFTED] = "crafted", [DISENCHANTED] = "disenchanted", [LEVELING] = "leveling", [TRANSFER] = "transfers", [FLIP] = "flips", [STOCK] = "stock", [HOLDING] = "holding", [USED] = "used",
@@ -304,8 +304,8 @@ local function Sale(lots, event, lost, rows, postage)
 
 	local key = event.key or (taken[1] and taken[1].lot.key)
 	local each = event.price / event.count
-	-- A vendor's price is fixed: no usual price to set it against.
-	local usual = event.kind ~= "vendored" and (event.usual or (key and Market:UsualIn(house, key))) or nil
+	-- A vendor's price is fixed, and a deleted item fetched none: no usual price to set it against.
+	local usual = event.kind == "sold" and (event.usual or (key and Market:UsualIn(house, key))) or nil
 	for _, how in ipairs(HOW_ORDER) do
 		local group = groups[how]
 		if group then
@@ -483,7 +483,7 @@ function Trades:Replay()
 			Disenchanted(lots, event)
 		elseif event.kind == "stocked" then
 			Stocked(lots, event, rows)
-		elseif event.kind == "sold" or event.kind == "vendored" then
+		elseif event.kind == "sold" or event.kind == "vendored" or event.kind == "deleted" then
 			Sale(lots, event, lost, rows, postage)
 		elseif (event.kind == "expired" or event.kind == "cancelled") and (event.deposit or 0) > 0 then
 			local loss = lost[id] or { amount = 0 }
@@ -518,6 +518,7 @@ function Trades:List(filter)
 			row.link = row.item and Market:ListingLink(row.key)
 			row.howLabel = HOW_LABEL[row.how]
 			row.statusLabel = row.event and row.event.kind == "vendored" and VENDORED_LABEL
+				or row.event and row.event.kind == "deleted" and DELETED_LABEL
 				or row.listed and LISTED_LABEL or STATUS_LABEL[row.status]
 			entries[#entries + 1] = row
 			summary.lost = summary.lost + (row.lost or 0)
@@ -549,10 +550,11 @@ end
 -- Where a profit came from: the money of a row, or of many, by kind.
 ------------------------------------------------------------------------
 local AUCTION_SALES, VENDOR_SALES, WORTH, CUT = "Sold at auction", "Sold to vendors", "Worth today, after the cut", "Auction cut"
+local DELETED_RETURN = "Deleted, for nothing"
 local BOUGHT, REAGENTS_PAID, REAGENTS_OWN, GEAR = "Bought", "Reagents bought or made", "Reagents of your own", "Disenchanted gear"
 local POSTAGE, DEPOSITS, NO_COST = "Postage", "Deposits lost", "Cost"
 -- The order they are shown in; a craft's reagents, by name, come where reagents do.
-local RANK = { [AUCTION_SALES] = 1, [VENDOR_SALES] = 2, [WORTH] = 3, [CUT] = 4, [BOUGHT] = 5, [REAGENTS_PAID] = 6,
+local RANK = { [AUCTION_SALES] = 1, [VENDOR_SALES] = 2, [DELETED_RETURN] = 2.5, [WORTH] = 3, [CUT] = 4, [BOUGHT] = 5, [REAGENTS_PAID] = 6,
 	[REAGENTS_OWN] = 7, [GEAR] = 8, [NO_COST] = 8, [POSTAGE] = 9, [DEPOSITS] = 10 }
 local REAGENT_RANK = 6.5
 
@@ -579,7 +581,8 @@ end
 local function AccountReturn(row, add)
 	if row.status == SOLD then
 		local event = row.event
-		add(event.kind == "vendored" and VENDOR_SALES or AUCTION_SALES, row.units * row.each)
+		add(event.kind == "vendored" and VENDOR_SALES or event.kind == "deleted" and DELETED_RETURN or AUCTION_SALES,
+			row.units * row.each)
 		if (event.cut or 0) > 0 then
 			add(CUT, -event.cut * row.units / event.count)
 		end

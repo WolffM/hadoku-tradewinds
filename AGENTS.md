@@ -141,6 +141,12 @@ agent needs that those do not say.
   nothing came was bought back. The list as last read is saved per character and dropped
   at an initial login (`PLAYER_ENTERING_WORLD`), as the game empties it then. That the
   list is filled by `MERCHANT_SHOW`, and that its price is the whole stack's, is unverified.
+- **A deleted item is a sale for nothing, unseen in the game.** `History.lua` reads the
+  cursor's item (`C_Cursor.GetCursorItem`, `C_Item.GetStackCount`) on `DELETE_ITEM_CONFIRM`,
+  which the client's `EventRouting.lua` answers with the delete dialog, and notes it as
+  `deleted` (price 0) when `DeleteCursorItem`, hooked, is called within two minutes; only an
+  item the history knows. Trades replays it as a sale, so its cost is a loss in its way.
+  That every delete in this client goes through that event is unverified.
 - **No profit counts a deposit on a sale.** The house gives it back when the auction sells:
   Crafting, Blackwater and Disenchant take only the cut off; a deposit costs only through
   the listings that expired or were cancelled, the History tab's Lost. The user chose this

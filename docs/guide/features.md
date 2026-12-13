@@ -337,7 +337,7 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | -------- | ---------------------------------------------------------------------------- |
 | When     | When it sold; for what is still held, when it was bought or crafted          |
 | How      | Crafted, Disenchanted, Leveling, Blackwater, Speculation or Own stock (below) |
-| Status   | Sold, Vendored, Holding, Listed, or Used                                     |
+| Status   | Sold, Vendored, Deleted, Holding, Listed, or Used                            |
 | Units    | How many                                                                     |
 | Cost     | What they cost you                                                           |
 | Return   | What the sale left after the cut, or what it would fetch now after the cut   |
@@ -451,7 +451,10 @@ A sale to a vendor is noted from the merchant's buyback list, while the merchant
 is open, and only for an item the history already has, so grey junk stays out.
 Bought back, it is taken out again. The buyback list lasts until you log out, so
 what you sold before Tradewinds was watching is noted at the next merchant you
-open. In the Trades view it is a sale with no cut, **Vendored**. Everything else
+open. In the Trades view it is a sale with no cut, **Vendored**. An item you
+destroy is noted as **Deleted** when the game's dialog deletes it, again only one
+the history has: a sale for nothing, so what it cost is a loss in the way it was
+had (crafting, a flip, leveling). Everything else
 is noted when you take it out of the mailbox, because only the mail says what
 happened. Mail you have not collected yet is not in the list.
 

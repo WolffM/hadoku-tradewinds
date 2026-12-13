@@ -341,6 +341,10 @@ G.C_Item = {
 	GetItemID = function(place) return place.itemID end,
 	GetItemLink = function(place) return place.link end,
 	GetItemName = function(place) return place.name end,
+	GetStackCount = function(place)
+		local held = place.bag and Stub.containers[place.bag][place.slot]
+		return held and held.stackCount or 0
+	end,
 	RequestLoadItemDataByID = function(itemID) Stub.requested = (Stub.requested or 0) + 1 end,
 }
 G.Enum = {
@@ -621,6 +625,15 @@ function AuctionHouse.GetAvailablePostCount(place)
 	return count
 end
 -- A place in the bags, as the game's ItemLocation gives it: what the slot held when made.
+-- The cursor: Stub.cursor is the item location held, as C_Cursor.GetCursorItem gives it;
+-- deleting it empties its slot.
+G.C_Cursor = { GetCursorItem = function() return Stub.cursor end }
+function G.DeleteCursorItem()
+	if Stub.cursor then
+		Stub.containers[Stub.cursor.bag][Stub.cursor.slot] = false
+		Stub.cursor = nil
+	end
+end
 G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
 	local held = Stub.containers[bag][slot]
 	return { bag = bag, slot = slot, itemID = held.itemID, link = held.hyperlink, name = "Item " .. held.itemID,

@@ -13,6 +13,7 @@ ns.History = History
 local STATUS_HEIGHT = 26
 local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
 local MAILED, DISENCHANTED, STOCKED, VENDORED = "mailed", "disenchanted", "stocked", "vendored"
+local DELETED = "deleted"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
@@ -53,6 +54,7 @@ end
 --   mailed              postage (this attachment's share of what the mail cost), to
 --   disenchanted        got: { item, units, what one would have cost to buy then } a
 --                       material it gave; nil when its loot was not seen
+--   deleted             price (0): destroyed, a sale for nothing
 --   stocked             crate (the Waylaid Crate's item id), crateName: the goods a crate
 --                       was filled with, gone from the bags; inferred (true when the event
 --                       was added to the history afterwards, from what was bought)
@@ -625,6 +627,39 @@ local function ReadVendor()
 end
 
 ------------------------------------------------------------------------
+-- Destroying
+-- The game asks to confirm a delete (DELETE_ITEM_CONFIRM) with the item on the cursor, then
+-- its dialog calls DeleteCursorItem: what was on the cursor at the asking goes, as a sale
+-- for nothing, if the history knows the item.
+------------------------------------------------------------------------
+local deleting -- { key, name, count, at } on the cursor when the game asked
+
+local function OnDeleteAsked(name)
+	deleting = nil
+	local place = C_Cursor and C_Cursor.GetCursorItem()
+	if not place or not C_Item.DoesItemExist(place) then
+		return
+	end
+	local itemID = C_Item.GetItemID(place)
+	deleting = {
+		key = Market:LinkKey(itemID, C_Item.GetItemLink(place)), name = C_Item.GetItemName(place) or name,
+		count = C_Item.GetStackCount(place), at = GetTime(),
+	}
+end
+
+local function OnDeleted()
+	local gone = deleting
+	deleting = nil
+	if not gone or GetTime() - gone.at > 120 or not Known(gone.key) then
+		return
+	end
+	local events = ns.db.history.events
+	events[#events + 1] = { t = time(), who = UnitGUID("player"), kind = DELETED, key = gone.key, name = gone.name,
+		count = gone.count, price = 0 }
+	Changed()
+end
+
+------------------------------------------------------------------------
 -- The mailbox
 -- Nothing is noted when a mail is seen, or it would be noted again on every visit. It
 -- is noted when what the mail held has left it after being asked for: the money of a
@@ -984,6 +1019,7 @@ function History:Watch()
 		Attempt(index)
 	end)
 	hooksecurefunc("SendMail", OnSendMail)
+	hooksecurefunc("DeleteCursorItem", OnDeleted)
 
 	local watcher = CreateFrame("Frame")
 	for _, event in ipairs({
@@ -994,6 +1030,7 @@ function History:Watch()
 		"UNIT_SPELLCAST_SENT",
 		"LOOT_READY", "LOOT_OPENED", "BAG_UPDATE_DELAYED",
 		"MERCHANT_SHOW", "MERCHANT_UPDATE", "MERCHANT_CLOSED", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED",
+		"DELETE_ITEM_CONFIRM",
 	}) do
 		watcher:RegisterEvent(event)
 	end
@@ -1031,6 +1068,8 @@ function History:Watch()
 			ReadSkills()
 		elseif event == "SKILL_LINES_CHANGED" then
 			OnSkillsChanged()
+		elseif event == "DELETE_ITEM_CONFIRM" then
+			OnDeleteAsked(created)
 		elseif event == "MERCHANT_SHOW" or event == "MERCHANT_UPDATE" then
 			merchantOpen = true
 			ReadVendor()
@@ -1074,11 +1113,13 @@ local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 d
 local KIND_LABEL = {
 	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
 	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted", [STOCKED] = "Stocked", [VENDORED] = "Vendored",
+	[DELETED] = "Deleted",
 }
 -- The option that shows each kind of event.
 local SHOWN_BY = {
 	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
 	[MAILED] = "mail", [DISENCHANTED] = "disenchants", [STOCKED] = "crafts", [VENDORED] = "sales",
+	[DELETED] = "sales",
 }
 
 -- The events that pass the filter, each as a row, and what they add up to:
@@ -1111,6 +1152,8 @@ function History:List(filter)
 			elseif event.kind == VENDORED then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, event.price
 				summary.sold = summary.sold + event.price
+			elseif event.kind == DELETED then
+				entry.each, entry.total, entry.gain = 0, 0, 0
 			elseif event.kind == BOUGHT then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, -event.price
 				summary.bought = summary.bought + event.price
@@ -1150,7 +1193,7 @@ local COLUMNS = {
 		tip = "Change to your gold." },
 }
 
-local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [VENDORED] = GREEN_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
+local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [VENDORED] = GREEN_FONT_COLOR, [DELETED] = RED_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
 
 local function Kind(kind)
 	local color = KIND_COLOR[kind]

@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **History** notes an item you destroy as **Deleted**, a sale for nothing: what
+  it cost counts as a loss in the way it was had, crafting, a flip or leveling.
 - **Selling**'s table shows what you have listed of the item and at what price,
   and beside the deposit what its expired and cancelled listings have lost. The
   usual price and yours against it share a line; Cost is gone, as Profit takes
