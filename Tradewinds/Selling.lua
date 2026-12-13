@@ -110,22 +110,38 @@ local function BagValue(item, key)
 	end
 end
 
--- Where the item chosen stood in the bags' list when last shown: once all of it is posted,
--- the one after it, now there, is chosen next.
-local chosenAt, lastShown = 1, {}
+-- The item chosen as the bags' list last showed it: once all of it is posted, the one after
+-- it is chosen next.
+local chosenItem, lastShown = nil, {}
 
--- Notes where the item chosen stands in the list as shown.
+-- Notes the item chosen as the list shows it.
 local function NoteChosenAt()
-	for index, item in ipairs(lastShown) do
+	for _, item in ipairs(lastShown) do
 		if item.key == selectedKey then
-			chosenAt = index
+			chosenItem = item
 		end
 	end
 end
 
--- The item now where the one chosen stood, or the last when it stood last.
+-- The item after the one chosen as the list is sorted now, the one chosen put back where it
+-- would stand, or the one before it when it would stand last. Not the one now where it stood:
+-- prices seen since can sort the others anew.
 local function NextAfterChosen(shown)
-	return shown[math.min(chosenAt, #shown)]
+	if not chosenItem then
+		return shown[1]
+	end
+	local placed = { chosenItem }
+	for _, item in ipairs(shown) do
+		if item.key ~= chosenItem.key then
+			placed[#placed + 1] = item
+		end
+	end
+	W.Sort(bagList, placed, BagValue)
+	for index, item in ipairs(placed) do
+		if item == chosenItem then
+			return placed[index + 1] or placed[index - 1]
+		end
+	end
 end
 
 local function ShowBags()

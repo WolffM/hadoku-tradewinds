@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Selling**: once all of an item is posted, the item chosen next is the one after it
+  as the list is sorted now; it could jump to another row when prices had changed.
 - **Speculation**: Can pay is gone (Room says the same), and Deposit moves to the
   Price tab beside **Dep/1g**, a day's deposit for each gold a unit would make.
 - An item clicked on one tab stays chosen on the others: open another tab and its
