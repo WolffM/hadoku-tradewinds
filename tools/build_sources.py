@@ -7,7 +7,9 @@ get it. The AllTheThings addon (MIT licence) keeps a database of WoW: Forever th
 which vendor sells it, for what currency and at what reputation, or what drops it. This
 reads that database with tools/att_extract.lua and writes the answer per recipe item.
 The names of zones, factions and currencies come from the game's own tables on
-wago.tools. NPC names are not in the client; the addon asks the game for them.
+wago.tools. NPC names are not in the client; the addon asks the game for them. The level
+a reagent is mostly found at comes from cmangos' classic-db (GPL-3.0), the world of
+classic WoW: which creatures drop it and which nodes hold it; only that level is kept.
 
 Run it when AllTheThings has new data; update_prices.py copies the result to the addon.
 It needs a Lua 5.1 interpreter: tests/run_tests.sh builds one.
@@ -18,6 +20,7 @@ import gzip
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -541,8 +544,135 @@ def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc,
     return {item: found for item, found in sorted(given.items()) if found["stats"]}
 
 
+CLASSIC_DB_REPO = "cmangos/classic-db"
+CLASSIC_DB_HOME = f"https://github.com/{CLASSIC_DB_REPO}"
+CHEST = 3          # gameobject type of herb and ore nodes, as of chests
+NORMAL = 0         # creature rank: not elite, nor rare, nor a boss
+NEAR_NODE = 150    # yards: the creatures this close to a node give its level
+FOUND_BANDS = (1, 20, 30, 40, 50, 60)
+
+
+def fetch_classic_db(cache_dir):
+    """cmangos' classic-db world database at its newest commit, as SQL text; returns (text, commit)."""
+    commit = json.loads(download(f"https://api.github.com/repos/{CLASSIC_DB_REPO}/commits/master"))["sha"]
+    listing = json.loads(download(f"https://api.github.com/repos/{CLASSIC_DB_REPO}/contents/Full_DB?ref={commit}"))
+    name = next(entry["name"] for entry in listing if entry["name"].endswith(".sql.gz"))
+    path = cached(cache_dir / "classicdb" / commit / name,
+                  f"https://raw.githubusercontent.com/{CLASSIC_DB_REPO}/{commit}/Full_DB/{name}")
+    return gzip.decompress(path.read_bytes()).decode("utf-8", "replace"), commit
+
+
+SQL_VALUE = re.compile(r"'((?:[^'\\]|\\.)*)'|([^,]+)")
+SQL_TUPLE = re.compile(r"\(((?:'(?:[^'\\]|\\.)*'|[^()'])*)\)")
+
+
+def sql_rows(dump, table):
+    """The rows of one table of a MySQL dump, as column -> text. Read as text only: the dump
+    is a download, never run."""
+    body = re.search(r"CREATE TABLE `%s` \((.*?)\n\)" % table, dump, re.S)
+    if not body:
+        return
+    columns = re.findall(r"^\s*`(\w+)`", body.group(1), re.M)
+    for insert in re.finditer(r"INSERT INTO `%s` VALUES (.*?);\n" % table, dump, re.S):
+        for row in SQL_TUPLE.finditer(insert.group(1)):
+            values = [quoted if quoted or bare is None else bare.strip() for quoted, bare in SQL_VALUE.findall(row.group(1))]
+            yield dict(zip(columns, values))
+
+
+def found_band(level):
+    """The band a level falls in, by its lowest level: 1 below 20, then 20 to 60 by tens."""
+    return max(band for band in FOUND_BANDS if band <= max(level, 1))
+
+
+def found_levels(dump, wanted):
+    """The band of levels each item of `wanted` is mostly found at: {item: 1, 20, ..., 60}.
+    From the classic world database: the creatures that drop or are skinned for it, at their
+    level, and the herb and ore nodes and chests that hold it, at the level of the plain
+    creatures around them; each counted by its spawns and its chance of giving the item.
+    The level is the middle one of all that; an item none of them gives is left out."""
+    def loot(table):
+        found = {}
+        for row in sql_rows(dump, table):
+            found.setdefault(int(row["entry"]), []).append(
+                (int(row["item"]), float(row["ChanceOrQuestChance"]), int(row["groupid"]), int(row["mincountOrRef"])))
+        return found
+
+    references = loot("reference_loot_template")
+
+    def chances(entries, scale, out, depth=0):
+        """Adds each item's expected count from a loot table to out. A chance of 0 in a group
+        shares what the group's set chances leave; a negative count is another table."""
+        groups = {}
+        for entry in entries:
+            groups.setdefault(entry[2], []).append(entry)
+        for group, members in groups.items():
+            set_chance = sum(chance for _, chance, _, _ in members if chance > 0)
+            unset = sum(1 for _, chance, _, _ in members if chance == 0)
+            for item, chance, _, count in members:
+                if chance < 0:
+                    continue  # only while on a quest
+                share = chance if chance > 0 else (max(0.0, 100 - set_chance) / unset if group else 100)
+                if count < 0:
+                    if depth < 3:
+                        chances(references.get(-count, []), scale * share / 100, out, depth + 1)
+                elif item in wanted:
+                    out[item] = out.get(item, 0) + scale * share / 100
+
+    weights = {}
+
+    def add(table, loot_id, level, times):
+        got = {}
+        chances(table.get(loot_id, []), 1, got)
+        for item, expected in got.items():
+            by_level = weights.setdefault(item, {})
+            by_level[level] = by_level.get(level, 0) + expected * times
+
+    templates = {int(row["Entry"]): row for row in sql_rows(dump, "creature_template")}
+    spawns, plain = {}, {}
+    for row in sql_rows(dump, "creature"):
+        creature = int(row["id"])
+        spawns[creature] = spawns.get(creature, 0) + 1
+        template = templates.get(creature)
+        if template and int(template["Rank"]) == NORMAL:
+            x, y = float(row["position_x"]), float(row["position_y"])
+            level = (int(template["MinLevel"]) + int(template["MaxLevel"])) / 2
+            plain.setdefault((int(row["map"]), int(x // NEAR_NODE), int(y // NEAR_NODE)), []).append((x, y, level))
+    drops, skins = loot("creature_loot_template"), loot("skinning_loot_template")
+    for creature, times in spawns.items():
+        template = templates.get(creature)
+        if template:
+            level = (int(template["MinLevel"]) + int(template["MaxLevel"])) / 2
+            add(drops, int(template["LootId"]), level, times)
+            add(skins, int(template["SkinningLootId"]), level, times)
+
+    def level_near(place, x, y):
+        levels = sorted(level for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                        for cx, cy, level in plain.get((place, int(x // NEAR_NODE) + dx, int(y // NEAR_NODE) + dy), [])
+                        if (cx - x) ** 2 + (cy - y) ** 2 <= NEAR_NODE ** 2)
+        return levels[len(levels) // 2] if levels else None
+
+    nodes = loot("gameobject_loot_template")
+    loot_of = {int(row["entry"]): int(row["data1"]) for row in sql_rows(dump, "gameobject_template")
+               if int(row["type"]) == CHEST and int(row["data1"])}
+    for row in sql_rows(dump, "gameobject"):
+        loot_id = loot_of.get(int(row["id"]))
+        level = loot_id and level_near(int(row["map"]), float(row["position_x"]), float(row["position_y"]))
+        if level:
+            add(nodes, loot_id, level, 1)
+
+    found = {}
+    for item, by_level in weights.items():
+        total, so_far = sum(by_level.values()), 0
+        for level in sorted(by_level):
+            so_far += by_level[level]
+            if so_far >= total / 2:
+                found[item] = found_band(level)
+                break
+    return dict(sorted(found.items()))
+
+
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
-           no_disenchant=None, starters=None, tools=None, consumables=None):
+           no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -582,6 +712,11 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
             "-- name them; DAMAGE a swing's weapon damage) and how many seconds they last, none for an",
             "-- enchant that stays.", "consumables = {"]
     out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((consumables or {}).items())]
+    out += ["},", "-- The levels a reagent is mostly found at, by the lowest of its band (1, 20, 30, 40, 50, 60):",
+            f"-- derived from cmangos' classic-db ({CLASSIC_DB_HOME}, GPL-3.0), commit {found_commit},",
+            "-- by the creatures that drop it and the nodes that hold it.", "found = {"]
+    ids = sorted(found or {})
+    out += ["  " + ",".join(f"[{item}]={found[item]}" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
     out += ["},", "-- Gear the game's flags say cannot be disenchanted.", "noDisenchant = {"]
     ids = list(no_disenchant or [])
     out += ["  " + ",".join(f"[{item}]=true" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
@@ -641,9 +776,12 @@ def main():
                                  wago_table(cache_dir, "SpellDuration", builds["forever"]),
                                  wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
                                  wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
+    dump, found_commit = fetch_classic_db(cache_dir)
+    reagents = {item for recipe in recipes for item, _count in recipe["reagents"]}
+    found = found_levels(dump, reagents)
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
-                                      no_disenchant, starters, tools, consumables))
+                                      no_disenchant, starters, tools, consumables, found, found_commit))
 
     kinds = {}
     for sources in items.values():
@@ -656,7 +794,8 @@ def main():
           f"{len(cooldowns)} have a cooldown; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted, "
-          f"{len(consumables)} consumables' effects -> {args.out}")
+          f"{len(consumables)} consumables' effects, where {len(found)} of {len(reagents)} reagents are found "
+          f"-> {args.out}")
     return 0
 
 

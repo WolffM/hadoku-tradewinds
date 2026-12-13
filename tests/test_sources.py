@@ -221,6 +221,43 @@ class Sources(unittest.TestCase):
                                     1_800_000_000, consumables={604: {"stats": {"RANGED_DAMAGE": 3}}})
         self.assertIn("consumables = {\n  [604]={stats={RANGED_DAMAGE=3}},\n},", text)
 
+    def test_found_levels(self):
+        def table(name, columns, rows):
+            body = ",\n".join(f"  `{column}` int NOT NULL DEFAULT '0'" for column in columns)
+            values = ",".join("(" + ",".join(repr(value) if isinstance(value, str) else str(value) for value in row) + ")"
+                              for row in rows)
+            return f"CREATE TABLE `{name}` (\n{body},\n  PRIMARY KEY (`{columns[0]}`)\n) ENGINE=InnoDB;\n" \
+                   f"INSERT INTO `{name}` VALUES {values};\n"
+        loot = ["entry", "item", "ChanceOrQuestChance", "groupid", "mincountOrRef", "maxcount", "condition_id", "comments"]
+        # Creature 1, level 34-35, ten spawns: cloth 100 at 30% through reference table 9000, the
+        # herb 101 at 1%, and 105 only on a quest. Creature 2, level 12, two spawns: cloth at 10%,
+        # and of group 1, 104 at 60% and 103 sharing the rest. Creature 3, level 9-11, beside the
+        # node at 0,0; creature 4, a level 61-63 boss, far from it, skinned for 102.
+        dump = "".join([
+            table("creature_template", ["Entry", "Name", "MinLevel", "MaxLevel", "Rank", "LootId", "SkinningLootId"],
+                  [[1, "Ogre (big)", 34, 35, 0, 1, 0], [2, "Kobold", 12, 12, 0, 2, 0], [3, "Wolf", 9, 11, 0, 0, 0],
+                   [4, "Dragon", 61, 63, 3, 0, 400]]),
+            table("creature", ["guid", "id", "map", "position_x", "position_y"],
+                  [[n, 1, 0, 5000.5, 5000] for n in range(10)] + [[20, 2, 0, -3000, 0], [21, 2, 0, -3000, 10],
+                   [22, 3, 0, 10.5, 10], [23, 4, 1, 0, 0]]),
+            table("creature_loot_template", loot,
+                  [[1, 0, 30, 0, -9000, 1, 0, "cloth"], [1, 101, 1, 0, 1, 1, 0, "herb"], [1, 105, -100, 0, 1, 1, 0, "quest"],
+                   [2, 100, 10, 0, 1, 1, 0, "cloth"], [2, 104, 60, 1, 1, 1, 0, "a, (b)"], [2, 103, 0, 1, 1, 1, 0, "c"]]),
+            table("reference_loot_template", loot, [[9000, 100, 100, 0, 1, 1, 0, "cloth"], [9000, 106, 50, 0, 1, 1, 0, ""]]),
+            table("skinning_loot_template", loot, [[400, 102, 100, 0, 1, 1, 0, "scale"]]),
+            table("gameobject_template", ["entry", "type", "data1"], [[50, 3, 500], [51, 2, 501]]),
+            table("gameobject", ["guid", "id", "map", "position_x", "position_y"], [[1, 50, 0, 0, 0], [2, 51, 0, 5000, 5000]]),
+            table("gameobject_loot_template", loot, [[500, 101, 100, 0, 1, 1, 0, "herb"], [501, 100, 100, 0, 1, 1, 0, "no chest"]]),
+        ])
+        # Cloth: 10 spawns x 30% at 34.5 against 2 x 10% at 12: 30. The herb: the node, 1 at the
+        # wolf's 10, against 10 x 1% at 34.5: 1. 102 at 62: 60. 103, 40% at 12: 1.
+        self.assertEqual(build_sources.found_levels(dump, {100, 101, 102, 103, 105}), {100: 30, 101: 1, 102: 60, 103: 1})
+        self.assertEqual([build_sources.found_band(level) for level in (0, 19.5, 20, 49, 59.5, 62)], [1, 1, 20, 40, 50, 60])
+        text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
+                                    1_800_000_000, found={100: 30, 101: 1}, found_commit="def456")
+        self.assertIn("commit def456,", text)
+        self.assertIn("found = {\n  [100]=30,[101]=1,\n},", text)
+
     def test_gear_that_cannot_be_disenchanted(self):
         loot = [{"Class": str(kind), "Quality": str(quality), "MinLevel": str(low), "MaxLevel": str(high)}
                 for kind, quality, low, high in sorted(build_sources.BRACKETS)]

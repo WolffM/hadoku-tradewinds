@@ -36,6 +36,26 @@ local BIG_VOLUME = 100
 -- auction length: a day's listing costs 60% of it. A listing never costs less than 1c.
 local DAY_RATE = 0.60
 local LEAST_DEPOSIT = 1
+-- The levels a reagent is mostly found at, by the lowest of the band: from the classic world's
+-- creatures and nodes (Sources.lua); for what it lacks, crafted or new in Forever, the band of
+-- its item level, shown grey.
+local foundAt = Tradewinds_Sources and Tradewinds_Sources.found or {}
+local BANDS = { 60, 50, 40, 30, 20, 1 }
+local function Band(level)
+	for _, band in ipairs(BANDS) do
+		if level >= band then
+			return band
+		end
+	end
+	return 1
+end
+local function FoundAt(itemID)
+	if foundAt[itemID] then
+		return foundAt[itemID], false
+	end
+	local level = Market:ItemLevel(itemID)
+	return level and Band(level), level ~= nil
+end
 -- Price limits under Options, in copper; 0 for any price.
 local CHEAPER_THAN = { 100, 1000, 10000, 0 }
 
@@ -291,11 +311,12 @@ function Speculation:List(filter)
 				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
 				local weeks = supplies[itemID]
 				local multiple = Multiple(listings, usual, itemID)
+				local found, guessed = FoundAt(itemID)
 				local entry = {
 					key = itemID, item = itemID, name = Market:ItemName(itemID), type = TypeOf(itemID),
 					usual = norm[1], now = Now(row), multiple = multiple,
 					spikingNow = multiple ~= nil and multiple >= SPIKING,
-					listed = row and row[4] or 0, sold = row and row[5],
+					listed = row and row[4] or 0, sold = row and row[5], found = found, foundGuessed = guessed,
 					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
 					need = need, buying = best.buying, held = held[itemID], yours = up[itemID],
 					supplyWeek = weeks and weeks[2] > 0 and weeks[1] / weeks[2] - 1 or nil,
@@ -389,6 +410,8 @@ local COLUMNS = {
 		tip = "A day's listing, per unit." },
 	{ key = "depositPerGold", label = "Dep/1g", width = 52, view = "price",
 		tip = "Deposit per 1g a unit makes: bought at Now, sold at Room's price, after the cut." },
+	{ key = "found", label = "Level", width = 44, view = "volume",
+		tip = "Level it is mostly found at: 1, 20, 30, 40, 50 or 60 and up. Grey: by its item level." },
 	{ key = "listed", label = "Listed", width = 56, view = "volume",
 		tip = "Units listed now." },
 	{ key = "need", label = "Need/day", width = 56, view = "volume",
@@ -443,6 +466,10 @@ local CELL = {
 	deposit = function(entry) return entry.waiting and DASH or ShortMoney(entry.deposit) end,
 	depositPerGold = function(entry) return ShortMoney(entry.depositPerGold) end,
 	held = function(entry) return Count(entry.held) end,
+	found = function(entry)
+		local text = entry.found and tostring(entry.found) or DASH
+		return entry.foundGuessed and GRAY_FONT_COLOR:WrapTextInColorCode(text) or text
+	end,
 	yours = function(entry) return Count(entry.yours) end,
 	pastSold = function(entry) return Count(entry.pastSold) end,
 	pastProfit = function(entry) return entry.pastProfit and W.ShortSignedMoney(entry.pastProfit) or DASH end,

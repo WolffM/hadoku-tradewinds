@@ -126,6 +126,10 @@ eq(Items(List({ search = "elixir" })), "103", "search finds a reagent by its bes
 eq(Items(List({ notYet = true })), "103 100", "neither has spiked yet")
 eq(herb.type .. ", " .. oil.type, "Herbs, Gems, dyes & other", "item types from the game's classes")
 eq(Items(List({ type = "Herbs" })), "100", "only herbs")
+-- Where each is found: Oil O at 30 as the classic world has it; Herb A, which it lacks, by its
+-- item level of 25: 20, a guess.
+eq(oil.found .. " " .. tostring(oil.foundGuessed) .. ", " .. herb.found .. " " .. tostring(herb.foundGuessed),
+	"30 false, 20 true", "the level each is found at")
 
 -- What you hold and have listed: Kythe keeps 40 Oil O in the bank and 5 in its bags, the
 -- account bank 10 more: 55. 12 of a listing of 20 are still up.
@@ -157,10 +161,10 @@ for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
 -- A unit bought at 48c and sold at the 30s 85.5c crafters can pay, less a 5% cut, makes
 -- 2931.2 - 48 = 2883.2: the 7c deposit is 7 x 10000 / 2883.2 = 24c for each gold of it.
 eq(table.concat(cells, " | "), "55 | Oil O | 55c | 48c | -13% | " .. ns.Widgets.Trend(0) .. " | 4.5x | 56.1x | 6 | 7c | 24c | "
-	.. "1300 | 380 | 3.4d | " .. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 12 | 10 | "
+	.. "30 | 1300 | 380 | 3.4d | " .. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 12 | 10 | "
 	.. ns.Widgets.ShortSignedMoney(270),
 	"a row: held and the item on every tab; Price's usual, now, against usual, trend, peak, room, spike days, deposit, "
-	.. "deposit per gold; Volume's listed, need, supply, supply a week, buy all; Yours' listed, past sold and profit")
+	.. "deposit per gold; Volume's level found at, listed, need, supply, supply a week, buy all; Yours' listed, past sold and profit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
@@ -181,7 +185,7 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, Now, Sold/day, Can pay, Need/day, Counted, "
-	.. "Held, Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g, Listed, Need/day, Supply, Supply/wk, "
+	.. "Held, Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g, Level, Listed, Need/day, Supply, Supply/wk, "
 	.. "Buy all, Yours, Past sold, Past profit",
 	"its columns: the recipes of the selected item, then the list")
 
@@ -202,7 +206,7 @@ eq(Shown():match("Held.*"), "Held, Item, Usual, Now, vs usual, Trend, Peak, Room
 	"Price: what it costs and can reach, and what waiting costs, after what you hold")
 views:SetTab(2, true)
 eq(Shown():match("Held.*") .. " / " .. ns.db.options.speculation.view,
-	"Held, Item, Listed, Need/day, Supply, Supply/wk, Buy all / volume",
+	"Held, Item, Level, Listed, Need/day, Supply, Supply/wk, Buy all / volume",
 	"Volume: how much there is, remembered")
 views:SetTab(3, true)
 eq(Shown():match("Held.*"), "Held, Item, Yours, Past sold, Past profit", "Yours: what you did with it")

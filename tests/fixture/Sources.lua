@@ -16,4 +16,7 @@ stations = {
 cooldowns = {
   [9002]=3600,
 },
+found = {
+  [103]=30,
+},
 }

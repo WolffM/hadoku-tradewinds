@@ -507,6 +507,7 @@ and **Held**, the units your characters hold, which come first on every tab:
 | Price  | Spikes     | Days this month it spiked, at three times the usual price or more               |
 | Price  | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
 | Price  | Dep/1g     | That deposit for each gold a unit makes, bought at Now and sold at the best price after the cut |
+| Volume | Level      | The levels it is mostly found at, by the lowest of the band: 1, 20, 30, 40, 50 or 60 and up |
 | Volume | Listed     | Units listed now                                                                |
 | Volume | Need/day   | Units crafters use a day to keep up with what its products sell                 |
 | Volume | Supply     | How many days of that need the units listed now would cover                     |
@@ -523,6 +524,15 @@ left by the next one. The highest spike day is left out: a day's market value is
 what was listed, not what sold, and Grave Moss, usually 5s 42c, had a day at 41g
 while the dearest it sold for within an hour was 24s. Held counts what the
 Holdings tab last saw.
+
+Level says who farms it: what only level 50s find has fewer hands on it. It
+comes from the classic world as cmangos' classic-db has it: the creatures that
+drop it or are skinned for it, at their level, and the herb and ore nodes that
+hold it, at the level of the creatures around them, each counted by how many
+there are and how often they give it; the middle of all that sets the band.
+Thorium Ore and Elemental Fire are 50, Basilisk Brain 40. An item the classic
+world does not give, crafted or new in Forever, shows the band of its item level
+in grey, a guess: item level puts Elemental Fire at 20.
 
 What crafters can pay is the product at its usual price, less the auction
 house's cut and the other reagents, over the units of this one a craft takes.

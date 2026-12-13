@@ -45,5 +45,6 @@ Prices you see at the auction house count too, newest first.
 Auction prices and recipes: [Umbral Market](https://umbralmarket.com/forever).
 Sold-per-day figures within it are [TradeSkillMaster](https://tradeskillmaster.com)'s
 regional rates. Where recipes come from: the
-[AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) database. MIT
-licence.
+[AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) database. The level
+a reagent is found at: [cmangos classic-db](https://github.com/cmangos/classic-db).
+MIT licence.

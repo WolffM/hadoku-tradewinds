@@ -266,6 +266,12 @@ agent needs that those do not say.
   out (the user, 2026-12-12). Runs noted before `skillUp` stay Crafted unless marked by
   hand: `profession` and `inferred = true` on the crafted event, as the user's leveling
   runs of 2026-12-12 were (Siegfried's blacksmithing, Tiptoe's leatherworking).
+- **Speculation's Level is cmangos classic-db's, GPL-3.0, credited** (`found_levels` in
+  `build_sources.py`). The user chose on 2026-12-13 to ship one band per reagent derived from
+  it (item level alone put 396 of 644 droppable trade goods in another band); keep only the
+  band, never rows of the database, and the credit in `THIRD-PARTY-NOTICES.md`. The dump is
+  read as text by `sql_rows`, never loaded into a database. An item it lacks shows its item
+  level's band, grey. Whether Forever's world matches classic's is unverified.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
