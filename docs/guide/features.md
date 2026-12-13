@@ -490,12 +490,14 @@ Elixir of Holy Power is made from it. The tab is for buying low and waiting for
 a spike: it opens sorted by Peak, what a reagent's spikes bring, and vs usual
 tells what is cheap today.
 
-Tabs at the top of the list show one group of columns at a time, beside the item:
+Tabs at the top of the list show one group of columns at a time, beside the item
+and **Held**, the units your characters hold, which come first on every tab:
 **Price**, what it costs and can reach; **Volume**, how much of it there is; and
-**Yours**, what you hold and have done with it. The tab you last chose stays.
+**Yours**, what you have done with it. The tab you last chose stays.
 
 | Tab    | Column     | What it is                                                                      |
 | ------ | ---------- | ------------------------------------------------------------------------------- |
+| All    | Held       | Units your characters hold, in banks, bags and the account bank                 |
 | Price  | Usual      | What it usually goes for in your faction's auction house                        |
 | Price  | Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
 | Price  | vs usual   | How far Now is above (+) or below (-) the usual price                           |
@@ -510,7 +512,6 @@ Tabs at the top of the list show one group of columns at a time, beside the item
 | Volume | Supply     | How many days of that need the units listed now would cover                     |
 | Volume | Supply/wk  | Units listed on an average day of the last 7 days against the 7 before; red when more are listed |
 | Volume | Buy all    | About what buying every unit listed now would cost                              |
-| Yours  | Held       | Units your characters hold, in banks, bags and the account bank                 |
 | Yours  | Yours      | Units you have listed now                                                       |
 | Yours  | Past sold  | Units you bought and sold in this house, as History's Speculation flips count them |
 | Yours  | Past profit | What those sales made: after the cut, less what they cost and the deposits lost |

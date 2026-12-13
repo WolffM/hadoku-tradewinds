@@ -156,11 +156,11 @@ for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
 -- against 8, 50% more.
 -- A unit bought at 48c and sold at the 30s 85.5c crafters can pay, less a 5% cut, makes
 -- 2931.2 - 48 = 2883.2: the 7c deposit is 7 x 10000 / 2883.2 = 24c for each gold of it.
-eq(table.concat(cells, " | "), "Oil O | 55c | 48c | -13% | " .. ns.Widgets.Trend(0) .. " | 4.5x | 56.1x | 6 | 7c | 24c | "
-	.. "1300 | 380 | 3.4d | " .. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 55 | 12 | 10 | "
+eq(table.concat(cells, " | "), "55 | Oil O | 55c | 48c | -13% | " .. ns.Widgets.Trend(0) .. " | 4.5x | 56.1x | 6 | 7c | 24c | "
+	.. "1300 | 380 | 3.4d | " .. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 12 | 10 | "
 	.. ns.Widgets.ShortSignedMoney(270),
-	"a row: Price's item, usual, now, against usual, trend, peak, room, spike days, deposit, deposit per gold; "
-	.. "Volume's listed, need, supply, supply a week, buy all; Yours' held, listed, past sold and profit")
+	"a row: held and the item on every tab; Price's usual, now, against usual, trend, peak, room, spike days, deposit, "
+	.. "deposit per gold; Volume's listed, need, supply, supply a week, buy all; Yours' listed, past sold and profit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
@@ -181,8 +181,8 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, Now, Sold/day, Can pay, Need/day, Counted, "
-	.. "Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g, Listed, Need/day, Supply, Supply/wk, "
-	.. "Buy all, Held, Yours, Past sold, Past profit",
+	.. "Held, Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g, Listed, Need/day, Supply, Supply/wk, "
+	.. "Buy all, Yours, Past sold, Past profit",
 	"its columns: the recipes of the selected item, then the list")
 
 -- Tabs at the top show one group of columns at a time: Price first.
@@ -198,13 +198,14 @@ local function Shown()
 	return table.concat(labels, ", ")
 end
 eq(table.concat(views.tabLabels, ", ") .. " / " .. views.selectedTabID, "Price, Volume, Yours / 1", "three tabs, on Price")
-eq(Shown():match("Item.*"), "Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g",
-	"Price: what it costs and can reach, and what waiting costs")
+eq(Shown():match("Held.*"), "Held, Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g",
+	"Price: what it costs and can reach, and what waiting costs, after what you hold")
 views:SetTab(2, true)
-eq(Shown():match("Item.*") .. " / " .. ns.db.options.speculation.view, "Item, Listed, Need/day, Supply, Supply/wk, Buy all / volume",
+eq(Shown():match("Held.*") .. " / " .. ns.db.options.speculation.view,
+	"Held, Item, Listed, Need/day, Supply, Supply/wk, Buy all / volume",
 	"Volume: how much there is, remembered")
 views:SetTab(3, true)
-eq(Shown():match("Item.*"), "Item, Held, Yours, Past sold, Past profit", "Yours: what you did with it")
+eq(Shown():match("Held.*"), "Held, Item, Yours, Past sold, Past profit", "Yours: what you did with it")
 local columnBoxes = {}
 local optionsMenu
 for _, frame in ipairs(Stub.frames) do

@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Speculation**: **Held**, what your characters hold of an item, is now the first
+  column on all three tabs.
 - **Twink** is now **Power-up**, with two pages at its top: **Twink**, the gear as
   before, and **Consumables**, the elixirs, food, scrolls, flasks, stones, oils and
   armor kits up for sale, ranked by the power they give your role for each gold. An

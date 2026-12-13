@@ -364,10 +364,12 @@ local function HomeLabel()
 	return ns.FACTION_LABEL[ns.home.faction]
 end
 
--- The list's columns, each on one of the tabs at the top (view), the item on all of them:
--- what it costs and can reach, how much of it there is, and what you did with it.
+-- The list's columns, each on one of the tabs at the top (view), what is held and the item on
+-- all of them: what it costs and can reach, how much of it there is, and what you did with it.
 local VIEWS = { { "price", "Price" }, { "volume", "Volume" }, { "yours", "Yours" } }
 local COLUMNS = {
+	{ key = "held", label = "Held", width = 44,
+		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "name", label = "Item", width = 220, left = true },
 	{ key = "usual", label = "Usual", width = 60, view = "price",
 		tip = "Median daily market value, last 14 days." },
@@ -397,8 +399,6 @@ local COLUMNS = {
 		tip = "Units listed on an average day of the last 7 days against the 7 before. Red: more listed." },
 	{ key = "buyAll", label = "Buy all", width = 60, view = "volume",
 		tip = "Cost of every unit listed now." },
-	{ key = "held", label = "Held", width = 44, view = "yours",
-		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "yours", label = "Yours", width = 44, view = "yours",
 		tip = "Units you have listed now." },
 	{ key = "pastSold", label = "Past sold", width = 60, view = "yours",
