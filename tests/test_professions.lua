@@ -41,6 +41,8 @@ eq(#Stub.frames, frames, "with Auctionator loaded, nothing on the profession win
 
 rawset(_G, "Auctionator", nil)
 ns = Stub.LoadAddon(addonDir, dataDir)
+-- Usual prices in the Alliance house: Herb A 2s 50c, Potion P 12s, Oil O 2s, Batch B 40c.
+Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "100:250:14:0;102:1200:14:0;103:200:14:0;105:40:14:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 ProfessionsFrame = ProfessionsWindow()
@@ -56,19 +58,28 @@ eq(panel ~= nil and not panel:IsShown(), true, "a panel under the recipe form, h
 
 local W = ns.Widgets
 -- Potion P, at the market values: two Herb A at 2s and an Empty Vial from a vendor at 4c,
--- 4s 4c; it sells for 10s less a 5% cut of 50c: 10s - 50c - 4s 4c = 5s 46c a craft.
+-- 4s 4c; it sells for 10s less a 5% cut of 50c: 10s - 50c - 4s 4c = 5s 46c a craft. At the
+-- usual prices it makes 12s - 60c - (2 x 2s 50c + 4c) = 6s 36c: 546 / 636 - 1 = 14% less.
 form:Init({ recipeID = 9001 })
 eq(panel:IsShown(), true, "shown once a recipe it knows is chosen")
-eq(panel.text.text, "To craft: " .. W.Money(404) .. "\nProfit: " .. W.SignedMoney(546) .. " (sells " .. W.Money(1000) .. ")",
-	"what a craft costs, and makes after the cut")
+eq(panel.text.text, "To craft: " .. W.Money(404) .. "\nProfit: " .. W.SignedMoney(546) .. " ("
+	.. W.SignedPercent(546 / 636 - 1) .. " vs usual)",
+	"what a craft costs, and makes after the cut against what it usually makes")
+eq(W.SignedPercent(546 / 636 - 1):match("%-14%%") ~= nil, true, "14% under")
 eq(panel.points[1][2], form.Reagents, "under the reagents")
 form.OptionalReagents:Show()
 form:Init({ recipeID = 9001 })
 eq(panel.points[1][2], form.OptionalReagents, "or under the optional reagents, when shown")
--- Oil O makes two from a Herb A: 2 x 5s = 10s, less a 50c cut and 2s, 7s 50c.
+-- Oil O makes two from a Herb A: 2 x 5s = 10s, less a 50c cut and 2s, 7s 50c; usually
+-- 2 x 2s = 4s, less 20c and 2s 50c, 1s 30c: 750 / 130 - 1, 477% more.
 form:Init({ recipeID = 9002 })
-eq(panel.text.text:match("Profit: .*"), "Profit: " .. W.SignedMoney(750) .. " (sells 2 at " .. W.Money(500) .. ")",
-	"a craft that makes two says so")
+eq(panel.text.text:match("Profit: .*"), "Profit: " .. W.SignedMoney(750) .. " (" .. W.SignedPercent(750 / 130 - 1) .. " vs usual)",
+	"a craft that makes two")
+-- Batch B makes five: 5 x 1s = 5s, less 25c and 2s, 2s 75c; usually 5 x 40c = 2s, less 10c
+-- and 2s 50c: a loss of 60c, which no percent is taken of.
+form:Init({ recipeID = 9004 })
+eq(panel.text.text:match("Profit: .*"), "Profit: " .. W.SignedMoney(275) .. " (usual " .. W.SignedMoney(-60) .. ")",
+	"a usual loss is shown as it is")
 
 -- Rare R's product has no listing (its Herb A, 2s); Mystery M's reagent no price.
 form:Init({ recipeID = 9006 })

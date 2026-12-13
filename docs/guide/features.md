@@ -94,8 +94,9 @@ none.
 
 Choose a recipe in the game's profession window and Tradewinds shows, under its
 reagents, what one craft costs (**To craft**) and what it makes after the
-house's cut (**Profit**), priced as this tab prices it, with what the product
-sells for. A recipe that makes more than one says how many. **Search** puts the
+house's cut (**Profit**), priced as this tab prices it, and how that compares
+with what a craft makes at the usual prices: "+20% vs usual", or the usual profit
+itself when that is nothing or a loss. **Search** puts the
 reagents you buy at the auction house on the shopping list, for as many crafts
 as the count beside Create All; with the auction house open, the Shopping tab
 searches them at once. With Auctionator loaded, its own line and Search button

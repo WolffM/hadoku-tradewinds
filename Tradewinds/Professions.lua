@@ -21,6 +21,25 @@ local function Unpriced(recipe)
 	end
 end
 
+-- What one craft makes at the usual prices: the product's after the cut, less the reagents'
+-- (Market:CraftCost's usual). Nil without a usual price for either.
+function Professions.UsualProfit(recipe)
+	local sell = Market:UsualIn(ns.ActiveHouseKey(), recipe.product)
+	local cost = Market:CraftCost(recipe, true)
+	return sell and cost and sell * recipe.made * (1 - Market:Cut()) - cost or nil
+end
+
+-- Profit against the usual: "+20% vs usual", or the usual profit itself when that is none
+-- or a loss, which a percent cannot be taken of.
+local function AgainstUsual(profit, usual)
+	if not usual then
+		return ""
+	elseif usual <= 0 then
+		return (" (usual %s)"):format(W.SignedMoney(usual))
+	end
+	return (" (%s vs usual)"):format(W.SignedPercent(profit / usual - 1))
+end
+
 -- What one craft of a recipe costs and makes: a line for each.
 function Professions.Text(recipe)
 	local evaluated = Market:Evaluate(recipe)
@@ -30,8 +49,8 @@ function Professions.Text(recipe)
 	if not evaluated.sell then
 		lines[2] = "Profit: none listed"
 	elseif evaluated.profit then
-		lines[2] = ("Profit: %s (sells %s%s)"):format(W.SignedMoney(evaluated.profit),
-			recipe.made > 1 and recipe.made .. " at " or "", W.Money(evaluated.sell))
+		lines[2] = ("Profit: %s%s"):format(W.SignedMoney(evaluated.profit),
+			AgainstUsual(evaluated.profit, Professions.UsualProfit(recipe)))
 	end
 	return table.concat(lines, "\n")
 end
