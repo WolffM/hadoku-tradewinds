@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **History**'s summary drops a way of trading you have not used in two weeks.
+  Tick Keep every way of trading under Options > AddOns to keep them all.
 - **Crafting** has Past sold and Past profit: how many of a recipe's product you
   crafted and sold, and what they made. They appear once one of your crafts has
   sold, and can be switched off under Columns.

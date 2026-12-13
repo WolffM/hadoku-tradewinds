@@ -422,8 +422,10 @@ own stock, is what was sold with no cost known, gathered, looted or had before
 Tradewinds: its sales and their return are all gain, less the deposits lost listing
 it and the postage of mailing it, so the table has every lost deposit. Its profit is not in the bottom line's, which
 is the profit of what had a cost, unless own stock is clicked to list it alone. It
-follows the period and the search, never the options. A way you have never traded
-by, sold, held or used, has no row, and the list above takes its room. It stays in the
+follows the period and the search, never the options. A way with nothing of it in
+the last two weeks (no sale, and nothing held or used that was had since) has no
+row, and the list above takes its room; tick **Keep every way of trading in
+History's summary** under Options › AddOns to keep every way you have ever used. It stays in the
 **Every event** view too. Click a row of it to list that way of trading alone, with the
 bottom line summing only it ("Crafting only"); click it again for them all. From
 **Every event**, the click opens the trades. Point at one for its money by kind,

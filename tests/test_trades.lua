@@ -260,6 +260,24 @@ eq(Breakdown(1), "Crafting 1 up 1 cost 408 got 2280 lost 0 profit 1872 held 204 
 	.. "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 / "
 	.. "Speculation flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0 / "
 	.. "Own stock 0 up 0 cost 0 got 0 lost 0 profit 0 held 0 worth 0", "the last day's sales, and all that is held")
+-- Nothing seen in two weeks: a way's row goes, unless every way is asked to stay. All moved
+-- back 15 days but the crafted potions, sold and held, so Crafting alone has its row.
+local moved = {}
+for _, event in ipairs(db.history.events) do
+	if event.name ~= "Potion P" then
+		moved[event], event.t = event.t, event.t - 15 * 86400
+	end
+end
+local function Ways()
+	local names = {}
+	for _, sum in ipairs(Trades:Breakdown({ days = 0, search = "" })) do names[#names + 1] = sum.name end
+	return table.concat(names, ", ")
+end
+eq(Ways(), "Crafting", "two weeks without one: only Crafting, sold today, has its row")
+db.options.allWays = true
+eq(Ways(), "Crafting, Blackwater flip, Speculation flip, Own stock", "every way ever tried stays, with Keep every way ticked")
+db.options.allWays = false
+for event, t in pairs(moved) do event.t = t end
 local _, stockOnly = Trades:List({ days = 0, search = "", how = "stock" })
 eq(stockOnly.profit, 950, "own stock alone: its sales are its profit, as its row says")
 eq(Breakdown(0, "cloth"):match("Blackwater flip [^/]*"), "Blackwater flip 0 up 0 cost 0 got 0 lost 0 profit 0 held 1500 worth 1900 ",

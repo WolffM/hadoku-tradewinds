@@ -463,6 +463,9 @@ local function LostOnStock(lost, listed, rows, postage)
 	end
 end
 
+-- How long a way of trading keeps its row in the breakdown with nothing of it seen.
+Trades.WAY_SHOWN_DAYS = 14
+
 -- When each item's lots last ran out on a sale, a sale to a vendor or a delete: id (key, and
 -- name) -> time, as the last Replay found.
 local soldOut = {}
@@ -722,8 +725,13 @@ end
 function Trades:Breakdown(filter)
 	local since = filter.days > 0 and time() - filter.days * 86400 or 0
 	local rows, tried = self:Replay(), {}
+	-- A way has its row while it has a trade from the last two weeks: a sale, or what is held
+	-- or was used, by when it was had. allWays keeps every way ever tried.
+	local recent = ns.db.options.allWays and 0 or time() - Trades.WAY_SHOWN_DAYS * 86400
 	for _, row in ipairs(rows) do
-		tried[row.how] = true
+		if row.t >= recent then
+			tried[row.how] = true
+		end
 	end
 	local sums, byHow = {}, {}
 	for _, method in ipairs(METHODS) do

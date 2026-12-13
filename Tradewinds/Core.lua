@@ -31,6 +31,7 @@ local OPTION_DEFAULTS = {
 	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
 	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
+	allWays = false,        -- History's summary keeps a way of trading's row with nothing of it in two weeks
 	minimapAngle = 225,     -- where on the edge, in degrees counterclockwise from its right
 }
 
