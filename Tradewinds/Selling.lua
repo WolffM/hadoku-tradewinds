@@ -202,11 +202,11 @@ local function ShowInfo(lines)
 	end
 end
 
--- What the account has up of the item in this house and at what (History:ListedAndLost),
--- the game's sell frame's Deposit with the deposits its expired and cancelled listings lost,
--- and Total Price, then what the sale makes if it sells (the total after the house's cut,
--- less what the units cost where known; the deposits lost are not taken off), and its usual
--- price with this one against it, as a table.
+-- How many of the item's listings came back since it last sold (History:FailedSinceSale),
+-- the game's sell frame's Deposit with what those lost, and Total Price, then what the sale
+-- makes if it sells (the total after the house's cut, less what the units cost where known
+-- and less those lost deposits, as History will count it), and its usual price with this
+-- one against it, as a table.
 local function UpdateInfo()
 	local item = Selected()
 	if not item then
@@ -223,24 +223,12 @@ local function UpdateInfo()
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
 	local cost = KnownCost(item, quantity)
-	local up, least, most, lost = 0, nil, nil, 0
-	if house then
-		up, least, most, lost = ns.History:ListedAndLost(house, item.key, Market:ListingName(item.key))
-	end
-	local listed = "None"
-	if up > 0 and not least then
-		listed = tostring(up)
-	elseif up > 0 then
-		listed = ("%d at %s"):format(up, W.Money(least))
-		if most ~= least then
-			listed = ("%s to %s"):format(listed, W.Money(most))
-		end
-	end
+	local failed, lost = ns.History:FailedSinceSale(item.key, Market:ListingName(item.key))
 	local lines = {
-		{ "Listed", listed },
+		{ "Failed", failed > 0 and ("%d since last sale"):format(failed) or "None since last sale" },
 		{ AUCTION_HOUSE_DEPOSIT_LABEL, W.Money(deposit) .. (lost > 0 and (" (lost %s)"):format(W.Money(lost)) or "") },
 		{ AUCTION_HOUSE_TOTAL_PRICE_LABEL, W.Money(price * quantity) },
-		{ "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0)) },
+		{ "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0) - lost) },
 	}
 	local usual = Market:UsualIn(house, item.key)
 	if usual and usual > 0 then

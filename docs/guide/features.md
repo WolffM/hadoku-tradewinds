@@ -858,13 +858,13 @@ yours, as the game's own sell frame lists them. The price starts a copper under 
 at the price of your own when yours is the cheapest; with nothing up, at its
 usual price here, else the price file's. Click a listing to price under it
 instead. Set the unit price, quantity (**Max** for all, off when it is already all) and duration, which starts
-at the one the Deposit column is worked out for. A table beside them shows what
-your characters have up of it in this house and at what ("8 at 1s 40c to 1s
-60c"), as History noted the listings; the deposit, in the game's words, with
-what its listings here that expired or were cancelled lost in brackets; the
-total price; the profit if it sells (the total after the house's cut, less what
-the units cost where History knows it: what you gathered costs nothing); and the
-usual price, with how far yours is from it in brackets. **Post**
+at the one the Deposit column is worked out for. A table beside them shows how many of its listings
+expired or were cancelled since it last sold, sold to a vendor or was deleted
+(Failed); the deposit, in the game's words, with what those listings lost in
+brackets; the total price; the profit if it sells (the total after the house's
+cut, less what the units cost where History knows it, and less those lost
+deposits, as History charges them to the next sale: what you gathered costs
+nothing); and the usual price, with how far yours is from it in brackets. **Post**
 puts it up; the quantity then follows what is left in your bags, and once all
 of it is posted, the item after it in the list is chosen, so the next post is one
 click on. A quantity you type stays while your bags hold that many. When the game asks you to confirm a post, its own
