@@ -27,7 +27,7 @@ local UPDATER_HELP = "These prices were over three hours old when the game loade
 local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
-	{ key = "name", label = "Recipe", width = 288, left = true },
+	{ key = "name", label = "Recipe", width = 168, left = true }, -- 288 less the two Past columns
 	{ key = "cost", label = "Reagents", width = 60,
 		tip = "Cheapest reagents: auction, vendor or crafted." },
 	{ key = "sell", label = "Sale price", width = 60,
@@ -37,6 +37,10 @@ local COLUMNS = {
 	{ key = "profit", label = "Profit", width = 64,
 		tip = "Per craft: sale after cut, less reagents." },
 	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
+	{ key = "pastUnits", label = "Past sold", width = 56,
+		tip = "Units of it you crafted and sold, as History noted them. Shows once you have." },
+	{ key = "pastProfit", label = "Past profit", width = 64,
+		tip = "What those sales made: after the cut, less their reagents and deposits lost." },
 	{ key = "yours", label = "Yours", width = 48,
 		tip = "Units your characters have up in this house: listed, and not yet seen sold or back by mail." },
 	{ key = "turnover", label = "Sold/listed", width = 66,
@@ -356,19 +360,36 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(ShortMoney(entry.deposit))
 	cells[5]:SetText(ShortSignedMoney(entry.profit))
 	cells[6]:SetText(Percent(entry.margin))
-	cells[7]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
-	cells[8]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
-	cells[9]:SetText(PerDay(entry.sold))
-	cells[10]:SetText(FormatLargeNumber(entry.listed))
-	cells[11]:SetText(entry.skill and tostring(entry.skill) or DASH)
-	cells[12]:SetText(entry.station or DASH)
+	cells[7]:SetText(entry.pastUnits and FormatLargeNumber(entry.pastUnits) or DASH)
+	cells[8]:SetText(entry.pastProfit and ShortSignedMoney(entry.pastProfit) or DASH)
+	cells[9]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
+	cells[10]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
+	cells[11]:SetText(PerDay(entry.sold))
+	cells[12]:SetText(FormatLargeNumber(entry.listed))
+	cells[13]:SetText(entry.skill and tostring(entry.skill) or DASH)
+	cells[14]:SetText(entry.station or DASH)
 end
+
+-- The columns switched off under Options, and the Past ones until a craft has sold: what is
+-- switched on or off writes through to the saved option.
+local PAST_COLUMNS = { pastUnits = true, pastProfit = true }
+local hiddenOrUnearned = setmetatable({}, {
+	__index = function(_, key)
+		if PAST_COLUMNS[key] and not ns.Trades:AnyCraftSold() then
+			return true
+		end
+		return ns.db.options.hiddenColumns[key]
+	end,
+	__newindex = function(_, key, value)
+		ns.db.options.hiddenColumns[key] = value
+	end,
+})
 
 local function BuildList(inset)
 	craftList = W.CreateList({
 		parent = craftPage, inset = inset, columns = COLUMNS, sortKey = "profit",
 		hidden = function()
-			return ns.db.options.hiddenColumns
+			return hiddenOrUnearned
 		end,
 		item = function(entry)
 			return entry.recipe.product

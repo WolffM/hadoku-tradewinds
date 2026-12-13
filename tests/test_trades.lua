@@ -153,6 +153,15 @@ table.remove(events)
 -- Potion P: three crafts took the six Herb A left at 100 each and three vials at 4: 612, 204 a potion.
 eq(Find(rows, "Potion P sold"), "Potion P sold crafted x2 cost 408 got 2280 profit 1872 held 0d margin 459% vs usual 33%",
 	"crafted and sold: its reagents at what was paid for them, or would have cost then")
+-- The Crafting tab's Past columns: the two potions sold, for what the row above made.
+local past = ns.Trades:CraftSales()[102]
+eq(tostring(ns.Trades:AnyCraftSold()) .. " " .. (past and past.units .. " " .. past.profit or "none"), "true 2 1872",
+	"a craft sold: the Past columns show, with its units and profit")
+local potion
+for _, entry in ipairs(ns.Market:List("alchemy", { search = "" })) do
+	if entry.recipe.product == 102 then potion = entry end
+end
+eq(potion and (potion.pastUnits .. " " .. potion.pastProfit) or "not listed", "2 1872", "on the recipe's row")
 eq(Find(rows, "Potion P holding"), "Potion P holding crafted x1 cost 204 got 855 profit 651 held 0d margin 319% vs usual 11%",
 	"the potion still held: today's 1000 is above its usual 900, so worth the usual less the cut")
 -- Cloth C: two bought, one in Kythe's bank. The older is the one used.

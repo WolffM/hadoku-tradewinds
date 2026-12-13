@@ -506,6 +506,34 @@ function Trades:Replay()
 	return rows
 end
 
+-- What each crafted product sold, as Replay counts it: item id -> { units, profit } of its
+-- sales that came of crafting for profit (not leveling). Worked out again only when the
+-- history has grown or the leveling option changed.
+local craftSales, craftSalesOf
+function Trades:CraftSales()
+	local events = ns.db.history.events
+	local stamp = #events .. ":" .. tostring((events[#events] or {}).t) .. ":" .. tostring(ns.db.options.leveling)
+	if craftSalesOf ~= stamp then
+		craftSales, craftSalesOf = {}, stamp
+		for _, row in ipairs(self:Replay()) do
+			if row.status == SOLD and row.how == CRAFTED and row.key then
+				local item = IsKey(row.key) and Market:SplitKey(row.key)
+				if item then
+					local sum = craftSales[item] or { units = 0, profit = 0 }
+					sum.units, sum.profit = sum.units + row.units, sum.profit + row.profit
+					craftSales[item] = sum
+				end
+			end
+		end
+	end
+	return craftSales
+end
+
+-- Whether any craft made for profit has sold: the Crafting tab's Past columns show then.
+function Trades:AnyCraftSold()
+	return next(self:CraftSales()) ~= nil
+end
+
 -- When all of an item the history knew of was last sold (its key, or its name), or 0 if
 -- never: what the account gathered or had before has no lots, so any sale of it is all.
 function Trades:SoldOut(key, name)

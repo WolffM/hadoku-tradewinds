@@ -216,27 +216,29 @@ eq(#scrollBox.provider.list, 4, "the window opens on the character's profession,
 eq(scrollBox.rows[1].entry.name, "Elixir E", "sorted by profit, highest first")
 eq(scrollBox.rows[1].cells[5].text, "26.5s", "profit cell: 3000 sale - 150 cut - 204 reagents")
 eq(scrollBox.rows[1].cells[6].text, "1297%", "margin cell: 2646 over 204")
-eq(scrollBox.rows[1].cells[8].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
-eq(scrollBox.rows[1].cells[7].text, "|cff808080-|r", "yours: none up")
+eq(scrollBox.rows[1].cells[10].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
+eq(scrollBox.rows[1].cells[9].text, "|cff808080-|r", "yours: none up")
+eq(tostring(scrollBox.rows[1].cells[7].shown) .. " " .. tostring(scrollBox.rows[1].cells[8].shown), "false false",
+	"no craft sold yet: Past sold and Past profit stay out of the way")
 table.insert(ns.db.history.events, { t = os.time() - 3600, who = "Player-1-1", kind = "listed", key = 104, name = "Elixir E",
 	count = 3, open = 2, each = 3000, deposit = 60, house = "alliance", hours = 24 })
 ns.UI:Refresh()
-eq(scrollBox.rows[1].cells[7].text, "2", "yours: 2 of 3 listed an hour ago not yet heard of")
+eq(scrollBox.rows[1].cells[9].text, "2", "yours: 2 of 3 listed an hour ago not yet heard of")
 scrollBox.rows[1].scripts.OnEnter(scrollBox.rows[1])
 local yoursLine
 for _, line in ipairs(Stub.tooltip) do if tostring(line):find("^Yours:") then yoursLine = line end end
 eq(yoursLine, "Yours: ? 2/3, 60 min: 0g 30s 0c", "pointing at it says whose, how many, how long ago and at what")
 table.remove(ns.db.history.events)
 ns.UI:Refresh()
-eq(scrollBox.rows[1].cells[11].text, "150", "skill cell: the recipe item needs 150")
-eq(scrollBox.rows[1].cells[12].text, "|cff808080-|r", "station cell: Elixir E is made anywhere")
+eq(scrollBox.rows[1].cells[13].text, "150", "skill cell: the recipe item needs 150")
+eq(scrollBox.rows[1].cells[14].text, "|cff808080-|r", "station cell: Elixir E is made anywhere")
 for _, listRow in ipairs(scrollBox.rows) do
 	if listRow.entry.name == "Oil O" then
-		eq(listRow.cells[12].text, "Fermenter", "Oil O is made at a Fermenter")
+		eq(listRow.cells[14].text, "Fermenter", "Oil O is made at a Fermenter")
 	end
 end
 eq(Entry("Potion P").skill, 40, "a trainer recipe's skill is the estimate")
-eq(scrollBox.rows[2].cells[11].text, tostring(scrollBox.rows[2].entry.skill), "the skill cell is a plain number")
+eq(scrollBox.rows[2].cells[13].text, tostring(scrollBox.rows[2].entry.skill), "the skill cell is a plain number")
 
 -- Sold/listed stands among the profession's recipes: Batch B 0.01, Oil O 2/7, Elixir E 1/3,
 -- Potion P 0.55; Mystery M and Rare R have none.
@@ -255,7 +257,7 @@ local headers = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "ColumnDisplayButtonShortTemplate" then headers[#headers + 1] = frame end
 end
-eq(#headers, 12, "one header per column")
+eq(#headers, 14, "one header per column")
 
 -- Columns can be switched off under Options; the recipe name takes their room.
 local function ColumnBox(label)
@@ -280,8 +282,11 @@ eq(ColumnBox("Deposit").isSelected(), true, "a column starts switched on")
 -- that and take it from the recipe name: Skill 14, Reagents 12, Sale price 24, Deposit 6,
 -- Margin 2, Sold/day 8, Listed 4, Yours 6, Sold/listed 24, 100 in all, so the recipe column
 -- starts at 288 - 100 = 188. Deposit, 66 with its arrow, gives that back when switched off.
+-- The Past columns are out of the way until a craft sells, and their room is the recipe's.
 for _, header in ipairs(headers) do
-	if not header.column.left then
+	if header.column.key == "pastUnits" or header.column.key == "pastProfit" then
+		eq(header.width, nil, header.column.label .. ": out of the way")
+	elseif not header.column.left then
 		eq(header.width >= 6 * #header.column.label + 24, true, header.column.label .. ": label and arrow fit")
 	end
 end

@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Crafting** has Past sold and Past profit: how many of a recipe's product you
+  crafted and sold, and what they made. They appear once one of your crafts has
+  sold, and can be switched off under Columns.
 - **History** notes an item you destroy as **Deleted**, a sale for nothing: what
   it cost counts as a loss in the way it was had, crafting, a flip or leveling.
 - **Selling**'s table has **Total Deposit**: what the item's expired and
