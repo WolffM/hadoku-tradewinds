@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.4.2
 
 - **History** files something you bought and then used, drank, equipped or put
   in a crate under Own stock, at what it cost, not under Speculation or
