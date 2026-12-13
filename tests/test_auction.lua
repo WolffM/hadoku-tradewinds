@@ -220,10 +220,15 @@ eq(Says("The price rose: click Buy again to pay it."), true, "and why")
 Click(buyButton)
 eq(LastSent(), "confirm 100 10", "the second click pays it")
 Stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+-- More typed than are up: only once every listing has come is it lowered to what is.
+Stub.partial[100] = true
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 quantityBox:SetText("60")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
-eq(Buying(), "Buy (off) | 60 | - | Too few up", "more than are up cannot be bought")
+eq(Buying(), "Buy (off) | 60 | - | Too few up", "listings still coming: what was typed stays")
+Stub.partial[100] = nil
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(Buying(), "Buy | 50 | 0g 6s 0c | 3g 0s 0c", "all come: the 50 that are up")
 
 -- Oil O, asked for while the server takes no message: it goes once it does. None is up.
 Stub.throttled = true
@@ -334,9 +339,12 @@ Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Buying(), "Buyout | 2 | 0g 60s 0c | 1g 80s 0c", "2 left wanted: the next, for the next click")
 Click(buyButton)
 eq(LastSent(), "bid 11 18000", "and buys it")
+Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 11)
+Stub.itemResults[555] = { { 12, 4, 40000 }, { 13, 2, 6000, true } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 quantityBox:SetText("10")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
-eq(Buying(), "Buyout (off) | 10 | - | Too few up", "more than are up: says so")
+eq(Buying(), "Buyout | 4 | 1g 0s 0c | 4g 0s 0c", "more than are up: the 4 there are, not the 2 that are yours")
 
 -- Lists: typed in, taken off, made and dropped.
 local addBox

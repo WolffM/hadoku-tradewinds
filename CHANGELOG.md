@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Shopping**: a quantity over what is up comes down to what can be bought, in
+  place of "Too few up".
 - **Speculation**'s tabs fit the window: the item column no longer takes the room of
   the other tabs' columns, and none is cut off on the right.
 - **The profession window** shows, under a recipe's reagents, what one craft costs

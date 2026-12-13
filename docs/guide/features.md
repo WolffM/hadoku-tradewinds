@@ -867,7 +867,8 @@ by typing its name, with " x20" for a count; right-click an entry to take it off
 An item Tradewinds knows is matched by its id; a name it does not know, or one
 typed in the search box at the top, lists on the left every item the house finds
 for it, to choose from, as the game's Buy tab does; right-click one to put it on
-the list, and clear the box for the list again. A commodity is bought from its
+the list, and clear the box for the list again. A quantity over what is up, once
+all of the item's listings have come, comes down to what can be bought. A commodity is bought from its
 cheapest units: set the quantity, and beside **Buy** its unit and total price
 show, as in the game's buy frame, and the listings they come from are marked.
 One click buys, unless the house's price has risen since: then the new price

@@ -149,6 +149,19 @@ local function ShowPrice(units, total, totalText)
 	totalValue:SetText(totalText or (total and W.Money(total)) or DASH)
 end
 
+-- The units that can be bought of these listings: all but the owner's.
+local function Buyable(lots, commodity)
+	local units = 0
+	for _, lot in ipairs(lots) do
+		if commodity then
+			units = units + lot.units - (lot.own or 0)
+		elseif lot.price and not lot.mine then
+			units = units + lot.units
+		end
+	end
+	return units
+end
+
 -- The chosen item's listings, the ones buying would take from marked, and the button.
 function ShowChosen()
 	local row = chosen and chosen.row
@@ -156,6 +169,13 @@ function ShowChosen()
 	quantityBox:SetShown(chosen ~= nil)
 	quantityValue:SetShown(chosen == nil)
 	local lots = chosen and chosen.lots or {}
+	-- More wanted than is up: the most that is, once every listing has come.
+	if chosen and chosen.full and chosen.state == nil and not chosen.auction and #lots > 0 then
+		local most = Buyable(lots, commodity)
+		if Quantity() > most then
+			quantityBox:SetText(tostring(most))
+		end
+	end
 	local cost = commodity and chosen.state == nil and Plan(lots, Quantity()) or nil
 	-- An item's: the auction clicked on alone, else the auctions holding the units typed.
 	local auctions = {}
@@ -226,6 +246,7 @@ local function ReadLots()
 		}
 	end
 	chosen.lots, chosen.searching = lots, nil
+	chosen.full = C_AuctionHouse.HasFullCommoditySearchResults(itemID)
 	ShowChosen()
 end
 
@@ -243,6 +264,7 @@ local function ReadAuctions()
 		}
 	end
 	chosen.lots, chosen.searching = auctions, nil
+	chosen.full = C_AuctionHouse.HasFullItemSearchResults(key)
 	ShowChosen()
 end
 
