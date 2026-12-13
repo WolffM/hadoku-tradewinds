@@ -211,11 +211,11 @@ class Sources(unittest.TestCase):
         self.assertEqual(build_sources.consumables_of(classes, links, item_effects, spell_effects, spell_misc, durations,
                                                       enchants, equipped), {
             600: {"stats": {"AGILITY": 25, "CRIT_RATING": 2}, "lasts": 1800},
-            601: {"stats": {"STRENGTH": 8}, "lasts": 900},
-            603: {"stats": {"DAMAGE": 2}, "lasts": 1800},
-            604: {"stats": {"RANGED_DAMAGE": 3}},
-            605: {"stats": {"ARMOR": 8, "STAMINA": 1}},
-            606: {"stats": {"POWER_REGEN0": 12}, "lasts": 1800},
+            601: {"stats": {"STRENGTH": 8}, "lasts": 900, "eat": True},
+            603: {"stats": {"DAMAGE": 2}, "lasts": 1800, "enchant": True},
+            604: {"stats": {"RANGED_DAMAGE": 3}, "enchant": True},
+            605: {"stats": {"ARMOR": 8, "STAMINA": 1}, "enchant": True},
+            606: {"stats": {"POWER_REGEN0": 12}, "lasts": 1800, "enchant": True},
         })
         text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
                                     1_800_000_000, consumables={604: {"stats": {"RANGED_DAMAGE": 3}}})

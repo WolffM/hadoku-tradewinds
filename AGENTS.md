@@ -165,7 +165,7 @@ agent needs that those do not say.
   the listings that expired or were cancelled, the History tab's Lost. The user chose this
   on 2026-12-11.
 - **The Power-up tab's rules are classic and its weights a guess, unverified in this
-  client.** Its Twink and Consumables pages share one row of filters and Options
+  client.** Its Gear and Consumables pages, priced in the faction house only (the user, 2026-12-13), share one row of filters and Options
   (`Twink.lua`: `Twink:Filter`, `Twink:Candidates`), so a filter added there holds on both. Who wears what is the classic proficiency table in `Twink.lua`. The
   client's `SkillRaceClassInfo` cannot confirm it: it carries retail rows (one-hand
   axes for rogues, polearms for druids, allied-race masks); the stat

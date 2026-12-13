@@ -447,9 +447,10 @@ SEATED_SECONDS = 60
 
 def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc, durations, enchants, equipped):
     """The stats each consumable adds, from the game's tables: {item: {"stats": {stat: amount},
-    "lasts": seconds}}, for those that add one. stats are named as the game's
-    ITEM_MOD_*_SHORT strings are (ARMOR the armor, DAMAGE weapon damage a swing, RANGED_DAMAGE
-    a ranged weapon's); lasts is how long they last, missing for an enchant that stays. What
+    "lasts": seconds, "eat": True, "enchant": True}}, for those that add one. stats are named
+    as the game's ITEM_MOD_*_SHORT strings are (ARMOR the armor, DAMAGE weapon damage a swing,
+    RANGED_DAMAGE a ranged weapon's); lasts is how long they last, missing for an enchant that
+    stays; eat marks what is eaten or drunk, seated, and enchant what enchants gear. What
     only restores health or mana adds none. item_classes: item -> (class,
     subclass), as Umbral Market has them; the rest rows of the game's ItemXItemEffect,
     ItemEffect, SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment and
@@ -493,6 +494,7 @@ def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc,
             add(stats, STAT_OF_AURA[kind], amount)
 
     def enchant(found, spell, row):
+        found["enchant"] = True
         for index in range(3):
             kind, points = int(row[f"Effect_{index}"]), int(row[f"EffectPointsMin_{index}"])
             arg = int(row[f"EffectArg_{index}"])
@@ -526,7 +528,7 @@ def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc,
                 if depth < 3:
                     cast(found, trigger, None, depth + 1)
             elif effect == APPLY_AURA and kind in (MOD_REGEN, MOD_POWER_REGEN) and 0 < lasts <= SEATED_SECONDS:
-                continue
+                found["eat"] = True
             elif effect == APPLY_AURA:
                 before = dict(found["stats"])
                 aura(found["stats"], kind, misc, value if value is not None else points)

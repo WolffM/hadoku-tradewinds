@@ -78,7 +78,7 @@ local state = {
 
 -- The pages of the window; ns.char.tab keeps the one last open, so their numbers stay as
 -- they were saved. Each has a tab under the window but Crafting's two (Profit and Advance),
--- Writs and Crates, and Power-up's two (Twink and Consumables), each two sharing one and
+-- Writs and Crates, and Power-up's two (Gear and Consumables), each two sharing one and
 -- chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
 	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
@@ -94,7 +94,7 @@ UI.CRAFT_CONTROLS_X = 354
 local WRITS_GROUP = { pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300 }
 -- Power-up's stand after the row its two pages share: class, level and search.
 local POWERUP_GROUP = {
-	pages = { TAB_TWINK, TAB_CONSUMABLES }, labels = { "Twink", "Consumables" }, saved = "powerupTab", x = 500, width = 90,
+	pages = { TAB_TWINK, TAB_CONSUMABLES }, labels = { "Gear", "Consumables" }, saved = "powerupTab", x = 500, width = 90,
 }
 -- Pages of a group that an option can hide, as TABS' third field does a tab: the Advance
 -- page goes with profession leveling.

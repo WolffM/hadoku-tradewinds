@@ -1,28 +1,31 @@
 -- The Power-up tab's Consumables page: what is for sale that makes a character stronger, for
--- its price. The stats each adds are the game's own (Sources.lua, from its spell tables), and
--- its power those stats weighted for the role as the Twink page weighs gear's; per gold it
--- counts an hour of what lasts, and one use of the rest. What only restores health or mana
--- adds no power and is not listed. The row at the top, Options and the status line are the
--- Twink page's.
+-- its price, in four lists: food, what enchants gear, and the rest by how long it lasts,
+-- elixirs half an hour or more and potions less. The stats each adds are the game's own
+-- (Sources.lua, from its spell tables), and its power those stats weighted for the role as
+-- the Gear page weighs gear's; per gold it counts an hour of what lasts, and one use of the
+-- rest. What only restores health or mana adds no power and is not listed. The row at the
+-- top, Options and the status line are the Gear page's.
 local _, ns = ...
-local W, UI, Twink = ns.Widgets, ns.UI, ns.Twink
-local PerDay = W.PerDay
+local W, UI, Twink, Market = ns.Widgets, ns.UI, ns.Twink, ns.Market
+local DASH, ShortMoney = W.DASH, W.ShortMoney
 
 local Consumables = {}
 ns.Consumables = Consumables
 
 local CONSUMABLE = 0
-local HOME, AWAY = "home", "away"
 local COPPER_PER_GOLD = 10000
--- item -> { stats = { STRENGTH = 25, ... }, lasts = seconds, none for an enchant that stays }.
+-- item -> { stats = { STRENGTH = 25, ... }, lasts = seconds, none for an enchant that stays,
+-- eat = true for food and drink, enchant = true for what enchants gear }.
 local effects = Tradewinds_Sources and Tradewinds_Sources.consumables or {}
 
--- Item subclass -> what it is; the rest are the game's Other (stones, oils, scopes).
-local KINDS = {
-	[1] = "Potion", [2] = "Elixir", [3] = "Flask", [4] = "Scroll", [5] = "Food", [6] = "Enhancement", [7] = "Bandage",
-}
-local OTHER = "Other"
-local KIND_ORDER = { Potion = 1, Elixir = 2, Flask = 3, Scroll = 4, Food = 5, Enhancement = 6, Bandage = 7, Other = 8 }
+-- The page's lists, in order, and the label each one's name column has.
+local FOOD, ENHANCEMENT, ELIXIR, POTION = "Food", "Enhancement", "Elixir", "Potion"
+Consumables.GROUPS = { FOOD, ENHANCEMENT, ELIXIR, POTION }
+local GROUP_LABEL = { [ELIXIR] = "Elixir (30m+)", [POTION] = "Potion (<30m)" }
+-- The game's item subclasses of food and drink, and of item enhancements.
+local FOOD_SUBCLASS, ENHANCEMENT_SUBCLASS = 5, 6
+-- What lasts this long or more is an elixir, the rest a potion.
+local ELIXIR_SECONDS = 1800
 -- How many of each kind the best-only list keeps.
 local KEEP = 3
 -- A weapon enchant adds damage a swing: counted as damage a second on a weapon this slow, a
@@ -46,9 +49,7 @@ local function Label(stat)
 	return LABEL[stat] or Twink.StatName(Twink.StatKey(stat))
 end
 
--- What a consumable is worth for a way of playing, and what each part added:
--- { name, amount, points }, the largest first.
-function Consumables:Power(effect, role)
+local function PowerFor(effect, role)
 	local power, parts = 0, {}
 	for stat, amount in pairs(effect.stats) do
 		local weight = stat == "DAMAGE" and role.melee / SWING_SECONDS
@@ -63,6 +64,29 @@ function Consumables:Power(effect, role)
 		return a[3] > b[3]
 	end)
 	return power, parts
+end
+
+-- What a consumable is worth for a way of playing, and what each part added:
+-- { name, amount, points }, the largest first. For Any, the best role's.
+function Consumables:Power(effect, role)
+	local best, bestParts
+	for _, each in ipairs(Twink.Roles(role)) do
+		local power, parts = PowerFor(effect, each)
+		if not best or power > best then
+			best, bestParts = power, parts
+		end
+	end
+	return best, bestParts
+end
+
+-- Which of the page's lists a consumable is in.
+function Consumables.Group(subclass, effect)
+	if subclass == FOOD_SUBCLASS or effect.eat then
+		return FOOD
+	elseif subclass == ENHANCEMENT_SUBCLASS or effect.enchant or not effect.lasts then
+		return ENHANCEMENT
+	end
+	return effect.lasts >= ELIXIR_SECONDS and ELIXIR or POTION
 end
 
 -- What it gives, the most first: "+25 Agility, +2% Critical Strike".
@@ -93,9 +117,10 @@ function Consumables.Value(power, lasts, price)
 	return value
 end
 
--- What is for sale that passes the filter and adds to the role's power, each at the cheaper
--- house: its kind, power, how long it lasts (PERMANENT for an enchant that stays) and power
--- per gold (`value`). The best-only list keeps the best value of each kind.
+-- What is for sale that passes the filter and adds to the role's power: its list (`group`),
+-- power, how long it lasts (PERMANENT for an enchant that stays), power per gold (`value`)
+-- and its price against its usual one (`vsUsual`). The best-only list keeps the best value of
+-- each kind.
 -- nil when the house has no prices; the second value is how many items the game is still
 -- loading.
 function Consumables:List(filter)
@@ -104,15 +129,18 @@ function Consumables:List(filter)
 		return nil, 0
 	end
 	local role = Twink:Role(filter)
+	local homeKey = ns.Transfer:Houses()
 	local entries = {}
 	for _, entry in ipairs(found) do
 		local effect = effects[entry.item]
 		entry.power, entry.parts = self:Power(effect, role)
 		if entry.power > 0 and entry.price > 0 then
-			entry.group = KINDS[entry.subclass] or OTHER
+			entry.group = self.Group(entry.subclass, effect)
 			entry.effect = self.Describe(effect)
 			entry.lasts = effect.lasts or PERMANENT
 			entry.value = self.Value(entry.power, entry.lasts, entry.price)
+			local usual = Market:UsualIn(homeKey, entry.key)
+			entry.vsUsual = usual and usual > 0 and entry.price / usual - 1 or nil
 			entries[#entries + 1] = entry
 		end
 	end
@@ -127,8 +155,6 @@ function Consumables:List(filter)
 		local count = (counts[entry.group] or 0) + 1
 		counts[entry.group] = count
 		if not filter.bestOnly or count <= KEEP then
-			-- Kinds in their order, the best value of each first.
-			entry.rank = KIND_ORDER[entry.group] * 10000 + count
 			kept[#kept + 1] = entry
 		end
 	end
@@ -138,22 +164,18 @@ end
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
-function Consumables:Columns()
-	local home, away = Twink.HomeLabel(), ns.FACTION_LABEL.neutral
+-- One list's columns: its name column is labelled with its kind.
+function Consumables:Columns(group)
 	return {
-		{ key = "rank", label = "Kind", width = 84, tip = "Kind of consumable." },
-		{ key = "name", label = "Item", width = 190, left = true },
-		{ key = "effect", label = "Effect", width = 160, left = true },
-		{ key = "req", label = "Req", width = 36, tip = "Level needed." },
-		{ key = "power", label = "Power", width = 52, tip = "Stats weighted for the role. Point at a row for the sum." },
-		{ key = "lasts", label = "Lasts", width = 46, tip = "How long it lasts." },
-		{ key = "home", label = home, width = 60, tip = ("Price in %s."):format(home) },
-		{ key = "away", label = away, width = 60, tip = ("Price at %s."):format(away) },
-		{ key = "where", label = "Where", width = 70, tip = "The cheaper house." },
-		{ key = "units", label = "Listed", width = 46, tip = "Units listed where it is cheaper." },
-		{ key = "sold", label = "Sold", width = 46, tip = "Sold per day where it is cheaper." },
+		{ key = "name", label = GROUP_LABEL[group] or group, width = 130, left = true },
+		{ key = "effect", label = "Effect", width = 110, left = true },
+		{ key = "power", label = "Power", width = 48, tip = "Stats weighted for the role. Point at a row for the sum." },
 		{ key = "value", label = "Power/1g", width = 64,
 			tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
+		{ key = "price", label = "Price", width = 56, tip = function()
+			return ("Price in %s."):format(Twink.HomeLabel())
+		end },
+		{ key = "vsUsual", label = "vs usual", width = 56, tip = "Price against its usual. Green: cheap today." },
 	}
 end
 
@@ -174,18 +196,12 @@ local function ValueLabel(value)
 end
 
 function Consumables.FillRow(cells, entry)
-	cells[1]:SetText(entry.group)
-	cells[2]:SetText(W.ColoredItemName(entry.item, entry.name))
-	cells[3]:SetText(entry.effect)
-	cells[4]:SetText(tostring(entry.req))
-	cells[5]:SetText(Twink.Points(entry.power))
-	cells[6]:SetText(Consumables.LastsLabel(entry.lasts))
-	cells[7]:SetText(Twink.Price(entry.home, entry.where == HOME))
-	cells[8]:SetText(Twink.Price(entry.away, entry.where == AWAY))
-	cells[9]:SetText(Twink.WhereLabel(entry.where))
-	cells[10]:SetText(FormatLargeNumber(entry.units))
-	cells[11]:SetText(PerDay(entry.sold))
-	cells[12]:SetText(ValueLabel(entry.value))
+	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
+	cells[2]:SetText(entry.effect)
+	cells[3]:SetText(Twink.Points(entry.power))
+	cells[4]:SetText(ValueLabel(entry.value))
+	cells[5]:SetText(ShortMoney(entry.price))
+	cells[6]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
 end
 
 function Consumables.ShowTooltip(row, entry)
@@ -197,5 +213,6 @@ function Consumables.ShowTooltip(row, entry)
 	end
 	GameTooltip_AddHighlightLine(GameTooltip, ("Power %s: %s"):format(Twink.Points(entry.power), table.concat(parts, ", ")),
 		true)
+	GameTooltip_AddHighlightLine(GameTooltip, ("Lasts %s"):format(Consumables.LastsLabel(entry.lasts)))
 	GameTooltip:Show()
 end

@@ -5,6 +5,13 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Power-up**: the Twink page is now **Gear** (`/tw gear`). Both pages price in your
+  faction's auction house only, and lose the Blackwater, Where, Listed, Sold and Req
+  columns; Gear shows Upgrade without Score, held against nothing for another class.
+- **Power-up**: a role **Any**, counting each item for the role it suits best.
+- **Consumables**: four lists, Food, Enhancement, Elixir (30 minutes or more) and
+  Potion, each with Power/1g beside Power and a **vs usual** column, green when an
+  item is cheaper than usual. How long it lasts is in the tooltip.
 - **Speculation**: **Held**, what your characters hold of an item, is now the first
   column on all three tabs.
 - **Speculation**: a **Level** column on the Volume tab, the levels a reagent is

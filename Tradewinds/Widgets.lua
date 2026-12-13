@@ -509,6 +509,9 @@ function List:AddColumnsMenu(root)
 			end, function()
 				hidden[column.key] = not hidden[column.key] or nil
 				self:ApplyColumns()
+				if self.config.onColumns then
+					self.config.onColumns()
+				end
 			end)
 		end
 	end
@@ -543,6 +546,8 @@ end
 --   select     function(entry), on a plain left click; optional
 --   isSelected function(entry); optional
 --   onSort     function(), after a header changed the order
+--   onColumns  function(), after the Columns menu switched one, for lists sharing the switches;
+--              optional
 --   follow     true: a click chooses the row's item, a second click none, and the row of the
 --              item chosen on any page shows chosen, scrolled to once it is; optional
 --   adopt      function(entry or nil), for a list with select of its own: given the row of the

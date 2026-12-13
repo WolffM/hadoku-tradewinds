@@ -28,7 +28,7 @@ local OPTION_DEFAULTS = {
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
-	twinkTab = false,       -- the Power-up tab, likewise, or by /tw twink, /tw consumables or /tw powerup
+	twinkTab = false,       -- the Power-up tab, likewise, or by /tw gear, /tw consumables or /tw powerup
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
 	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
 	allWays = false,        -- History's summary keeps a way of trading's row with nothing of it in two weeks
@@ -73,7 +73,7 @@ local DISENCHANT_DEFAULTS = {
 	canDisenchant = false, -- only what the character's Enchanting allows
 }
 
--- The Power-up tab's own, the same on its Twink and Consumables pages. class, role and cap
+-- The Power-up tab's own, the same on its Gear and Consumables pages. class, role and cap
 -- stay nil until chosen: the character's class, its usual role, and the bracket of its level.
 local TWINK_DEFAULTS = {
 	bestOnly = true,  -- only the best of each slot, or of each kind of consumable
@@ -628,7 +628,7 @@ SlashCmdList.TRADEWINDS = function(message)
 		ns.UI:OpenDisenchant()
 		return
 	end
-	if wanted == "twink" then
+	if wanted == "gear" or wanted == "twink" then
 		ns.UI:OpenTwink()
 		return
 	end

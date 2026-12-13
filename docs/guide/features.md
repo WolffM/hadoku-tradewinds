@@ -11,7 +11,7 @@ not. Six tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
 **Speculation** and **Disenchant**. Two more, **Writs & Crates** and **Power-up**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
-`/tw crates`, `/tw twink`, `/tw consumables`, `/tw powerup`), which ticks it. Writs and
+`/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`), which ticks it. Writs and
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open. Crafting does the same with **Profit** and
 **Advance**, and Power-up with **Twink** and **Consumables**.
@@ -799,71 +799,68 @@ piece may still slip through.
 ## Power-up
 
 The **Power-up** tab (switched on under Options › AddOns) is what to buy to be
-stronger, for a class at a level cap. It has two pages, chosen at its top:
-**Twink**, the gear (`/tw twink`), and **Consumables** (`/tw consumables`);
-`/tw powerup` opens the one last open. The row above them is both pages': pick a
-class and a role, and type the cap beside them; the list follows as you type. It
-starts at your character's class and the bracket of its level: 19, 29, and so on,
-and an empty box goes back to that. The search box and Options hold on both pages
-too.
+stronger, for a class at a level cap, in your faction's auction house. It has two
+pages, chosen at its top: **Gear** (`/tw gear`) and **Consumables**
+(`/tw consumables`); `/tw powerup` opens the one last open. The row above them is
+both pages': pick a class and a role, and type the cap beside them; the list
+follows as you type. It starts at your character's class and the bracket of its
+level: 19, 29, and so on, and an empty box goes back to that. The role **Any**
+counts each item for the role it suits best. The search box and Options hold on
+both pages too.
 
-### Twink
+### Gear
 
-Gear is what either house has up that the class can wear and the cap allows. Mail
-and plate wait for level 40, as they do for hunters, shamans, warriors and
-paladins. Each piece gets a score: its stats from the game, weighted for the
-role. Weapon damage per second counts for a melee weapon, a bow or a wand,
-whichever the role uses. Any quality counts: where nothing green fits the cap, a
-white helm or shoulders is the best of its slot, even if the game reports no
-stats for it. The level needed is the one on the item's tooltip, which can be
+Gear is what your faction's house has up that the class can wear and the cap
+allows. Mail and plate wait for level 40, as they do for hunters, shamans,
+warriors and paladins. Each piece gets a score: its stats from the game, weighted
+for the role. Weapon damage per second counts for a melee weapon, a bow or a
+wand, whichever the role uses. Any quality counts: where nothing green fits the
+cap, a white helm or shoulders is the best of its slot, even if the game reports
+no stats for it. The level needed is the one on the item's tooltip, which can be
 higher than the item table's: Forever asks 36 of Fire Goggles, which the table
 leaves at none.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
 | Slot        | Gear slot                                                           |
-| Req         | Level needed                                                        |
-| Score       | Stats weighted for the role                                         |
 | Speed       | Seconds between a weapon's swings                                   |
-| Upgrade     | Score over what your character wears in that slot                   |
-| Alliance (or Horde), Blackwater | Its price in each house; the dearer is grey     |
-| Where       | The cheaper house                                                   |
-| Listed, Sold | Listed and sold per day where it is cheaper                       |
+| Upgrade     | Its score over what your character wears in that slot               |
+| Price       | Its price in your faction's house                                   |
 
 The list keeps the best of each slot: two rings and two trinkets, the better held
 against the weaker ring you wear. A two-hand weapon is held against main and off
 hand together. Each weapon slot also keeps its fastest and its slowest weapon
 of those within 85% of the slot's highest damage per second, marked fast and
-slow. Upgrade shows only when the class is your character's own, since
-only then is what it wears the twink's. Point at a row for the stats behind the
-score.
+slow. For another class than your character's, Upgrade is held against nothing
+worn, so it is the whole score. Point at a row for the stats behind the score.
 
 ### Consumables
 
 Consumables are the potions, elixirs, flasks, scrolls, food, armor kits, weapon
-stones, oils and scopes either house has up that the cap allows, ranked by how
-much power they give for their price. What each gives comes from the game's own
-spell tables: an elixir's Agility, a scroll's Stamina, the Well Fed buff a food
-gives after ten seconds of eating, a stone's weapon damage. Its **Power** is those
-stats weighted for the role, as gear's are; weapon damage counts as damage per
-second on a weapon of 2.5 seconds. What only restores health or mana adds no
-power and is not listed.
+stones, oils and scopes your faction's house has up that the cap allows, in four
+lists, two by two: **Food**, what is eaten or drunk; **Enhancement**, what
+enchants gear (stones, oils, kits, scopes); **Elixir**, the rest that lasts half
+an hour or more, flasks and scrolls among them; and **Potion**, what lasts less.
+What each gives comes from the game's own spell tables: an elixir's Agility, a
+scroll's Stamina, the Well Fed buff a food gives after ten seconds of eating, a
+stone's weapon damage. Its **Power** is those stats weighted for the role, as
+gear's are; weapon damage counts as damage per second on a weapon of 2.5
+seconds. What only restores health or mana adds no power and is not listed.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
-| Kind        | Potion, elixir, flask, scroll, food, enhancement or other           |
 | Effect      | What it gives                                                       |
-| Req         | Level needed                                                        |
 | Power       | Its stats weighted for the role                                     |
-| Lasts       | How long; Perm. for an enchant that stays                           |
-| Alliance (or Horde), Blackwater, Where, Listed, Sold | As on the Twink page   |
 | Power/1g    | Power per gold                                                      |
+| Price       | Its price in your faction's house                                   |
+| vs usual    | How far the price is above (+) or below (-) its usual; green when cheaper |
 
 Power/1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
 gives twice its power for its price, and a 15-minute food a quarter. What lasts
-less, a potion for one fight, counts once. The list starts with the most power
-per gold; Kind sorts it by kind, the best of each first. Only the best of each
-keeps three of each kind. Point at a row for the stats behind its power.
+less, a potion for one fight, counts once. Each list starts with the most power
+per gold; a click on a column sorts all four by it. Only the best of each keeps
+three of each list. Point at a row for the stats behind its power and how long it
+lasts.
 
 ### Both pages
 
