@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Speculation**: Can pay is gone (Room says the same), and Deposit moves to the
+  Price tab beside **Dep/1g**, a day's deposit for each gold a unit would make.
 - An item clicked on one tab stays chosen on the others: open another tab and its
   row is chosen there and scrolled to.
 - **Writs** counts the gold a writ's quest pays back. A **Profit** tab beside

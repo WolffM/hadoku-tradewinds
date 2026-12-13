@@ -501,15 +501,15 @@ Tabs at the top of the list show one group of columns at a time, beside the item
 | Price  | vs usual   | How far Now is above (+) or below (-) the usual price                           |
 | Price  | Trend      | Its price's steady change a week, when the days agree on a direction            |
 | Price  | Peak       | What a spike brings, as a multiple of the usual price (below)                   |
-| Price  | Room       | Can pay as a multiple of the usual price: how far it can rise                   |
+| Price  | Room       | The best price to sell at (below) as a multiple of the usual: how far it can rise |
 | Price  | Spikes     | Days this month it spiked, at three times the usual price or more               |
-| Price  | Can pay    | The best price to sell it at (see below)                                        |
+| Price  | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
+| Price  | Dep/1g     | That deposit for each gold a unit makes, bought at Now and sold at the best price after the cut |
 | Volume | Listed     | Units listed now                                                                |
 | Volume | Need/day   | Units crafters use a day to keep up with what its products sell                 |
 | Volume | Supply     | How many days of that need the units listed now would cover                     |
 | Volume | Supply/wk  | Units listed on an average day of the last 7 days against the 7 before; red when more are listed |
 | Volume | Buy all    | About what buying every unit listed now would cost                              |
-| Volume | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
 | Yours  | Held       | Units your characters hold, in banks, bags and the account bank                 |
 | Yours  | Yours      | Units you have listed now                                                       |
 | Yours  | Past sold  | Units you bought and sold in this house, as History's Speculation flips count them |
@@ -538,7 +538,8 @@ Essence, a product counts toward the cheaper of those alone.
 
 **The best price.** A seller sets one price, and at that price only the
 crafters who can pay it still buy. A dear product lets its crafters pay a lot,
-but if it sells twice a day, so do they. So Can pay is the price that earns the
+but if it sells twice a day, so do they. So the best price, the one Room is of and the
+tooltip names, is the price that earns the
 most a day: the price, less the usual one, times the units a day bought by the
 crafters of every product that can pay it. Herb A in the tests shows it. Batch
 B's crafters can pay 4s 75c a unit but buy 0.4 a day; Oil O's can pay 1s 4c and

@@ -328,6 +328,10 @@ function Speculation:List(filter)
 				if sells then
 					entry.vendor = sells
 					entry.deposit = math.max(math.floor(sells * DAY_RATE), LEAST_DEPOSIT)
+					-- What a unit makes, bought now and sold at the best price after the cut, and
+					-- what a day's listing costs for each gold of it.
+					local profit = entry.now and entry.canPay * (1 - cut) - entry.now
+					entry.depositPerGold = profit and profit > 0 and entry.deposit * 10000 / profit or nil
 				else
 					entry.waiting = true
 				end
@@ -379,8 +383,10 @@ local COLUMNS = {
 		tip = "Can pay over usual price." },
 	{ key = "spikeDays", label = "Spikes", width = 46, view = "price",
 		tip = "Days this month at 3x usual or more." },
-	{ key = "canPay", label = "Can pay", width = 60, view = "price",
-		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
+	{ key = "deposit", label = "Deposit", width = 56, view = "price",
+		tip = "A day's listing, per unit." },
+	{ key = "depositPerGold", label = "Dep/1g", width = 52, view = "price",
+		tip = "Deposit per 1g a unit makes: bought at Now, sold at Room's price, after the cut." },
 	{ key = "listed", label = "Listed", width = 56, view = "volume",
 		tip = "Units listed now." },
 	{ key = "need", label = "Need/day", width = 56, view = "volume",
@@ -391,8 +397,6 @@ local COLUMNS = {
 		tip = "Units listed on an average day of the last 7 days against the 7 before. Red: more listed." },
 	{ key = "buyAll", label = "Buy all", width = 60, view = "volume",
 		tip = "Cost of every unit listed now." },
-	{ key = "deposit", label = "Deposit", width = 56, view = "volume",
-		tip = "A day's listing, per unit." },
 	{ key = "held", label = "Held", width = 44, view = "yours",
 		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "yours", label = "Yours", width = 44, view = "yours",
@@ -431,13 +435,13 @@ local CELL = {
 	peakTimes = function(entry) return Times(entry.peakTimes) end,
 	room = function(entry) return Times(entry.room) end,
 	spikeDays = function(entry) return entry.spikeDays and tostring(entry.spikeDays) or DASH end,
-	canPay = function(entry) return ShortMoney(entry.canPay) end,
 	listed = function(entry) return Count(entry.listed) end,
 	need = function(entry) return PerDay(entry.need) end,
 	supply = function(entry) return entry.supply and ("%.1fd"):format(entry.supply) or DASH end,
 	supplyWeek = function(entry) return entry.supplyWeek and W.SignedPercent(entry.supplyWeek, true) or DASH end,
 	buyAll = function(entry) return ShortMoney(entry.buyAll) end,
 	deposit = function(entry) return entry.waiting and DASH or ShortMoney(entry.deposit) end,
+	depositPerGold = function(entry) return ShortMoney(entry.depositPerGold) end,
 	held = function(entry) return Count(entry.held) end,
 	yours = function(entry) return Count(entry.yours) end,
 	pastSold = function(entry) return Count(entry.pastSold) end,
