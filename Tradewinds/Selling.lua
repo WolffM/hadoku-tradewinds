@@ -25,6 +25,7 @@ local INFO_LINES = 5
 local costs = {}    -- what the held lots of the history cost, by key (Holdings.Costs)
 local items = {}    -- what the bags hold to sell, by key: { key, itemID, link, count, location }
 local selectedKey   -- the key of the item chosen
+local lostDeposits = 0 -- what its listings lost since all of it last sold, read on choosing it
 local commodity     -- whether it is posted as a commodity: nil while the game has not said
 local listings = {} -- what is up for it, cheapest each first
 local searching     -- whether what is up for it was asked and the house has yet to answer
@@ -202,11 +203,10 @@ local function ShowInfo(lines)
 	end
 end
 
--- How many of the item's listings came back since it last sold (History:FailedSinceSale),
--- the game's sell frame's Deposit with what those lost, and Total Price, then what the sale
--- makes if it sells (the total after the house's cut, less what the units cost where known
--- and less those lost deposits, as History will count it), and its usual price with this
--- one against it, as a table.
+-- The game's sell frame's Deposit, the deposits the item's listings lost since all of it
+-- last sold (lostDeposits), and Total Price, then what the sale makes if it sells (the total
+-- after the house's cut, less what the units cost where known), and its usual price with
+-- this one against it, as a table.
 local function UpdateInfo()
 	local item = Selected()
 	if not item then
@@ -223,12 +223,11 @@ local function UpdateInfo()
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
 	local cost = KnownCost(item, quantity)
-	local failed, lost = ns.History:FailedSinceSale(item.key, Market:ListingName(item.key))
 	local lines = {
-		{ "Failed", failed > 0 and ("%d since last sale"):format(failed) or "None since last sale" },
-		{ AUCTION_HOUSE_DEPOSIT_LABEL, W.Money(deposit) .. (lost > 0 and (" (lost %s)"):format(W.Money(lost)) or "") },
+		{ AUCTION_HOUSE_DEPOSIT_LABEL, W.Money(deposit) },
+		{ "Total Deposit", W.Money(lostDeposits) },
 		{ AUCTION_HOUSE_TOTAL_PRICE_LABEL, W.Money(price * quantity) },
-		{ "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0) - lost) },
+		{ "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0)) },
 	}
 	local usual = Market:UsualIn(house, item.key)
 	if usual and usual > 0 then
@@ -362,6 +361,11 @@ local function Select(item)
 	selectedKey = item and item.key
 	NoteChosenAt()
 	costs = item and ns.Holdings.Costs() or {}
+	lostDeposits = 0
+	if item then
+		local name = Market:ListingName(item.key)
+		lostDeposits = ns.History:LostSince(item.key, name, ns.Trades:SoldOut(item.key, name))
+	end
 	listings, priceTouched = {}, false
 	quantityBox:SetText(item and tostring(C_AuctionHouse.GetAvailablePostCount(item.location)) or "")
 	ShowSelected()

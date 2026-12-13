@@ -7,10 +7,10 @@ What changed for players, newest first. The full guide is at
 
 - **History** notes an item you destroy as **Deleted**, a sale for nothing: what
   it cost counts as a loss in the way it was had, crafting, a flip or leveling.
-- **Selling**'s table shows how many of the item's listings came back since it
-  last sold, and beside the deposit what they lost; Profit takes them off, as
-  History will. The usual price and yours against it share a line; Cost is
-  gone, as Profit takes it off already.
+- **Selling**'s table has **Total Deposit**: what the item's expired and
+  cancelled listings have lost since you last sold all of it. The usual price
+  and yours against it share a line; Cost is gone, as Profit takes it off
+  already.
 - **Shopping**, **Selling** and **Cancelling** no longer leave the game's Buy
   tab looking chosen beside them, and a click on Buy from them works again.
 

@@ -963,26 +963,17 @@ function History:UpListings(houseKey, itemID)
 	return found
 end
 
--- Of one item (its key, or its name for an event noted without one): the listings that
--- came back, expired or cancelled, since it last sold, was sold to a vendor or deleted, and
--- the deposits they lost. Trades charges those deposits to that next sale.
-function History:FailedSinceSale(key, name)
-	local function Same(event)
-		return event.key == key or event.key == nil and event.name == name
-	end
-	local lastSale = 0
+-- The deposits lost by an item's listings that expired or were cancelled after `since`: its
+-- key, or its name for an event noted without one.
+function History:LostSince(key, name, since)
+	local lost = 0
 	for _, event in ipairs(ns.db.history.events) do
-		if (event.kind == SOLD or event.kind == VENDORED or event.kind == DELETED) and Same(event) then
-			lastSale = math.max(lastSale, event.t)
+		if (event.kind == EXPIRED or event.kind == CANCELLED) and event.t > since
+			and (event.key == key or event.key == nil and event.name == name) then
+			lost = lost + (event.deposit or 0)
 		end
 	end
-	local failed, lost = 0, 0
-	for _, event in ipairs(ns.db.history.events) do
-		if (event.kind == EXPIRED or event.kind == CANCELLED) and event.t > lastSale and Same(event) then
-			failed, lost = failed + 1, lost + (event.deposit or 0)
-		end
-	end
-	return failed, lost
+	return lost
 end
 
 -- What every listing still up, in both houses, would bring at its price after the house's

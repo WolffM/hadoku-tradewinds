@@ -417,29 +417,32 @@ eq(Rows(listingBox), "1.5s | 10 | No | 15s / 1.6s | 5 | Yes | 8s / 2s | 30 | No 
 eq(MoneyInputFrame_GetCopper(priceBox), 149, "149, under 150")
 -- 25 units: deposit 4 x 25 = 100; total 149 x 25 = 3725, less 5% = 3538.75; the ten with a cost
 -- cost 1000, the rest nothing: a profit of 2538.75; 149 / 250 - 1 = -40.4%.
-eq(SellInfo(), "Failed None since last sale / Deposit 0g 1s 0c / Total Price 0g 37s 25c / Profit 0g 25s 39c / Usual 0g 2s 50c (-40%)",
-	"a table: no listing back, the game's deposit and total price, the total after the cut less what the units cost, its usual price and this one against it")
--- What the history knows of Herb A: two listings came back before it last sold (12 and 9
--- lost, charged to that sale), then three after: 20 at Blackwater, 15 noted by name alone,
--- and 8 here. Oil O's 7 is another item's.
+eq(SellInfo(), "Deposit 0g 1s 0c / Total Deposit 0g 0s 0c / Total Price 0g 37s 25c / Profit 0g 25s 39c / Usual 0g 2s 50c (-40%)",
+	"a table: none lost before, the game's deposit and total price, the total after the cut less what the units cost, its usual price and this one against it")
+-- What the history knows of Herb A after the ten bought: one listing back (12 lost), then
+-- all ten sold, and the total starts again. Five more bought; one back (9), two sold, which
+-- leaves three: no fresh start. Then 20 lost at Blackwater and 15 noted by name alone.
+-- Oil O's 7 is another item's. Total: 9 + 20 + 15 = 44.
 local now, me = os.time(), Stub.character.guid
+local HOME = "Alliance Auction House"
 local noted = {
-	{ t = now - 9000, who = me, kind = "expired", key = 100, name = "Herb A", count = 4, deposit = 12, from = "Alliance Auction House" },
-	{ t = now - 8500, who = me, kind = "cancelled", key = 100, name = "Herb A", count = 4, deposit = 9, from = "Alliance Auction House" },
-	{ t = now - 8000, who = me, kind = "sold", key = 100, name = "Herb A", count = 4, price = 600, cut = 30, from = "Alliance Auction House" },
-	{ t = now - 7200, who = me, kind = "expired", key = 100, name = "Herb A", count = 4, deposit = 20, from = "Blackwater Auction House" },
-	{ t = now - 7000, who = me, kind = "cancelled", name = "Herb A", count = 2, deposit = 15, from = "Alliance Auction House" },
-	{ t = now - 6000, who = me, kind = "expired", key = 100, name = "Herb A", count = 9, deposit = 8, from = "Alliance Auction House" },
-	{ t = now - 5000, who = me, kind = "expired", key = 103, name = "Oil O", count = 3, deposit = 7, from = "Alliance Auction House" },
+	{ t = now - 9000, who = me, kind = "expired", key = 100, name = "Herb A", count = 4, deposit = 12, from = HOME },
+	{ t = now - 8500, who = me, kind = "sold", key = 100, name = "Herb A", count = 10, price = 1500, cut = 75, from = HOME },
+	{ t = now - 8000, who = me, kind = "bought", key = 100, name = "Herb A", count = 5, price = 500, from = HOME },
+	{ t = now - 7500, who = me, kind = "cancelled", key = 100, name = "Herb A", count = 5, deposit = 9, from = HOME },
+	{ t = now - 7000, who = me, kind = "sold", key = 100, name = "Herb A", count = 2, price = 300, cut = 15, from = HOME },
+	{ t = now - 6500, who = me, kind = "expired", key = 100, name = "Herb A", count = 3, deposit = 20, from = "Blackwater Auction House" },
+	{ t = now - 6000, who = me, kind = "cancelled", name = "Herb A", count = 3, deposit = 15, from = HOME },
+	{ t = now - 5000, who = me, kind = "expired", key = 103, name = "Oil O", count = 3, deposit = 7, from = HOME },
 }
 local before = #ns.db.history.events
 for _, event in ipairs(noted) do table.insert(ns.db.history.events, event) end
-Stub.TypeMoney(priceBox, 149)
--- Profit: 2538.75 less the 43 lost = 2495.75.
-eq(SellInfo(), "Failed 3 since last sale / Deposit 0g 1s 0c (lost 0g 0s 43c) / Total Price 0g 37s 25c / Profit 0g 24s 96c / Usual 0g 2s 50c (-40%)",
-	"three back since it last sold, 20 + 15 + 8 lost, and the profit less them, as History will count it")
+ns.Selling:SelectLocation(ItemLocation:CreateFromBagAndSlot(0, 1)) -- read on choosing it
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+eq(SellInfo():match("Total Deposit [^/]*"), "Total Deposit 0g 0s 44c ", "lost since all of it last sold: 9 + 20 + 15")
 for index = #ns.db.history.events, before + 1, -1 do table.remove(ns.db.history.events, index) end
-Stub.TypeMoney(priceBox, 149)
+ns.Selling:SelectLocation(ItemLocation:CreateFromBagAndSlot(0, 1))
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 Stub.RunTimers()
 Stub.TypeMoney(priceBox, 155)
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
@@ -543,7 +546,7 @@ Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Rows(listingBox), "40s | 1 | Yes | 40s / 50s | 1 | No | 50s", "a bid alone sets no price to beat")
 eq(MoneyInputFrame_GetCopper(priceBox), 4000, "the cheapest is yours: its price, not under it")
 -- 4000 less 5%: 3800; Recipe: Elixir E has no usual price.
-eq(SellInfo(), "Failed None since last sale / Deposit 0g 0s 30c / Total Price 0g 40s 0c / Profit 0g 38s 0c", "with no cost known and no usual price, the deposit and the profit")
+eq(SellInfo(), "Deposit 0g 0s 30c / Total Deposit 0g 0s 0c / Total Price 0g 40s 0c / Profit 0g 38s 0c", "with no cost known and no usual price, the deposit and the profit")
 Click(listingBox.rows[2])
 eq(MoneyInputFrame_GetCopper(priceBox), 4999, "a click on another's listing asks a copper under it")
 Click(postButton)

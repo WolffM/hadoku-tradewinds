@@ -463,9 +463,14 @@ local function LostOnStock(lost, listed, rows, postage)
 	end
 end
 
+-- When each item's lots last ran out on a sale, a sale to a vendor or a delete: id (key, and
+-- name) -> time, as the last Replay found.
+local soldOut = {}
+
 -- Every trade of the history, unfiltered: sales, what is held, what was used.
 function Trades:Replay()
 	local lots, lost, listed, rows, postage = {}, {}, {}, {}, {}
+	soldOut = {}
 	local now = time()
 	for _, item in ipairs(InOrder(ns.db.history.events)) do
 		local event = item.event
@@ -485,6 +490,9 @@ function Trades:Replay()
 			Stocked(lots, event, rows)
 		elseif event.kind == "sold" or event.kind == "vendored" or event.kind == "deleted" then
 			Sale(lots, event, lost, rows, postage)
+			if not (Queue(lots, id, event.name) or {})[1] then
+				soldOut[id], soldOut[event.name] = event.t, event.t
+			end
 		elseif (event.kind == "expired" or event.kind == "cancelled") and (event.deposit or 0) > 0 then
 			local loss = lost[id] or { amount = 0 }
 			loss.amount, loss.t, loss.name, loss.units = loss.amount + event.deposit, event.t, event.name, event.count
@@ -496,6 +504,13 @@ function Trades:Replay()
 	Left(lots, listed, lost, rows)
 	LostOnStock(lost, listed, rows, postage)
 	return rows
+end
+
+-- When all of an item the history knew of was last sold (its key, or its name), or 0 if
+-- never: what the account gathered or had before has no lots, so any sale of it is all.
+function Trades:SoldOut(key, name)
+	self:Replay()
+	return math.max(soldOut[key] or 0, name and soldOut[name] or 0)
 end
 
 -- The trades that pass the filter, each as a row, and what they add up to:
