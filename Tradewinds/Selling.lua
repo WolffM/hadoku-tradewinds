@@ -324,11 +324,16 @@ local function Search(item)
 	end)
 end
 
+-- The item chosen and how many the bags hold, over the quantity.
+local function ShowName(item)
+	nameText:SetText(item and (W.ColoredItemName(item.itemID, Market:ListingName(item.key)) .. ("  x%d"):format(item.count))
+		or "Choose an item from your bags.")
+end
+
 -- Shows the item chosen and asks what is up for it.
 local function ShowSelected()
 	local item = Selected()
-	nameText:SetText(item and (W.ColoredItemName(item.itemID, Market:ListingName(item.key)) .. ("  x%d"):format(item.count))
-		or "Choose an item from your bags.")
+	ShowName(item)
 	bagList:UpdateSelection()
 	if not item then
 		listings, commodity, searching, unanswered = {}, nil, false, false
@@ -449,6 +454,19 @@ local function WatchConfirmDialog()
 			UpdateInfo()
 		end
 	end)
+end
+
+-- The bags changed with the item chosen still in them: its count, and the quantity no more
+-- than they hold. After a post that is what is left, as the house tells of the auction
+-- before the bags lose what it took and the quantity was all of it then (Posted); a
+-- quantity typed in under what is held stays.
+local function BagsChanged(item)
+	ShowName(item)
+	local left = C_AuctionHouse.GetAvailablePostCount(item.location)
+	if Quantity() > left then
+		quantityBox:SetText(tostring(left))
+	end
+	UpdateInfo()
 end
 
 -- The house made the auction, or the first of several.
@@ -691,6 +709,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		local shown = ShowBags()
 		if not posting and item and not Selected() then
 			Select(NextAfterChosen(shown))
+		elseif Selected() then
+			BagsChanged(Selected())
 		end
 	end
 end)

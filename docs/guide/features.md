@@ -860,8 +860,9 @@ the game's words, the deposit and total price, then what the units cost where
 History knows it (what you gathered costs nothing), the profit if it sells (the
 total after the house's cut, less that cost), the usual price, and how far yours
 is from it. **Post**
-puts it up; once all of it is posted, the item after it in the list is chosen, so
-the next post is one click on. When the game asks you to confirm a post, its own
+puts it up; the quantity then follows what is left in your bags, and once all
+of it is posted, the item after it in the list is chosen, so the next post is one
+click on. A quantity you type stays while your bags hold that many. When the game asks you to confirm a post, its own
 dialog asks, and accepting it posts. History notes the listing as it does any other.
 
 **Cancelling** lists your auctions in this house: units, your price for one, how

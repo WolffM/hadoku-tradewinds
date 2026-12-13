@@ -460,6 +460,35 @@ eq(#Stub.posts .. " " .. Printed(), posts .. " |cffffd100Tradewinds|r the deposi
 	"a deposit you cannot pay is not sent")
 Stub.money = 1000000
 
+-- Part of it posted: the house tells of the auction while the bags still hold all 25, then
+-- the 10 go from the 20 in the first slot. The quantity is what is left, without a click.
+local function NameShown()
+	for _, frame in ipairs(Stub.frames) do
+		if frame.kind == "FontString" and frame.shown and (frame.text or ""):find("Herb A  x", 1, true) then
+			return (frame.text:gsub("|c%x%x%x%x%x%x%x%x(.-)|r", "%1"))
+		end
+	end
+end
+sellQuantity:SetText("10")
+sellQuantity.scripts.OnTextChanged(sellQuantity, true)
+Click(postButton)
+Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 5)
+eq(Printed(), "|cffffd100Tradewinds|r posted 10 Herb A at 0g 1s 49c each.", "10 posted")
+Stub.containers[0][1] = Stub.Slot(100, 10)
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(sellQuantity:GetText() .. " / " .. tostring(NameShown()), "15 / Herb A  x15", "the bags lose them: 15 left, and the quantity is that")
+-- Other changes leave a quantity typed in, unless the bags no longer hold it.
+sellQuantity:SetText("12")
+sellQuantity.scripts.OnTextChanged(sellQuantity, true)
+Stub.containers[0][1] = Stub.Slot(100, 15)
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(sellQuantity:GetText() .. " / " .. tostring(NameShown()), "12 / Herb A  x20", "5 looted: 12 typed in stays")
+Stub.containers[0][1] = Stub.Slot(100, 5)
+Stub.Fire("BAG_UPDATE_DELAYED")
+eq(sellQuantity:GetText(), "10", "10 left: no more than that")
+Stub.containers[0][1] = Stub.Slot(100, 20)
+Stub.Fire("BAG_UPDATE_DELAYED")
+
 -- Sold out of Herb A, second now that the house's 150 prices it (25 x 150 = 37s 50c, under the
 -- recipe's 70s): the one after it, Oil O, is chosen, not the first.
 eq(Rows(bagBox), "Recipe: Elixir E | 1 | 70s | 70s / Herb A | 25 | 1.5s | 37.5s / Oil O | 3 | 5s | 15s", "Herb A second")
