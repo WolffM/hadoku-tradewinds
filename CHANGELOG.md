@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Selling**: after a post the quantity is what is left in your bags, without
+  clicking the item again.
 - **Blackwater**'s row tooltip is short: how many are cheap enough, the total,
   and the usual price, each on one line.
 
