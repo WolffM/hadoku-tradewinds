@@ -21,7 +21,7 @@ local POST_WAIT = 10
 
 local page, bagList, listingList, nameText, priceBox, quantityBox, maxButton, postButton
 local infoRows = {} -- the table under the listings: { label, value } font strings a line
-local INFO_LINES = 6
+local INFO_LINES = 5
 local costs = {}    -- what the held lots of the history cost, by key (Holdings.Costs)
 local items = {}    -- what the bags hold to sell, by key: { key, itemID, link, count, location }
 local selectedKey   -- the key of the item chosen
@@ -202,9 +202,11 @@ local function ShowInfo(lines)
 	end
 end
 
--- The game's sell frame's Deposit and Total Price, then what the units cost, what the sale
--- makes if it sells (the total after the house's cut, less that cost; deposits lost on
--- earlier listings are not taken off), and the price against its usual, as a table.
+-- What the account has up of the item in this house and at what (History:ListedAndLost),
+-- the game's sell frame's Deposit with the deposits its expired and cancelled listings lost,
+-- and Total Price, then what the sale makes if it sells (the total after the house's cut,
+-- less what the units cost where known; the deposits lost are not taken off), and its usual
+-- price with this one against it, as a table.
 local function UpdateInfo()
 	local item = Selected()
 	if not item then
@@ -221,18 +223,29 @@ local function UpdateInfo()
 	local houseInfo = house and Market:House(house)
 	local cut = Market:CutIn(houseInfo ~= nil and houseInfo.faction == "neutral")
 	local cost = KnownCost(item, quantity)
-	local lines = {
-		{ AUCTION_HOUSE_DEPOSIT_LABEL, W.Money(deposit) },
-		{ AUCTION_HOUSE_TOTAL_PRICE_LABEL, W.Money(price * quantity) },
-	}
-	if cost then
-		lines[#lines + 1] = { "Cost", W.Money(cost) }
+	local up, least, most, lost = 0, nil, nil, 0
+	if house then
+		up, least, most, lost = ns.History:ListedAndLost(house, item.key, Market:ListingName(item.key))
 	end
-	lines[#lines + 1] = { "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0)) }
+	local listed = "None"
+	if up > 0 and not least then
+		listed = tostring(up)
+	elseif up > 0 then
+		listed = ("%d at %s"):format(up, W.Money(least))
+		if most ~= least then
+			listed = ("%s to %s"):format(listed, W.Money(most))
+		end
+	end
+	local lines = {
+		{ "Listed", listed },
+		{ AUCTION_HOUSE_DEPOSIT_LABEL, W.Money(deposit) .. (lost > 0 and (" (lost %s)"):format(W.Money(lost)) or "") },
+		{ AUCTION_HOUSE_TOTAL_PRICE_LABEL, W.Money(price * quantity) },
+		{ "Profit", W.SignedMoney(price * quantity * (1 - cut) - (cost or 0)) },
+	}
 	local usual = Market:UsualIn(house, item.key)
 	if usual and usual > 0 then
-		lines[#lines + 1] = { "Usual", W.Money(usual) }
-		lines[#lines + 1] = { "vs usual", price > 0 and W.SignedPercent(price / usual - 1) or W.DASH }
+		lines[#lines + 1] = { "Usual", ("%s (%s)"):format(W.Money(usual),
+			price > 0 and W.SignedPercent(price / usual - 1) or W.DASH) }
 	end
 	ShowInfo(lines)
 	postButton:SetEnabled(not posting and not pending and price > 0 and quantity > 0 and commodity ~= nil)

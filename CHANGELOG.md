@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Selling**'s table shows what you have listed of the item and at what price,
+  and beside the deposit what its expired and cancelled listings have lost. The
+  usual price and yours against it share a line; Cost is gone, as Profit takes
+  it off already.
 - **Shopping**, **Selling** and **Cancelling** no longer leave the game's Buy
   tab looking chosen beside them, and a click on Buy from them works again.
 

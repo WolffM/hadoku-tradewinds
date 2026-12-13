@@ -928,6 +928,27 @@ function History:UpListings(houseKey, itemID)
 	return found
 end
 
+-- Of one item in a house (its key, or its name for an event noted without one): the units
+-- the account has up, the least and most a unit is listed at, and the deposits lost on its
+-- listings that expired or were cancelled.
+function History:ListedAndLost(houseKey, key, name)
+	local now, units, least, most, lost = time(), 0, nil, nil, 0
+	for _, event in ipairs(ns.db.history.events) do
+		if event.kind == LISTED and event.key == key and IsUp(event, houseKey, now) then
+			units = units + event.open
+			local each = event.each or event.bid
+			if each then
+				least, most = math.min(least or each, each), math.max(most or each, each)
+			end
+		elseif (event.kind == EXPIRED or event.kind == CANCELLED) and event.deposit
+			and (event.key == key or event.key == nil and event.name == name)
+			and History.MailHouse(event.from) == houseKey then
+			lost = lost + event.deposit
+		end
+	end
+	return units, least, most, lost
+end
+
 -- What every listing still up, in both houses, would bring at its price after the house's
 -- cut. A name search narrows it to the items it finds.
 function History:UpWorth(search)
