@@ -277,6 +277,7 @@ function Speculation:List(filter)
 	end
 	local usual = Market:HouseUsual(houseKey)
 	local spiked, ceilings = Market:HouseSpikes(houseKey), Market:HouseCeilings(houseKey)
+	local supplies = Market:HouseSupply(houseKey)
 	local held, up = ns.Holdings:Held(houseKey), ns.History:Up(houseKey)
 	local cut = Market:CutIn(false)
 	local entries, counted = {}, 0
@@ -287,6 +288,7 @@ function Speculation:List(filter)
 			if best then
 				counted = counted + 1
 				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
+				local weeks = supplies[itemID]
 				local multiple = Multiple(listings, usual, itemID)
 				local entry = {
 					key = itemID, item = itemID, name = Market:ItemName(itemID), type = TypeOf(itemID),
@@ -295,6 +297,7 @@ function Speculation:List(filter)
 					listed = row and row[4] or 0, sold = row and row[5],
 					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
 					need = need, buying = best.buying, held = held[itemID], yours = up[itemID],
+					supplyWeek = weeks and weeks[2] > 0 and weeks[1] / weeks[2] - 1 or nil,
 					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
 					spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
 					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
@@ -368,16 +371,18 @@ local COLUMNS = {
 		tip = "Now against usual. Below 0: cheap today." },
 	{ key = "peakTimes", label = "Peak", width = 50,
 		tip = "A spike over usual: the middle spike day, or the dearest hourly sale." },
+	{ key = "room", label = "Room", width = 50,
+		tip = "Can pay over usual price." },
 	{ key = "spikeDays", label = "Spikes", width = 46,
 		tip = "Days this month at 3x usual or more." },
 	{ key = "canPay", label = "Can pay", width = 60,
 		tip = "Best price to sell at: most gold a day, at 2x usual or more and 10+ a day." },
-	{ key = "room", label = "Room", width = 50,
-		tip = "Can pay over usual price." },
 	{ key = "need", label = "Need/day", width = 56,
 		tip = "Units a day crafters use, over crafts that pay." },
 	{ key = "supply", label = "Supply", width = 54,
 		tip = "Days of need that today's listings cover." },
+	{ key = "supplyWeek", label = "Supply/wk", width = 62,
+		tip = "Units listed on an average day of the last 7 days against the 7 before. Red: more listed." },
 	{ key = "buyAll", label = "Buy all", width = 60,
 		tip = "Cost of every unit listed now." },
 	{ key = "deposit", label = "Deposit", width = 56,
@@ -408,13 +413,14 @@ local function FillRow(cells, entry)
 	cells[5]:SetText(entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.now)) or ShortMoney(entry.now))
 	cells[6]:SetText(VsUsual(entry.multiple))
 	cells[7]:SetText(Times(entry.peakTimes))
-	cells[8]:SetText(entry.spikeDays and tostring(entry.spikeDays) or DASH)
-	cells[9]:SetText(ShortMoney(entry.canPay))
-	cells[10]:SetText(Times(entry.room))
+	cells[8]:SetText(Times(entry.room))
+	cells[9]:SetText(entry.spikeDays and tostring(entry.spikeDays) or DASH)
+	cells[10]:SetText(ShortMoney(entry.canPay))
 	cells[11]:SetText(PerDay(entry.need))
 	cells[12]:SetText(entry.supply and ("%.1fd"):format(entry.supply) or DASH)
-	cells[13]:SetText(ShortMoney(entry.buyAll))
-	cells[14]:SetText(entry.waiting and DASH or ShortMoney(entry.deposit))
+	cells[13]:SetText(entry.supplyWeek and W.SignedPercent(entry.supplyWeek, true) or DASH)
+	cells[14]:SetText(ShortMoney(entry.buyAll))
+	cells[15]:SetText(entry.waiting and DASH or ShortMoney(entry.deposit))
 end
 
 local function Line(text)

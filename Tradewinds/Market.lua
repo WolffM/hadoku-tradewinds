@@ -350,6 +350,7 @@ local past = {} -- house key -> what it has none of now but the house it is comp
 local usual = {} -- house key -> item -> { its usual market value, the days that is from, trend }
 local spikes = {} -- house key -> item -> { units usually listed, spike days, middle spike price, highest }
 local ceilings = {} -- house key -> item -> { dearest cheapest unit of an hour, dearest with units leaving }
+local supplies = {} -- house key -> item -> { units on an average day of the last 7, of the 7 before }
 local weekTexts = {} -- house key -> item -> its weeks as the data file has them, read when asked for
 local turnovers = {} -- profession -> the sold/listed of its recipes, ascending; of the loaded house
 
@@ -538,6 +539,20 @@ function Market:HouseCeilings(key)
 		ceilings[key] = read
 	end
 	return house and ceilings[key] or nil
+end
+
+-- Units listed on an average day of the last seven days and of the seven before, from the
+-- house's daily history: itemID -> { this week, the week before }. Empty from an older updater.
+function Market:HouseSupply(key)
+	local house = self:House(key)
+	if house and not supplies[key] then
+		local read = {}
+		for itemID, this, before in (house.supply or ""):gmatch("(%d+):([%d.]+):([%d.]+)") do
+			read[tonumber(itemID)] = { tonumber(this), tonumber(before) }
+		end
+		supplies[key] = read
+	end
+	return house and supplies[key] or nil
 end
 
 -- An item's price week by week in a faction's house, oldest first: { start (the Monday, as

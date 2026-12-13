@@ -382,6 +382,29 @@ def spike_prices(history, usual):
     return spikes
 
 
+# The days each of two weeks of supply needs listed to be compared.
+SUPPLY_MIN_DAYS = 4
+
+
+def supply_weeks(history):
+    """Units listed on an average day of the last seven days, today left out, and of the
+    seven before them: {item id: [this week, the week before]}, from the house's daily
+    history, for an item listed on at least SUPPLY_MIN_DAYS days of each."""
+    today = history["ts"] // 86400 * 86400
+    market, listed = history["fields"].index("mkt"), history["fields"].index("qty")
+    window = [index for index, day in enumerate(history["days"]) if day < today]
+    recent, before = window[-7:], window[-14:-7]
+    supply = {}
+    for item, days in history["items"].items():
+        averages = []
+        for indexes in (recent, before):
+            units = [days[index][listed] or 0 for index in indexes if days[index] and days[index][market]]
+            averages.append(sum(units) / len(units) if len(units) >= SUPPLY_MIN_DAYS else None)
+        if None not in averages:
+            supply[item] = [round(average, 1) for average in averages]
+    return supply
+
+
 def week_of(day):
     """The first day (days since the epoch) of the Monday-to-Sunday week a day is in."""
     return day - (day - FIRST_MONDAY) % 7
@@ -433,7 +456,7 @@ def render_weeks(record):
     return ";".join(parts)
 
 
-def remember_usual(record, usual, now, spikes=None):
+def remember_usual(record, usual, now, spikes=None, supply=None):
     """Notes the usual prices of one answer, and its spikes. The history only tells of
     what is listed right now, so an item that is not keeps the usual price it had, for as
     long as the days it came from are still in the window. Spikes are each answer's own.
@@ -444,7 +467,7 @@ def remember_usual(record, usual, now, spikes=None):
     items = {item: price for item, price in kept.items() if day - price[3] < USUAL_WINDOW_DAYS}
     for item, price in usual.items():
         items[item] = [*price, day]
-    return {"v": USUAL_VERSION, "fetched": now, "items": items, "spikes": spikes or {}}
+    return {"v": USUAL_VERSION, "fetched": now, "items": items, "spikes": spikes or {}, "supply": supply or {}}
 
 
 def history_due(key, usual, now):
@@ -782,6 +805,8 @@ def render_prices(houses, sales, seen, usual, now, bundled=False, ceiling=None, 
         % CEILING_DAYS,
         "--   days:the dearest it was with units leaving by the next publish, or 0; for what",
         "--   reached %d times its usual price." % SPIKE_RATIO,
+        "-- supply: id:units listed on an average day of the last 7 days, today left out:of the",
+        "--   7 before; for an item listed on %d days of each." % SUPPLY_MIN_DAYS,
         "-- weeks: id:first day of its oldest week (days since 1970, a Monday):weeks from then on,",
         "--   | between, each middle daily market value,lowest,highest,units listed on an average",
         "--   day,days with a price; empty for a week without one. Faction houses only.",
@@ -816,6 +841,10 @@ def render_prices(houses, sales, seen, usual, now, bundled=False, ceiling=None, 
         out.append("    spikes = %s," % lua_string(";".join(
             ":".join(compact(value) for value in (item, *spiked[item]))
             for item in sorted(spiked, key=int))))
+        supply = usual.get(key, {}).get("supply", {})
+        out.append("    supply = %s," % lua_string(";".join(
+            ":".join(compact(value) for value in (item, *supply[item]))
+            for item in sorted(supply, key=int))))
         high = ceilings((ceiling or {}).get(key, {}))
         out.append("    ceilings = %s," % lua_string(";".join(
             ":".join(compact(value) for value in (item, *high[item]))
@@ -998,7 +1027,8 @@ def main():
         try:
             history = get_json(f"{API}/history?region={region}&house={houses[key]['house']}")
             prices = usual_prices(history)
-            usual[key] = remember_usual(usual.get(key, {}), prices, now, spike_prices(history, prices))
+            usual[key] = remember_usual(usual.get(key, {}), prices, now, spike_prices(history, prices),
+                                        supply_weeks(history))
             weeks[key] = remember_weeks(weeks.get(key, {}), weekly_prices(history))
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, ValueError) as error:
             failed.append(f"{key} history: {error}")

@@ -37,6 +37,8 @@ houses["us-rppvp-alliance"].usual = "100:20:14:0;102:300:14:0;103:55:14:0;104:65
 	.. "107:200:14:0;108:40:14:0;3371:5:14:0"
 -- Oil O spiked on six days; five had a day after them, and four of those were gone by it.
 houses["us-rppvp-alliance"].spikes = "103:1200:6:250:300:5:4"
+-- Oil O: 12 listed on an average day of the last week, 8 the week before.
+houses["us-rppvp-alliance"].supply = "103:12:8;105:3.5:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Speculation, options = ns.Speculation, ns.db.options
@@ -144,9 +146,10 @@ end
 eq(#box.provider.list, 2, "the page lists both")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
--- Now 48c against a usual 55c: 0.873 of it, 13% under.
-eq(table.concat(cells, " | "), "Oil O | 55 | 12 | 55c | 48c | -13% | 4.5x | 6 | 30.9s | 56.1x | 380 | 3.4d | 6.5g | 7c",
-	"a row: item, held, yours, usual, now, against usual, peak, spike days, can pay, room, need, supply, buy all, deposit")
+-- Now 48c against a usual 55c: 0.873 of it, 13% under. Supply: 12 a day against 8, 50% more.
+eq(table.concat(cells, " | "), "Oil O | 55 | 12 | 55c | 48c | -13% | 4.5x | 56.1x | 6 | 30.9s | 380 | 3.4d | "
+	.. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 7c",
+	"a row: item, held, yours, usual, now, against usual, peak, room, spike days, can pay, need, supply, supply a week, buy all, deposit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
 -- The stub leaves the game's plural codes as they are.
@@ -167,7 +170,7 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, Now, Sold/day, Can pay, Need/day, Counted, "
-	.. "Item, Held, Yours, Usual, Now, vs usual, Peak, Spikes, Can pay, Room, Need/day, Supply, Buy all, Deposit",
+	.. "Item, Held, Yours, Usual, Now, vs usual, Peak, Room, Spikes, Can pay, Need/day, Supply, Supply/wk, Buy all, Deposit",
 	"its columns: the recipes of the selected item, then the list")
 
 -- The recipes panel under the list: empty until a reagent is clicked.

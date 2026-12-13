@@ -485,11 +485,12 @@ tells what is cheap today.
 | Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
 | vs usual   | How far Now is above (+) or below (-) the usual price                           |
 | Peak       | What a spike brings, as a multiple of the usual price (below)                   |
+| Room       | Can pay as a multiple of the usual price: how far it can rise                   |
 | Spikes     | Days this month it spiked, at three times the usual price or more               |
 | Can pay    | The best price to sell it at (see below)                                        |
-| Room       | Can pay as a multiple of the usual price: how far it can rise                   |
 | Need/day   | Units crafters use a day to keep up with what its products sell                 |
 | Supply     | How many days of that need the units listed now would cover                     |
+| Supply/wk  | Units listed on an average day of the last 7 days against the 7 before; red when more are listed |
 | Buy all    | About what buying every unit listed now would cost                              |
 | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
 

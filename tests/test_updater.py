@@ -188,6 +188,21 @@ class Rendering(unittest.TestCase):
         self.assertEqual(update_prices.remember_weeks({"v": 0, "items": {"9": {}}}, {})["items"], {},
                          "an old version's weeks are dropped")
 
+    def test_supply_weeks(self):
+        # Fifteen days, the last of them today: the seven before today against the seven before those.
+        day = 86400
+        days = [(20400 + offset) * day for offset in range(15)]
+        row = lambda units: [10, 100, 100, units]
+        history = {"ts": days[-1] + 3600, "fields": ["minp", "mkt", "med", "qty"], "days": days, "items": {
+            "10": [row(5)] * 7 + [row(9)] * 7 + [row(500)],             # 5 a day, then 9; today left out
+            "11": [row(4)] * 7 + [None] * 4 + [row(8)] * 3 + [row(1)],  # three days of this week: too few
+            "12": [None] * 3 + [row(2)] * 4 + [row(3), [10, 0, 0, 7]] + [row(3)] * 5 + [None],
+        }}
+        self.assertEqual(update_prices.supply_weeks(history), {"10": [9, 5], "12": [3, 2]},
+                         "an average day of each week; a day without a price is not one; too few days, none")
+        record = update_prices.remember_usual({}, {}, days[-1], {}, update_prices.supply_weeks(history))
+        self.assertEqual(record["supply"]["12"], [3, 2])
+
     def test_house_keeps_every_item_and_variant(self):
         answer = {
             "ts": 100, "scanned": 101, "house": 123,
@@ -337,7 +352,7 @@ class Rendering(unittest.TestCase):
         day = 86400
         start = 300 * day
         record = update_prices.remember_usual({}, {"10": [36, 14, -8], "11": [500, 6, None]}, start)
-        self.assertEqual(record, {"v": update_prices.USUAL_VERSION, "fetched": start, "spikes": {},
+        self.assertEqual(record, {"v": update_prices.USUAL_VERSION, "fetched": start, "spikes": {}, "supply": {},
                                   "items": {"10": [36, 14, -8, 300], "11": [500, 6, None, 300]}})
         # The next answer has no item 11: nobody lists it now. It keeps its usual price.
         record = update_prices.remember_usual(record, {"10": [38, 14, 0]}, start + day)

@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Speculation** has Supply/wk: units listed on an average day of the last week
+  against the week before, red when more are listed. Room now sits beside Peak.
+  Supply/wk needs the price updater's next daily history, within six hours.
 - **History**'s summary drops a way of trading you have not used in two weeks.
   Tick Keep every way of trading under Options > AddOns to keep them all.
 - **Crafting** has Past sold and Past profit: how many of a recipe's product you
