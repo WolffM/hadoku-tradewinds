@@ -58,6 +58,7 @@ local SPECULATION_DEFAULTS = {
 local WRITS_DEFAULTS = {
 	notDone = true,     -- leave out what this character has done
 	listed = false,     -- only writs on the auction house now
+	view = "rep",       -- which of the tabs at the top: rep or profit
 }
 
 -- The Crates tab's own; with no tier, every tier shows.
@@ -468,6 +469,7 @@ local function InitSavedVariables()
 	-- The Writs tab: what to leave out, and its hidden columns.
 	db.options.writs = FillDefaults(db.options.writs or {}, WRITS_DEFAULTS)
 	db.options.hiddenWritsColumns = db.options.hiddenWritsColumns or {}
+	db.writGold = db.writGold or {} -- writ quest -> the gold its quest window showed it pays
 	-- The Crates tab: what to leave out, and its hidden columns.
 	db.options.crates = FillDefaults(db.options.crates or {}, CRATES_DEFAULTS)
 	db.options.hiddenCratesColumns = db.options.hiddenCratesColumns or {}
@@ -534,6 +536,8 @@ events:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 events:RegisterEvent("TRADE_SKILL_CLOSE")
 events:RegisterEvent("NEW_RECIPE_LEARNED")
 events:RegisterEvent("TRAINER_SHOW")
+events:RegisterEvent("QUEST_DETAIL")
+events:RegisterEvent("QUEST_COMPLETE")
 events:RegisterEvent("TRAINER_UPDATE")
 -- The list updates again with every craft; the recipes it holds are read once a window.
 local recipesRead = false
@@ -570,6 +574,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		recipesRead = false
 	elseif event == "NEW_RECIPE_LEARNED" then
 		ns.NoteKnownRecipe(arg1)
+	elseif event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
+		ns.Writs:NoteQuestReward()
 	elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
 		ns.Market:NoteTrainer()
 	else

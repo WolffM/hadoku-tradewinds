@@ -3,7 +3,8 @@
 -- reputation with the supply faction and a little gold. Since the hotfixes of 2026-12-08
 -- every writ can be done once per character, and three of them complete "Special
 -- Deliveries" for 4000 reputation. The tab sets the writ's price beside the price of what it
--- asks for, bought or crafted, and what the two come to for each thousand reputation.
+-- asks for, bought or crafted, less the gold the quest pays back: what the rest comes to for
+-- each thousand reputation on the Reputation tab, and what is made or lost on Profit.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, DASH, ShortMoney = W.Money, W.DASH, W.ShortMoney
@@ -25,6 +26,24 @@ local REWARD = {
 }
 -- "Special Deliveries" asks for this many writs.
 local SPECIAL_DELIVERIES = 3
+
+-- The writ whose quest each quest is.
+local writOfQuest = {}
+for writ, order in pairs(writs) do
+	if order.quest then
+		writOfQuest[order.quest] = writ
+	end
+end
+
+-- Notes the gold a writ's quest pays as the quest window shows it, offered or turned in:
+-- the notes give only the most it pays.
+function Writs:NoteQuestReward()
+	local quest = GetQuestID()
+	local money = quest and writOfQuest[quest] and GetRewardMoney()
+	if money and money > 0 then
+		ns.db.writGold[quest] = money
+	end
+end
 
 ------------------------------------------------------------------------
 -- The list
@@ -75,7 +94,8 @@ function Writs:List(filter)
 		local reward = REWARD[order.tier] or {}
 		local entry = {
 			key = writ, writ = writ, item = item, count = order.count, quest = order.quest, npc = order.npc,
-			place = order.place, tier = order.tier, rep = reward.rep, gold = reward.gold,
+			place = order.place, tier = order.tier, rep = reward.rep,
+			gold = ns.db.writGold[order.quest] or reward.gold, goldSeen = ns.db.writGold[order.quest] ~= nil,
 			name = Market:ItemName(item), writPrice = row and (row[2] or row[1]), writsListed = row and row[4] or 0,
 			itemPrice = BuyPrice(listings, item), itemListed = listings[item] and listings[item][4] or 0,
 			done = Done(order.quest) and 1 or nil, -- a number, so the column sorts
@@ -85,7 +105,8 @@ function Writs:List(filter)
 		local each = entry.itemPrice and entry.craft and math.min(entry.itemPrice, entry.craft) or entry.itemPrice or entry.craft
 		entry.fill = each and each * order.count
 		entry.total = entry.writPrice and entry.fill and entry.writPrice + entry.fill
-		entry.perRep = entry.total and entry.rep and entry.total * 1000 / entry.rep
+		entry.profit = entry.total and entry.gold and entry.gold - entry.total
+		entry.perRep = entry.total and entry.rep and (entry.total - (entry.gold or 0)) * 1000 / entry.rep
 		if (not filter.tier or entry.tier == filter.tier)
 			and (not filter.notDone or not entry.done)
 			and (not filter.listed or entry.writPrice ~= nil)
@@ -124,38 +145,64 @@ end
 local page, list
 local search = ""
 
+-- Reputation and Profit, the tabs at the top: what reputation costs, and what a writ makes.
+-- Each opens sorted its own way.
+local VIEWS = { { "rep", "Reputation" }, { "profit", "Profit" } }
+local VIEW_SORT = { rep = { "perRep", false }, profit = { "profit", true } }
 local COLUMNS = {
 	{ key = "name", label = "Writ for", width = 180, left = true },
 	{ key = "tier", label = "Tier", width = 70,
 		tip = "Expert needs level 20, Artisan 35." },
 	{ key = "writPrice", label = "Writ", width = 60, tip = "Cheapest writ listed." },
-	{ key = "writsListed", label = "Listed", width = 48, tip = "Writs listed." },
-	{ key = "itemPrice", label = "Item", width = 60, tip = "Cheapest unit of the item." },
-	{ key = "craft", label = "Craft", width = 60,
+	{ key = "writsListed", label = "Listed", width = 48, view = "rep", tip = "Writs listed." },
+	{ key = "itemPrice", label = "Item", width = 60, view = "rep", tip = "Cheapest unit of the item." },
+	{ key = "craft", label = "Craft", width = 60, view = "rep",
 		tip = "Cost to craft one." },
 	{ key = "fill", label = "Fill", width = 60,
 		tip = "Cheaper of buying and crafting, for the count asked." },
 	{ key = "total", label = "Total", width = 60, tip = "Writ plus fill." },
-	{ key = "rep", label = "Rep", width = 44, tip = "Quest rep: 175, 225 or 300." },
-	{ key = "perRep", label = "Per 1k rep", width = 60, tip = "Total per 1000 rep." },
+	{ key = "gold", label = "Gold", width = 56,
+		tip = "Gold the quest pays, as seen at the quest. Grey: not seen yet, the most it pays." },
+	{ key = "profit", label = "Profit", width = 60, view = "profit", tip = "Gold less the total." },
+	{ key = "rep", label = "Rep", width = 44, view = "rep", tip = "Quest rep: 175, 225 or 300." },
+	{ key = "perRep", label = "Per 1k rep", width = 60, view = "rep",
+		tip = "Total less gold, per 1000 rep. Below 0: paid to take it." },
 	{ key = "done", label = "Done", width = 40, tip = "Done on this character (once only)." },
 	{ key = "place", label = "Turn in", width = 108, tip = "Where to turn it in." },
 }
 
+local function Gold(entry)
+	local text = ShortMoney(entry.gold)
+	return entry.goldSeen and text or GRAY_FONT_COLOR:WrapTextInColorCode(text)
+end
+
+-- Each column's text, by its key.
+local CELL = {
+	name = function(entry)
+		local name = W.ColoredItemName(entry.item, entry.name)
+		return entry.count > 1 and ("%d x %s"):format(entry.count, name) or name
+	end,
+	tier = function(entry) return entry.tier or DASH end,
+	writPrice = function(entry) return ShortMoney(entry.writPrice) end,
+	writsListed = function(entry) return entry.writsListed > 0 and tostring(entry.writsListed) or DASH end,
+	itemPrice = function(entry) return ShortMoney(entry.itemPrice) end,
+	craft = function(entry) return ShortMoney(entry.craft) end,
+	fill = function(entry) return ShortMoney(entry.fill) end,
+	total = function(entry) return ShortMoney(entry.total) end,
+	gold = Gold,
+	profit = function(entry) return entry.profit and W.ShortSignedMoney(entry.profit) or DASH end,
+	rep = function(entry) return entry.rep and tostring(entry.rep) or DASH end,
+	perRep = function(entry)
+		return entry.perRep and entry.perRep < 0 and W.ShortSignedMoney(entry.perRep) or ShortMoney(entry.perRep)
+	end,
+	done = function(entry) return entry.done and GREEN_FONT_COLOR:WrapTextInColorCode("Yes") or "" end,
+	place = function(entry) return entry.place or DASH end,
+}
+
 local function FillRow(cells, entry)
-	local name = W.ColoredItemName(entry.item, entry.name)
-	cells[1]:SetText(entry.count > 1 and ("%d x %s"):format(entry.count, name) or name)
-	cells[2]:SetText(entry.tier or DASH)
-	cells[3]:SetText(ShortMoney(entry.writPrice))
-	cells[4]:SetText(entry.writsListed > 0 and tostring(entry.writsListed) or DASH)
-	cells[5]:SetText(ShortMoney(entry.itemPrice))
-	cells[6]:SetText(ShortMoney(entry.craft))
-	cells[7]:SetText(ShortMoney(entry.fill))
-	cells[8]:SetText(ShortMoney(entry.total))
-	cells[9]:SetText(entry.rep and tostring(entry.rep) or DASH)
-	cells[10]:SetText(ShortMoney(entry.perRep))
-	cells[11]:SetText(entry.done and GREEN_FONT_COLOR:WrapTextInColorCode("Yes") or "")
-	cells[12]:SetText(entry.place or DASH)
+	for index, column in ipairs(COLUMNS) do
+		cells[index]:SetText(CELL[column.key](entry))
+	end
 end
 
 local function Line(text)
@@ -182,7 +229,7 @@ local function ShowTooltip(row, entry)
 		Line(("Turn in: %s%s"):format(who or "the customer", entry.place and (", " .. entry.place) or ""))
 	end
 	if entry.rep then
-		Line(("Reward: %d rep, up to %s"):format(entry.rep, Money(entry.gold)))
+		Line(("Reward: %d rep, %s%s"):format(entry.rep, entry.goldSeen and "" or "up to ", Money(entry.gold)))
 	end
 	if entry.done then
 		GameTooltip_AddColoredLine(GameTooltip, "Done on this character", GREEN_FONT_COLOR, true)
@@ -249,10 +296,29 @@ local function Build(frame)
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
-	list = W.CreateList({
-		parent = page, inset = inset, columns = COLUMNS, sortKey = "perRep",
+	local _, shownInView = W.ColumnViews({
+		parent = page, columns = COLUMNS, views = VIEWS,
+		options = function()
+			return ns.db.options.writs
+		end,
 		hidden = function()
 			return ns.db.options.hiddenWritsColumns
+		end,
+		onSelect = function(view)
+			list.sortKey, list.descending = VIEW_SORT[view][1], VIEW_SORT[view][2]
+			list:ApplyColumns()
+			UI:Refresh(true)
+		end,
+	})
+
+	local sort = VIEW_SORT[ns.db.options.writs.view] or VIEW_SORT.rep
+	list = W.CreateList({
+		parent = page, inset = inset, columns = COLUMNS, sortKey = sort[1],
+		hidden = function()
+			return shownInView
+		end,
+		view = function()
+			return ns.db.options.writs.view
 		end,
 		item = function(entry)
 			return entry.item
@@ -264,8 +330,8 @@ local function Build(frame)
 			UI:Refresh(true)
 		end,
 	})
-	-- The cheapest reputation first.
-	list.descending = false
+	-- The cheapest reputation first, or the most profit.
+	list.descending = sort[2]
 end
 
 -- Shows or hides the page inside the window; builds it the first time it is shown.

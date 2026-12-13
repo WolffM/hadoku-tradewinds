@@ -605,7 +605,9 @@ and a little gold. Since the hotfixes of 2026-12-08 each writ can be done once
 per character, and three of them complete "Special Deliveries", worth 4000
 reputation.
 
-Each row is a writ, priced in your faction's house:
+Each row is a writ, priced in your faction's house. Tabs at the top show it two
+ways: **Reputation**, what the reputation costs, and **Profit**, what a writ makes
+once the quest's gold is paid; each opens sorted its own way.
 
 - **Writ for** is the item it asks for, with the count when it is more than one;
 - **Tier**: Journeyman writs need no level, Expert writs level 20, Artisan
@@ -616,14 +618,18 @@ Each row is a writ, priced in your faction's house:
   or what a vendor asks;
 - **Fill** is the count at the cheaper of the two, and **Total** the writ and
   its fill;
+- **Gold** is what the quest pays back: what its quest window showed, when you
+  have opened or turned in that writ's quest on any character, else the most the
+  hotfix notes give (1g, 2g 50s or 6g by tier), in grey;
+- **Profit** (Profit tab) is the gold less the total, the column that tab sorts by;
 - **Rep** is the reputation the quest gives (175, 225 or 300 by tier), and
-  **Per 1k rep** the total for each thousand of it, the column it sorts by at
-  first;
+  **Per 1k rep** the total less the gold for each thousand of it, below nothing
+  when the quest pays more than the writ costs; the Reputation tab sorts by it;
 - **Done** marks a writ this character has done, and **Turn in** says where the
   customer is.
 
 The tooltip adds who on the account can make the item, the customer's name and
-the gold the quest pays (up to 1g, 2g 50s or 6g by tier). The bottom line adds
+the gold the quest pays. The bottom line adds
 what the three cheapest writs not yet done come to, which is the cheapest way
 through Special Deliveries. Under **Options**: one tier or any, only what this
 character has not done (on at first), and only writs on the auction house.

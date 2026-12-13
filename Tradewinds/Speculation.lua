@@ -603,24 +603,6 @@ local function RefreshRecipes()
 	recipeList:SetMessage(not selected and "Click a reagent above to see the recipes made from it." or nil)
 end
 
--- The columns switched off under Options, and those of the other tabs at the top: what is
--- switched on or off writes through to the saved option.
-local VIEW_OF = {}
-for _, column in ipairs(COLUMNS) do
-	VIEW_OF[column.key] = column.view
-end
-local shownInView = setmetatable({}, {
-	__index = function(_, key)
-		if VIEW_OF[key] and VIEW_OF[key] ~= ns.db.options.speculation.view then
-			return true
-		end
-		return ns.db.options.hiddenSpeculationColumns[key]
-	end,
-	__newindex = function(_, key, value)
-		ns.db.options.hiddenSpeculationColumns[key] = value
-	end,
-})
-
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
@@ -665,29 +647,20 @@ local function Build(frame)
 		onSort = RefreshRecipes,
 	})
 
-	-- Price, Volume and Yours, at the top, as Crafting has Profit and Advance.
-	local views = CreateFrame("Frame", nil, page, "TabSystemTemplate")
-	views:SetPoint("TOPLEFT", 290, -26)
-	views.minTabWidth, views.maxTabWidth = 72, 72
-	for _, view in ipairs(VIEWS) do
-		views:AddTab(view[2])
-	end
-	local function ViewIndex()
-		for index, view in ipairs(VIEWS) do
-			if view[1] == ns.db.options.speculation.view then
-				return index
-			end
-		end
-		return 1
-	end
-	views:SetTabSelectedCallback(function(tabID)
-		ns.db.options.speculation.view = VIEWS[tabID][1]
-		views:SetTabVisuallySelected(tabID)
-		list:ApplyColumns()
-		UI:Refresh()
-		return true
-	end)
-	views:SetTabVisuallySelected(ViewIndex())
+	-- Price, Volume and Yours, at the top.
+	local _, shownInView = W.ColumnViews({
+		parent = page, columns = COLUMNS, views = VIEWS,
+		options = function()
+			return ns.db.options.speculation
+		end,
+		hidden = function()
+			return ns.db.options.hiddenSpeculationColumns
+		end,
+		onSelect = function()
+			list:ApplyColumns()
+			UI:Refresh()
+		end,
+	})
 
 	-- The window's width, not every tab's columns summed; the item column no wider than
 	-- its name needs, the rest shared by the tab's own up to half as wide again, and what

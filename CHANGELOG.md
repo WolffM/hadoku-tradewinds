@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Writs** counts the gold a writ's quest pays back. A **Profit** tab beside
+  **Reputation** shows what each writ makes, and the cost per 1000 reputation is
+  now what is left after the gold. The gold is what the quest window showed once
+  you have seen it, else the most the patch notes give, in grey.
 - **Shopping**: a quantity over what is up comes down to what can be bought, in
   place of "Too few up".
 - **Speculation**'s tabs fit the window: the item column no longer takes the room of

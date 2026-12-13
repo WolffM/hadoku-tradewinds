@@ -194,6 +194,48 @@ function W.ShowTip(owner, title, text)
 	GameTooltip:Show()
 end
 
+-- Tabs at the top of a page that show one group of a list's columns at a time, as Crafting
+-- has Profit and Advance: a column's view says which tab it is on, one without on all.
+-- config: parent, columns, views = { { key, label }, ... }, options() (the table whose view
+-- keeps the tab chosen), hidden() (the columns switched off under Options), onSelect(view).
+-- Returns the tabs, and the set of columns to give the list as hidden: the other tabs' and
+-- those switched off; what is switched on or off writes through to hidden().
+function W.ColumnViews(config)
+	local viewOf = {}
+	for _, column in ipairs(config.columns) do
+		viewOf[column.key] = column.view
+	end
+	local hidden = setmetatable({}, {
+		__index = function(_, key)
+			if viewOf[key] and viewOf[key] ~= config.options().view then
+				return true
+			end
+			return config.hidden()[key]
+		end,
+		__newindex = function(_, key, value)
+			config.hidden()[key] = value
+		end,
+	})
+	local tabs = CreateFrame("Frame", nil, config.parent, "TabSystemTemplate")
+	tabs:SetPoint("TOPLEFT", 290, -26)
+	tabs.minTabWidth, tabs.maxTabWidth = 72, 90
+	local chosen = 1
+	for index, view in ipairs(config.views) do
+		tabs:AddTab(view[2])
+		if view[1] == config.options().view then
+			chosen = index
+		end
+	end
+	tabs:SetTabSelectedCallback(function(tabID)
+		config.options().view = config.views[tabID][1]
+		tabs:SetTabVisuallySelected(tabID)
+		config.onSelect(config.views[tabID][1])
+		return true
+	end)
+	tabs:SetTabVisuallySelected(chosen)
+	return tabs, hidden
+end
+
 ------------------------------------------------------------------------
 -- Sortable list
 ------------------------------------------------------------------------

@@ -30,6 +30,11 @@ agent needs that those do not say.
   The recipe is the form's `GetRecipeInfo().recipeID`, a spell, read through
   `Market:RecipeOfSpell`. Checked against the client's interface code and the stub
   only, not yet seen in the game.
+- **A writ's gold is the most the hotfix notes give until its quest window is seen**
+  (`Writs.lua`). `Writs:NoteQuestReward` reads `GetQuestID` and `GetRewardMoney` on
+  `QUEST_DETAIL` and `QUEST_COMPLETE`, as the client's `QuestInfo.lua` shows the reward,
+  into `TradewindsDB.writGold` per quest, account-wide. Unseen in the game: that a writ's
+  quest window gives its quest id there, and whether the gold differs by level.
 - **Verify every template and API against the client's own source before using
   it.** Forever is interface 16001, build 1.60.1, game type "camelot": the
   retail (Mainline) UI code with a classic ruleset. Its FrameXML is the

@@ -46,6 +46,14 @@ Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Writs, options = ns.Writs, ns.db.options
 
+-- The gold a writ's quest pays, noted as its quest window shows it: 5s for 903's, 15s for
+-- 902's, 5s for 900's. A quest that is no writ's is not noted.
+for _, seen in ipairs({ { 9103, 500 }, { 9102, 1500 }, { 9100, 500 }, { 5, 999 } }) do
+	Stub.questID, Stub.rewardMoney = seen[1], seen[2]
+	Stub.Fire(seen[1] == 9100 and "QUEST_DETAIL" or "QUEST_COMPLETE")
+end
+eq(tostring(ns.db.writGold[9103]) .. " " .. tostring(ns.db.writGold[5]), "500 nil", "a writ's quest gold noted, no other")
+
 local function List(filter)
 	local found = Writs:List({ tier = filter.tier, notDone = filter.notDone, listed = filter.listed, search = filter.search or "" })
 	ns.Market:Sort(found, "perRep", false)
@@ -59,21 +67,26 @@ end
 
 -- The list ------------------------------------------------------------------------------
 -- 903: the writ 9s; a Potion P costs 3s, or 2 Herb A (17c) and a vial (4c) = 38c to make.
---   Total 9s 38c; 938 x 1000 / 175 = 5360 a thousand reputation.
--- 902: the writ 25s; a Cloth C costs 40c, or an Oil O (48c) to make: 40c. Total 25s 40c;
---   2540 x 1000 / 225 = 11288.9.
+--   Total 9s 38c, less the quest's 5s: 438 x 1000 / 175 = 2502.9 a thousand reputation.
+-- 902: the writ 25s; a Cloth C costs 40c, or an Oil O (48c) to make: 40c. Total 25s 40c,
+--   less 15s: 1040 x 1000 / 225 = 4622.2.
 -- 900: the writ 50s; an Elixir E costs 3g 80s, or 2 Oil O and a vial = 1s to make. Total
---   51s; 5100 x 1000 / 175 = 29142.9.
--- 901: twenty Oil O at 8.5c each to make (a Herb A, 17c, makes two) = 1s 70c; no writ listed.
+--   51s, less 5s: 4600 x 1000 / 175 = 26285.7.
+-- 901: twenty Oil O at 8.5c each to make (a Herb A, 17c, makes two) = 1s 70c; no writ listed,
+--   and its gold not seen: the most an Artisan writ pays, 6g.
 local all = List({})
 eq(Keys(all), "903 902 900 901", "cheapest reputation first; a writ nobody lists last")
 local potion, cloth, elixir, oil = all[1], all[2], all[3], all[4]
 eq(potion.writPrice .. " " .. potion.itemPrice .. " " .. potion.craft .. " " .. potion.fill .. " " .. potion.total,
 	"900 300 38 38 938", "903: writ, item, craft, fill, total")
-eq(potion.perRep, 938000 / 175, "903: per thousand reputation")
+eq(potion.perRep, 438000 / 175, "903: per thousand reputation, less the gold the quest pays")
+eq(potion.gold .. " " .. tostring(potion.goldSeen) .. " " .. potion.profit, "500 true -438",
+	"903: the gold seen, and the writ's profit: 5s less 9s 38c")
 eq(cloth.fill .. " " .. cloth.total .. " " .. cloth.rep, "40 2540 225", "902: bought beats crafted")
 eq(elixir.craft .. " " .. elixir.fill .. " " .. elixir.total, "100 100 5100", "900: crafted beats bought")
 eq(oil.fill .. " " .. tostring(oil.total) .. " " .. tostring(oil.done), "170 nil 1", "901: a fill but no writ to buy, and done")
+eq(oil.gold .. " " .. tostring(oil.goldSeen) .. " " .. tostring(oil.profit), "60000 false nil",
+	"901: gold not seen, the most it pays; no total, so no profit")
 eq(Writs:Cheapest(all), 938 + 2540 + 5100, "the three cheapest not done, for Special Deliveries")
 
 eq(Keys(List({ notDone = true })), "903 902 900", "leaving out what this character has done")
@@ -91,8 +104,10 @@ end
 eq(#box.provider.list, 3, "what this character has done is left out at first")
 local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
-eq(table.concat(cells, " | "), "Potion P | Journeyman | 9s | 2 | 3s | 38c | 38c | 9.4s | 175 | "
-	.. "53.6s |  | Redridge Mountains", "a row: item, tier, writ, listed, item, craft, fill, total, rep, per 1k, done, place")
+-- Per 1k rep: 438 x 1000 / 175 = 2503, 25s.
+eq(table.concat(cells, " | "), "Potion P | Journeyman | 9s | 2 | 3s | 38c | 38c | 9.4s | 5s | "
+	.. ns.Widgets.ShortSignedMoney(-438) .. " | 175 | 25s |  | Redridge Mountains",
+	"a row: item, tier, writ, listed, item, craft, fill, total, gold, profit, rep, per 1k, done, place")
 local status
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("3 cheapest not done", 1, true) then status = frame.text end
@@ -104,7 +119,40 @@ local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("Wants 1 Potion P: 0g 3s 0c each (30 listed)", 1, true) ~= nil, true, "the tooltip: what it asks for")
 eq(tip:find("Craft: 0g 0s 38c each", 1, true) ~= nil, true, "what making it costs")
 eq(tip:find("Turn in: Marcy Baker, Redridge Mountains", 1, true) ~= nil, true, "and where it goes")
-eq(tip:find("Reward: 175 rep, up to 1g 0s 0c", 1, true) ~= nil, true, "and what it pays")
+eq(tip:find("Reward: 175 rep, 0g 5s 0c", 1, true) ~= nil, true, "and what it pays, as seen")
+
+-- Reputation and Profit, the tabs at the top.
+local views
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "TabSystemTemplate" and (frame.tabLabels or {})[1] == "Reputation" then views = frame end
+end
+local function Headers()
+	local row, labels
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "ColumnDisplayButtonShortTemplate" and frame.column.label == "Writ for" then row = frame.parent end
+	end
+	labels = {}
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent == row and frame.shown ~= false then
+			labels[#labels + 1] = frame.column.label
+		end
+	end
+	return table.concat(labels, ", ")
+end
+eq(table.concat(views.tabLabels, ", ") .. " / " .. views.selectedTabID, "Reputation, Profit / 1", "two tabs, on Reputation")
+eq(Headers(), "Writ for, Tier, Writ, Listed, Item, Craft, Fill, Total, Gold, Rep, Per 1k rep, Done, Turn in",
+	"Reputation: what the reputation costs")
+-- Profit, most first: 903 makes -4s 38c, 902 15s - 25s 40c = -10s 40c, 900 5s - 51s = -46s.
+views:SetTab(2, true)
+eq(Headers() .. " / " .. options.writs.view, "Writ for, Tier, Writ, Fill, Total, Gold, Profit, Done, Turn in / profit",
+	"Profit: what a writ makes, remembered")
+local order = {}
+for index, entry in ipairs(box.provider.list) do order[index] = entry.writ end
+eq(table.concat(order, " "), "903 902 900", "sorted by profit, the most first")
+views:SetTab(1, true)
+order = {}
+for index, entry in ipairs(box.provider.list) do order[index] = entry.writ end
+eq(table.concat(order, " "), "903 902 900", "and back on Reputation, the cheapest reputation first")
 
 local menu
 for _, frame in ipairs(Stub.frames) do
@@ -154,6 +202,22 @@ Click(1)
 Stub.controlDown = false
 eq(Shopping() .. " " .. Popup(popups), [["Craftsman's Writ: Potion P";;;;;;;;;;;#;;1 / "Potion P";;;;;;;;;;;#;;1 none]],
 	"ctrl-right-click shops too, and gives no page")
+
+-- Each tab sorts its own way. With 902's quest seen paying 20s, 902 is the cheaper
+-- reputation, 540 x 1000 / 225 = 2400 against 903's 2503, but makes less: -5s 40c against
+-- 903's -4s 38c.
+ns.db.writGold[9102] = 2000
+options.writs.notDone = true
+local function Order()
+	local keys = {}
+	for index, entry in ipairs(box.provider.list) do keys[index] = entry.writ end
+	return table.concat(keys, " ")
+end
+views:SetTab(1, true)
+eq(Order(), "902 903 900", "Reputation: the cheapest reputation first")
+views:SetTab(2, true)
+eq(Order(), "903 902 900", "Profit: the most profit first")
+views:SetTab(1, true)
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
