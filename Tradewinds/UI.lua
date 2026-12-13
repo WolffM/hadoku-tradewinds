@@ -101,14 +101,15 @@ local POWERUP_GROUP = {
 local PAGE_OPTION = { [TAB_ADVANCE] = "leveling" }
 local GROUPS = { CRAFTING_GROUP, WRITS_GROUP, POWERUP_GROUP }
 -- The tabs under the window, left to right: label (false for Blackwater's, named by the
--- game), its page or group of pages, and the option that shows it, if it can be hidden.
+-- game), its page or group of pages, and the option that shows it. Settings has none: it
+-- always shows, so that the others can be switched back on.
 local TABS = {
-	{ "Holdings", TAB_HOLDINGS },
-	{ "History", TAB_HISTORY },
-	{ "Crafting", CRAFTING_GROUP },
-	{ false, TAB_BLACKWATER },
-	{ "Speculation", TAB_SPECULATION },
-	{ "Disenchant", TAB_DISENCHANT },
+	{ "Holdings", TAB_HOLDINGS, "holdingsTab" },
+	{ "History", TAB_HISTORY, "historyTab" },
+	{ "Crafting", CRAFTING_GROUP, "craftTab" },
+	{ false, TAB_BLACKWATER, "blackwaterTab" },
+	{ "Speculation", TAB_SPECULATION, "speculationTab" },
+	{ "Disenchant", TAB_DISENCHANT, "disenchantTab" },
 	{ "Writs & Crates", WRITS_GROUP, "writsTab" },
 	{ "Power-up", POWERUP_GROUP, "twinkTab" },
 	{ "Settings", TAB_SETTINGS },
@@ -1107,10 +1108,21 @@ local function TabShown(page)
 		and (not PAGE_OPTION[page] or ns.db.options[PAGE_OPTION[page]])
 end
 
--- The tab the character last had open, if it is still shown.
+-- The tab the character last had open, if it is still shown; else Crafting, else the first
+-- tab shown.
 local function CurrentTab()
 	local tab = ns.char.tab
-	return TabShown(tab) and tab or TAB_CRAFTING
+	if TabShown(tab) then
+		return tab
+	elseif TabShown(TAB_CRAFTING) then
+		return TAB_CRAFTING
+	end
+	for _, info in ipairs(TABS) do
+		local page = type(info[2]) == "table" and GroupPage(info[2]) or info[2]
+		if TabShown(page) then
+			return page
+		end
+	end
 end
 
 -- The tabs under the window, as on the auction house; those at the top of a tab two pages
@@ -1353,6 +1365,9 @@ function UI:Open(profession)
 		professionDropdown:GenerateMenu()
 	end
 	if profession then
+		if not ns.db.options.craftTab then
+			UI:SetTabShown("craftTab", true)
+		end
 		ns.char.tab = GroupPage(CRAFTING_GROUP)
 	end
 	if frame:IsShown() then
@@ -1362,8 +1377,9 @@ function UI:Open(profession)
 	end
 end
 
--- Shows or hides the tab of an optional page (option: "writsTab", or "twinkTab" for Power-up). A page
--- whose tab goes while it is open gives way to Crafting.
+-- Shows or hides a tab under the window (option: TABS' third field, as "writsTab"), or a page
+-- of a group (PAGE_OPTION). A page whose tab goes while it is open gives way to Crafting, or
+-- the first tab shown.
 function UI:SetTabShown(option, shown)
 	ns.db.options[option] = shown
 	if frame then
@@ -1506,7 +1522,7 @@ local function BuildSettings(panel, withOpen)
 	end
 	for _, tab in ipairs(TABS) do
 		if tab[3] then
-			Switch(tab[3], ("Show the %s tab"):format(tab[1]), function(shown)
+			Switch(tab[3], ("Show the %s tab"):format(tab[1] or ns.FACTION_LABEL.neutral), function(shown)
 				UI:SetTabShown(tab[3], shown)
 			end)
 		end

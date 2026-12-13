@@ -27,6 +27,14 @@ local OPTION_DEFAULTS = {
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
+	-- Each tab under the window but Settings, switched off under Options > AddOns or the Settings
+	-- tab; asked for by name, it comes back.
+	holdingsTab = true,
+	historyTab = true,
+	craftTab = true,
+	blackwaterTab = true,
+	speculationTab = true,
+	disenchantTab = true,
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Power-up tab, likewise, or by /tw gear, /tw consumables or /tw powerup
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns

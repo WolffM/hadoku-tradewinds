@@ -210,13 +210,34 @@ local shownSwitches = {}
 for index, check in ipairs(inWindow) do
 	shownSwitches[index] = ("%s %s"):format(check.Text.text, tostring(check:GetChecked() == true))
 end
-eq(table.concat(shownSwitches, " / "), "Show the Writs & Crates tab false / Show the Power-up tab true / "
+eq(table.concat(shownSwitches, " / "), "Show the Holdings tab true / Show the History tab true / Show the Crafting tab true / "
+	.. "Show the Blackwater tab true / Show the Speculation tab true / Show the Disenchant tab true / "
+	.. "Show the Writs & Crates tab false / Show the Power-up tab true / "
 	.. "Profession leveling: the Advance page, and leveling apart in History true / "
 	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button false",
 	"each switch, ticked as the setting is")
-inWindow[1]:SetChecked(true)
-inWindow[1].scripts.OnClick(inWindow[1])
+inWindow[7]:SetChecked(true)
+inWindow[7].scripts.OnClick(inWindow[7])
 eq(tostring(tabs[7].shown) .. " " .. ns.char.tab, "true 12", "ticked here, Writs & Crates' tab comes back, the window staying on Settings")
+
+-- Every tab but Settings can go. Crafting open and switched off, the window goes to the
+-- first tab left; with none left, to Settings, which stays.
+tabs[3].scripts.OnClick(tabs[3])
+inWindow[3]:SetChecked(false)
+inWindow[3].scripts.OnClick(inWindow[3])
+eq(tostring(tabs[3].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[4].points[1][2] == tabs[2]), "false 3 true",
+	"Crafting's tab goes, the window opens Holdings, and Blackwater's follows History")
+for index = 1, 8 do
+	inWindow[index]:SetChecked(false)
+	inWindow[index].scripts.OnClick(inWindow[index])
+end
+eq(tostring(tabs[9].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[9].points[1][2] == TradewindsFrame),
+	"true 12 true", "with every other tab off, Settings is first and open")
+SlashCmdList.TRADEWINDS("bank")
+eq(tostring(ns.db.options.holdingsTab) .. " " .. ns.char.tab, "true 3", "/tw bank brings Holdings back")
+TradewindsFrame:Hide()
+SlashCmdList.TRADEWINDS("")
+eq(ns.char.tab, 3, "/tw opens on it")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

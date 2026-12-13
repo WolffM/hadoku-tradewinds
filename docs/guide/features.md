@@ -12,7 +12,10 @@ under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
 **Speculation**, **Disenchant** and, last, **Settings** (`/tw settings`), which
 shows that Options page's text and switches in the window. Two more, **Writs & Crates** and **Power-up**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
-`/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`), which ticks it. Writs and
+`/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`), which ticks it. Every
+tab but Settings has a switch there: one switched off goes from under the window
+until ticked again or asked for by name (`/tw bank`, `/tw history`, a profession's
+name), and the window opens on Crafting, or the first tab left, in its place. Writs and
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open. Crafting does the same with **Profit** and
 **Advance**, and Power-up with **Gear** and **Consumables**.
