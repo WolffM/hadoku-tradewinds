@@ -3,27 +3,26 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.5.0
 
 - **Settings tab**: the last tab under the window (`/tw settings`) shows what the
   Options › AddOns page does, its switches included, without leaving the window.
-- **Power-up**: the Twink page is now **Gear** (`/tw gear`). Both pages price in your
-  faction's auction house only, and lose the Blackwater, Where, Listed, Sold and Req
-  columns; Gear shows Upgrade without Score, held against nothing for another class.
-- **Power-up**: a role **Any**, counting each item for the role it suits best.
-- **Consumables**: four lists, Food, Enhancement, Elixir (30 minutes or more) and
-  Potion, each with Power/1g beside Power and a **vs usual** column, green when an
-  item is cheaper than usual. How long it lasts is in the tooltip.
+- **Twink** is now **Power-up**, with two pages at its top: **Gear**, the gear as
+  before (`/tw gear`), and **Consumables** (`/tw consumables`), the food, elixirs,
+  flasks, scrolls, potions, stones, oils and armor kits up for sale, ranked by the
+  power they give your role for each gold. They come in four lists: Food,
+  Enhancement, Elixir (30 minutes or more) and Potion, each with Power/1g beside
+  Power and a **vs usual** column, green when an item is cheaper than usual. An hour
+  of a buff counts against its price; a potion for one fight counts once. The class,
+  level, search and Options above them hold on both pages.
+- **Power-up** prices in your faction's auction house only: the Blackwater, Where,
+  Listed, Sold and Req columns are gone. Gear shows Upgrade without Score, held
+  against nothing worn when shopping for another class. A role **Any** counts each
+  item for the role it suits best.
 - **Speculation**: **Held**, what your characters hold of an item, is now the first
   column on all three tabs.
 - **Speculation**: a **Level** column on the Volume tab, the levels a reagent is
   mostly found at (1, 20, 30, 40, 50 or 60 and up), for telling what few players farm.
-- **Twink** is now **Power-up**, with two pages at its top: **Twink**, the gear as
-  before, and **Consumables**, the elixirs, food, scrolls, flasks, stones, oils and
-  armor kits up for sale, ranked by the power they give your role for each gold. An
-  hour of a buff counts against its price; a potion for one fight counts once. The
-  class, level, search and Options above them hold on both pages. `/tw consumables`
-  opens it.
 - **Selling**: once all of an item is posted, the item chosen next is the one after it
   as the list is sorted now; it could jump to another row when prices had changed.
 - **Speculation**: Can pay is gone (Room says the same), and Deposit moves to the
