@@ -640,6 +640,10 @@ SlashCmdList.TRADEWINDS = function(message)
 		ns.UI:OpenPowerUp()
 		return
 	end
+	if wanted == "settings" or wanted == "options" then
+		ns.UI:OpenSettingsTab()
+		return
+	end
 	if wanted == "minimap" then
 		ns.MinimapButton:SetShown(not ns.db.options.minimapButton)
 		ns.Print(ns.db.options.minimapButton and "minimap button on." or "minimap button off.")

@@ -150,8 +150,8 @@ for _, frame in ipairs(Stub.frames) do
 end
 local labels = {}
 for index, tab in ipairs(tabs) do labels[index] = tab:GetText() end
-eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Writs & Crates, Power-up",
-	"eight tabs under the window, Writs and Crates sharing one")
+eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Writs & Crates, Power-up, Settings",
+	"nine tabs under the window, Writs and Crates sharing one")
 tabs[3].scripts.OnClick(tabs[3])
 eq(shared.shown, false, "another tab hides Writs and Crates' own tabs")
 tabs[7].scripts.OnClick(tabs[7])
@@ -194,6 +194,29 @@ eq(ns.char.tab, 1, "the Crafting tab opens on Profit, not the Advance page last 
 SlashCmdList.TRADEWINDS("advance")
 eq(tostring(ns.db.options.leveling) .. " " .. tostring(crafting.tabShown[2]) .. " " .. ns.char.tab, "true true 10",
 	"/tw advance switches it back on")
+
+-- The Settings tab: the options page's switches in the window, as the settings are now.
+local panelSwitches = {}
+for option, check in pairs(switches) do panelSwitches[option] = check end
+SlashCmdList.TRADEWINDS("settings")
+eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab, "12 9", "/tw settings opens the Settings tab, the ninth")
+local inWindow = {}
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") and frame ~= panelSwitches[frame.option] then
+		inWindow[#inWindow + 1] = frame
+	end
+end
+local shownSwitches = {}
+for index, check in ipairs(inWindow) do
+	shownSwitches[index] = ("%s %s"):format(check.Text.text, tostring(check:GetChecked() == true))
+end
+eq(table.concat(shownSwitches, " / "), "Show the Writs & Crates tab false / Show the Power-up tab true / "
+	.. "Profession leveling: the Advance page, and leveling apart in History true / "
+	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button false",
+	"each switch, ticked as the setting is")
+inWindow[1]:SetChecked(true)
+inWindow[1].scripts.OnClick(inWindow[1])
+eq(tostring(tabs[7].shown) .. " " .. ns.char.tab, "true 12", "ticked here, Writs & Crates' tab comes back, the window staying on Settings")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

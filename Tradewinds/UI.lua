@@ -81,7 +81,7 @@ local state = {
 -- Writs and Crates, and Power-up's two (Gear and Consumables), each two sharing one and
 -- chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
-	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES, TAB_SETTINGS = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 -- Pages that share a tab under the window: their labels at its top, where those stand, and
 -- the field of ns.char keeping the one last open. The tab opens on that one. Crafting's are
 -- each 72 wide, so each page's controls after them, from UI.CRAFT_CONTROLS_X, stand clear.
@@ -111,6 +111,7 @@ local TABS = {
 	{ "Disenchant", TAB_DISENCHANT },
 	{ "Writs & Crates", WRITS_GROUP, "writsTab" },
 	{ "Power-up", POWERUP_GROUP, "twinkTab" },
+	{ "Settings", TAB_SETTINGS },
 }
 -- page -> its tab under the window.
 local BUTTON_OF = {}
@@ -1254,6 +1255,7 @@ function UI:SelectTab(tab)
 	ns.Disenchant:SetShown(tab == TAB_DISENCHANT, frame)
 	ns.Twink:SetShown(BUTTON_OF[tab] == POWERUP_GROUP.button, frame,
 		tab == TAB_CONSUMABLES and ns.Twink.CONSUMABLES or ns.Twink.GEAR)
+	UI:ShowSettingsPage(tab == TAB_SETTINGS)
 	UI:Refresh(true)
 end
 
@@ -1293,6 +1295,10 @@ function UI:Refresh(resetScroll)
 	elseif CurrentTab() == TAB_ADVANCE then
 		awaitingItems = false
 		ns.Advance:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_SETTINGS then
+		awaitingItems = false
+		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
 	list = state.profession and Market:List(state.profession, state) or {}
@@ -1431,6 +1437,10 @@ function UI:OpenPowerUp()
 	OpenTab(GroupPage(POWERUP_GROUP))
 end
 
+function UI:OpenSettingsTab()
+	OpenTab(TAB_SETTINGS)
+end
+
 function UI:Toggle()
 	if frame and frame:IsShown() then
 		frame:Hide()
@@ -1440,11 +1450,13 @@ function UI:Toggle()
 end
 
 local settingsCategory -- Tradewinds' page under Options > AddOns, once registered
+local settingsPage -- the window's Settings tab, once shown
 
--- A page under Options > AddOns: what the addon is, how to open it, and whose data it
--- shows. Umbral Market asks for its credit in an addon's options panel too.
-function UI:RegisterSettings()
-	local panel = CreateFrame("Frame")
+-- What the page under Options > AddOns and the window's Settings tab both show: what the
+-- addon is, whose data it shows, and a switch for each setting; withOpen adds a button that
+-- opens the window. Returns the switches. Umbral Market asks for its credit in an addon's
+-- options panel too.
+local function BuildSettings(panel, withOpen)
 	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 16, -16)
 	title:SetText("Tradewinds")
@@ -1455,16 +1467,20 @@ function UI:RegisterSettings()
 	about:SetJustifyH("LEFT")
 	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, which cheap reagents of dear goods to speculate on, what is worth disenchanting, what gear to buy a twink, and which consumables give the most power for their price. Type /tw to open it, or bind a key to it under Key Bindings.")
 
-	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-	open:SetSize(160, 24)
-	open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -12)
-	open:SetText("Open Tradewinds")
-	open:SetScript("OnClick", function()
-		UI:Open()
-	end)
+	local above = about
+	if withOpen then
+		local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+		open:SetSize(160, 24)
+		open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -12)
+		open:SetText("Open Tradewinds")
+		open:SetScript("OnClick", function()
+			UI:Open()
+		end)
+		above = open
+	end
 
 	local credits = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	credits:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -20)
+	credits:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
 	credits:SetWidth(560)
 	credits:SetJustifyH("LEFT")
 	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
@@ -1472,7 +1488,7 @@ function UI:RegisterSettings()
 
 	-- What only some players want, off until switched on here: a tick box for each. Profession
 	-- leveling, which most do, is on until switched off.
-	local previous = credits
+	local previous, switches = credits, {}
 	local function Switch(option, label, apply)
 		local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
 		check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previous == credits and -4 or 0, previous == credits and -16 or 0)
@@ -1486,6 +1502,7 @@ function UI:RegisterSettings()
 		end)
 		check.option = option
 		previous = check
+		switches[#switches + 1] = check
 	end
 	for _, tab in ipairs(TABS) do
 		if tab[3] then
@@ -1504,9 +1521,32 @@ function UI:RegisterSettings()
 	Switch("minimapButton", "Show a minimap button", function(shown)
 		ns.MinimapButton:SetShown(shown)
 	end)
+	return switches
+end
 
+-- A page under Options > AddOns.
+function UI:RegisterSettings()
+	local panel = CreateFrame("Frame")
+	BuildSettings(panel, true)
 	settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "Tradewinds")
 	Settings.RegisterAddOnCategory(settingsCategory)
+end
+
+-- Shows or hides the window's Settings tab, the same as the page under Options > AddOns, its
+-- switches as the settings are now. Built the first time it is shown.
+function UI:ShowSettingsPage(isShown)
+	if isShown and not settingsPage then
+		settingsPage = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
+		settingsPage:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
+		settingsPage:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+		settingsPage.switches = BuildSettings(settingsPage, false)
+	end
+	if settingsPage then
+		settingsPage:SetShown(isShown)
+		for _, check in ipairs(settingsPage.switches) do
+			check:SetChecked(ns.db.options[check.option])
+		end
+	end
 end
 
 -- Opens Options > AddOns on Tradewinds' page.

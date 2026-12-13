@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Settings tab**: the last tab under the window (`/tw settings`) shows what the
+  Options › AddOns page does, its switches included, without leaving the window.
 - **Power-up**: the Twink page is now **Gear** (`/tw gear`). Both pages price in your
   faction's auction house only, and lose the Blackwater, Where, Listed, Sold and Req
   columns; Gear shows Upgrade without Score, held against nothing for another class.

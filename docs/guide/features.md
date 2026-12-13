@@ -7,14 +7,15 @@ button is there too, off until ticked on that page or until `/tw minimap`, which
 switches it on and off: a click opens or closes the window, a right-click opens
 the Options page, and dragging moves it round the minimap's edge. Tradewinds is
 also in the minimap's list of addons, which opens it the same way, button or
-not. Six tabs sit
+not. Seven tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
-**Speculation** and **Disenchant**. Two more, **Writs & Crates** and **Power-up**,
+**Speculation**, **Disenchant** and, last, **Settings** (`/tw settings`), which
+shows that Options page's text and switches in the window. Two more, **Writs & Crates** and **Power-up**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
 `/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`), which ticks it. Writs and
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open. Crafting does the same with **Profit** and
-**Advance**, and Power-up with **Twink** and **Consumables**.
+**Advance**, and Power-up with **Gear** and **Consumables**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. After a full scan at the auction house, by
 Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
