@@ -3,6 +3,11 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Shopping**, **Selling** and **Cancelling** no longer leave the game's Buy
+  tab looking chosen beside them, and a click on Buy from them works again.
+
 ## v3.4.3
 
 - **Selling**: after a post the quantity is what is left in your bags, without
