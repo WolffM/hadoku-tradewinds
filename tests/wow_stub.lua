@@ -644,6 +644,18 @@ function Stub.TypeMoney(frame, copper)
 end
 function G.PanelTemplates_SelectTab(tab) tab.selected = true end
 function G.PanelTemplates_DeselectTab(tab) tab.selected = false end
+-- Each of a frame's tabs shown selected or not by the frame's selectedTab, as the game's does.
+function G.PanelTemplates_UpdateTabs(frame)
+	if frame.selectedTab then
+		for index, tab in ipairs(frame.Tabs) do
+			if index == frame.selectedTab then
+				G.PanelTemplates_SelectTab(tab)
+			else
+				G.PanelTemplates_DeselectTab(tab)
+			end
+		end
+	end
+end
 -- A tab sized to its text: the label it had then and the padding and least width asked for.
 function G.PanelTemplates_TabResize(tab, padding, _, minWidth)
 	tab.resized = { tab.text, padding, minWidth }

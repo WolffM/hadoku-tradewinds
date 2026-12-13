@@ -33,7 +33,10 @@ agent needs that those do not say.
 - **Touch the game's own frames only with `hooksecurefunc` and `HookScript`.**
   Replacing a method or writing a field of a Blizzard frame taints it, and the
   auction house's purchase code then stops working. `Tooltip.lua` anchors a
-  frame of its own to the Buy Now dialog instead of writing into it.
+  frame of its own to the Buy Now dialog instead of writing into it. The one
+  other touch is the game's own `PanelTemplates_DeselectTab` and
+  `PanelTemplates_UpdateTabs` on its auction house tabs (`Auction.lua`): they
+  call the tab's widget methods and write no field.
 - **Umbral Market's terms are part of the design.** One whole-house request per
   house per hourly scan, never a loop over `/item/{id}` or `/history/{id}`; a
   User-Agent that names the tool; the "Data by Umbral Market" credit visible in
@@ -156,7 +159,10 @@ agent needs that those do not say.
   not made, and right-click shopping fills Auctionator's list as before. They are
   frames of Tradewinds' own over the game's auction house: `hooksecurefunc` on its
   `SetDisplayMode` and `SetPostItem`, and on the post-confirm dialog's `OnAccept`,
-  is all they touch of it. The page is a child of the game's frame that passes it the clicks
+  is all they touch of it, but for the look of its tabs: while a page of ours shows,
+  none of the game's looks chosen (else the chosen one stayed disabled, and a click
+  on Buy from Shopping did nothing), and its own `selectedTab` marks one again when
+  the page goes. Unseen in the game. The page is a child of the game's frame that passes it the clicks
   it does not take (`SetPropagateMouseClicks`), so a window mover hooking its `OnMouseDown`
   (MoveAny, BlizzMove) drags it from our tabs too; a player's MoveAny could not, with the
   page a child of `UIParent`. Unseen with a mover in the game. Buying and posting call `C_AuctionHouse` from their own

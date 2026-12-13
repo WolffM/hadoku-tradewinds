@@ -66,7 +66,14 @@ AuctionHouseFrame.AuctionsTab = Stub.NewWidget("Button")
 AuctionHouseFrame.Tabs = { Stub.NewWidget("Button"), Stub.NewWidget("Button"), AuctionHouseFrame.AuctionsTab }
 AuctionHouseFrame.BuyDialog = Stub.NewWidget("Frame")
 function AuctionHouseFrame:StartCommoditiesPurchase() end
-function AuctionHouseFrame:SetDisplayMode(mode) self.mode = mode end
+-- As the game's: nothing when the mode is already the one shown, else its tab selected.
+function AuctionHouseFrame:SetDisplayMode(mode)
+	if self.mode == mode then return end
+	self.mode = mode
+	PanelTemplates_SetTab(self, mode == "sell" and 2 or 1)
+	PanelTemplates_UpdateTabs(self)
+end
+AuctionHouseFrame:SetDisplayMode("buy")
 -- A bag item right-clicked: the game's sell frame takes it.
 function AuctionHouseFrame:SetPostItem() self:SetDisplayMode("sell") end
 -- The dialog the game shows when a post needs confirming; its own Accept confirms its own post.
@@ -112,8 +119,15 @@ eq(table.concat(cancellingTab.resized, " "), "Cancelling 20 70",
 eq(page:IsShown(), false, "the auction house opens on the game's own frame")
 Click(shoppingTab)
 eq(page:IsShown() and shoppingTab.selected and not sellingTab.selected, true, "a click on Shopping shows it")
+local function GameTabs()
+	local marks = {}
+	for index, tab in ipairs(AuctionHouseFrame.Tabs) do marks[index] = tab.selected and "x" or "." end
+	return table.concat(marks)
+end
+eq(GameTabs(), "...", "and none of the game's tabs is selected, so a click on Buy is heard")
 AuctionHouseFrame:SetDisplayMode("buy")
 eq(page:IsShown() or shoppingTab.selected, false, "the game's own tabs take the frame back")
+eq(GameTabs(), "x..", "Buy, the mode the game was in all along, is selected again")
 Click(page.CloseButton)
 eq(LastSent(), "close", "the page's close button closes the auction house")
 

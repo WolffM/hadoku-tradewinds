@@ -61,6 +61,8 @@ function Pages:HidePage()
 	for _, tab in pairs(tabs) do
 		PanelTemplates_DeselectTab(tab)
 	end
+	-- The game's tab of the mode it is in, selected again by its own selectedTab.
+	PanelTemplates_UpdateTabs(AuctionHouseFrame)
 	for _, module in pairs(modules) do
 		module:SetShown(false)
 	end
@@ -73,6 +75,15 @@ function Pages:Show(page)
 		return false
 	end
 	current = page
+	-- None of the game's tabs looks chosen, and none is disabled as the chosen one is: a click
+	-- on the one of the mode it was in still reaches SetDisplayMode, which takes the page away.
+	-- The game's own PanelTemplates functions, which show, enable and place the tab's parts
+	-- and write nothing into it.
+	for _, tab in ipairs(AuctionHouseFrame.Tabs) do
+		if not tab.isDisabled then -- one the game turned off stays so
+			PanelTemplates_DeselectTab(tab)
+		end
+	end
 	for name, tab in pairs(tabs) do
 		if name == page then
 			PanelTemplates_SelectTab(tab)
