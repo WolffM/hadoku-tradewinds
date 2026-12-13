@@ -214,6 +214,24 @@ for _, element in ipairs(optionsMenu:GenerateMenu().elements) do
 end
 eq(table.concat(columnBoxes, ", "), "Held, Yours, Past sold, Past profit", "Columns lists the tab's own")
 views:SetTab(1, true)
+-- Each tab fills the window's width, and no more: the item no wider than 260, the tab's
+-- own columns sharing the rest.
+for tab = 1, 3 do
+	views:SetTab(tab, true)
+	local total, item, row = 0, nil, nil
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "ColumnDisplayButtonShortTemplate" and frame.column.label == "Item" then
+			row, item = frame.parent, frame.width
+		end
+	end
+	for _, frame in ipairs(Stub.frames) do
+		if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent == row and frame.shown ~= false then
+			total = total + frame.width
+		end
+	end
+	eq(total .. " " .. item, ns.UI.LIST_WIDTH .. " 260", ("tab %d: the window's width, the item 260 of it"):format(tab))
+end
+views:SetTab(1, true)
 
 -- The recipes panel under the list: empty until a reagent is clicked.
 local recipeBox

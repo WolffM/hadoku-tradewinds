@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Speculation**'s tabs fit the window: the item column no longer takes the room of
+  the other tabs' columns, and none is cut off on the right.
 - **The profession window** shows, under a recipe's reagents, what one craft costs
   and what it makes after the cut against what it usually makes, and a **Search** button that puts its reagents on
   the shopping list, for as many crafts as the count beside Create All. Only without

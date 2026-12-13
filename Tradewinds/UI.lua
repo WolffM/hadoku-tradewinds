@@ -60,6 +60,8 @@ for _, column in ipairs(COLUMNS) do
 	LIST_WIDTH = LIST_WIDTH + column.width
 end
 local FRAME_WIDTH = LIST_WIDTH + W.SCROLLBAR_SPACE + 14
+-- How wide a list filling the window is, for a page whose columns would sum to more.
+UI.LIST_WIDTH = LIST_WIDTH
 local FRAME_HEIGHT = 610
 
 local SOURCE_LABEL = {
