@@ -90,6 +90,18 @@ The station comes from the game's own tables, but it does not say where one
 stands, or whether you can use it: a Fermenter you have not got to is as good as
 none.
 
+### On the profession window
+
+Choose a recipe in the game's profession window and Tradewinds shows, under its
+reagents, what one craft costs (**To craft**) and what it makes after the
+house's cut (**Profit**), priced as this tab prices it, with what the product
+sells for. A recipe that makes more than one says how many. **Search** puts the
+reagents you buy at the auction house on the shopping list, for as many crafts
+as the count beside Create All; with the auction house open, the Shopping tab
+searches them at once. With Auctionator loaded, its own line and Search button
+are there instead, and Tradewinds adds nothing. Enchantments make no item, so
+they show neither.
+
 ## Levelling a profession
 
 **Advance**, at the top of the Crafting tab, or `/tw advance`, finds the cheapest

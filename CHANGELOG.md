@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **The profession window** shows, under a recipe's reagents, what one craft costs
+  and what it makes after the cut, and a **Search** button that puts its reagents on
+  the shopping list, for as many crafts as the count beside Create All. Only without
+  Auctionator, which has its own.
 - **Speculation** splits its columns into tabs at the top: Price, Volume and
   Yours. Price adds the weekly price trend, Volume the units listed now, and
   Yours what you have bought and sold of it here before and what that made.

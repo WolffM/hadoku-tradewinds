@@ -22,6 +22,14 @@ agent needs that those do not say.
 
 ## Rules that are easy to break
 
+- **The profession window's line and Search button stand in for Auctionator's, and
+  only without it** (`Professions.lua`). A frame of Tradewinds' own, a child of
+  `ProfessionsFrame.CraftingPage.SchematicForm`, made on `TRADE_SKILL_SHOW`, placed
+  under the form's `Reagents` (or `OptionalReagents` when shown), as Auctionator 358
+  places its own on Forever, and refreshed by `hooksecurefunc` on the form's `Init`.
+  The recipe is the form's `GetRecipeInfo().recipeID`, a spell, read through
+  `Market:RecipeOfSpell`. Checked against the client's interface code and the stub
+  only, not yet seen in the game.
 - **Verify every template and API against the client's own source before using
   it.** Forever is interface 16001, build 1.60.1, game type "camelot": the
   retail (Mainline) UI code with a classic ruleset. Its FrameXML is the
@@ -256,7 +264,7 @@ tests/run_tests.sh --fixture-only   # what CI runs
 
 Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_holdings.lua`, `tests/test_history.lua`, `tests/test_trades.lua`,
-`tests/test_tooltip.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
+`tests/test_tooltip.lua`, `tests/test_professions.lua`, `tests/test_scan.lua`, `tests/test_speculation.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
 `tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
 `tests/test_auction.lua`, `tests/test_minimap.lua`, `tests/test_advance.lua`,

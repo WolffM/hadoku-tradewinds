@@ -807,7 +807,7 @@ local OPTIONAL = {
 	TradewindsDB = true, TradewindsCharDB = true, Tradewinds_Recipes = true, Tradewinds_Prices = true,
 	Auctionator = true, TradewindsFrame = true, AuctionHouseFrame = true,
 	AUCTION_EXPIRED_MAIL_SUBJECT = true, AUCTION_REMOVED_MAIL_SUBJECT = true, GetInboxItemLink = true,
-	GetMinimapShape = true, TradewindsMinimapButton = true,
+	GetMinimapShape = true, TradewindsMinimapButton = true, ProfessionsFrame = true,
 }
 
 for name, value in pairs(G) do rawset(_G, name, value) end

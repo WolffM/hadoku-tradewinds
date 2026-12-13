@@ -529,6 +529,7 @@ events:RegisterEvent("MERCHANT_UPDATE")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("TOOLTIP_DATA_UPDATE")
 events:RegisterEvent("QUEST_DATA_LOAD_RESULT")
+events:RegisterEvent("TRADE_SKILL_SHOW")
 events:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 events:RegisterEvent("TRADE_SKILL_CLOSE")
 events:RegisterEvent("NEW_RECIPE_LEARNED")
@@ -557,7 +558,10 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.UI:OnNameLoaded()
 	elseif event == "TOOLTIP_DATA_UPDATE" or event == "QUEST_DATA_LOAD_RESULT" then
 		ns.UI:OnNameLoaded()
+	elseif event == "TRADE_SKILL_SHOW" then
+		ns.Professions:Attach()
 	elseif event == "TRADE_SKILL_LIST_UPDATE" then
+		ns.Professions:Update()
 		if not recipesRead then
 			recipesRead = true
 			ns.Market:NoteKnownRecipes()
