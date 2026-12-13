@@ -5,7 +5,7 @@ questions a trader keeps asking the auction house. Which of my recipes make
 money? Is this item cheaper in the other auction house? Is anything in my banks
 worth listing today? What have my auctions earned me? Which cheap reagents of
 dear goods could rise far? What does each Craftsman's Writ cost to fill? Which Waylaid Crate is cheapest to fill? Which gear is worth more
-disenchanted? What should a twink buy? It opens with `/tw` and looks like one of the game's
+disenchanted? What gear and consumables give the most power for the gold? It opens with `/tw` and looks like one of the game's
 own windows.
 
 The first tab, Holdings, lists what your characters keep in their banks and
@@ -24,8 +24,9 @@ should give.
 Two more tabs are off until switched on. Writs & Crates sets each Craftsman's
 Writ beside the price of the item that fills it, bought or crafted, and what
 that comes to for a thousand reputation, and finds the cheapest fill of each
-Waylaid Crate for its Merchant's Favor. Twink finds the best gear and
-consumables for sale for a class held at a level cap.
+Waylaid Crate for its Merchant's Favor. Power-up finds the best gear for sale
+for a class held at a level cap, and the consumables that give it the most power
+for their price.
 
 An addon cannot reach the web, so the prices come from a small updater, run
 when you want newer prices or, if you choose, on its own while the game runs. It

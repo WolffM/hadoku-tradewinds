@@ -66,7 +66,8 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
 | `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |
 | `Tradewinds/Disenchant.lua` | The Disenchant page: what disenchanting gives by quality and item level, against price |
-| `Tradewinds/Twink.lua`      | The Twink page: gear a class can wear under a level cap, scored from the game's stats, and consumables |
+| `Tradewinds/Twink.lua`      | The Power-up tab's row of filters, and its Twink page: gear a class can wear under a level cap, scored from the game's stats |
+| `Tradewinds/Consumables.lua` | The Power-up tab's Consumables page: the stats each consumable adds, weighted for the role, per gold |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
 | `Tradewinds/Scan.lua`       | The full scan: every auction of the open house at once, priced as the scans do, into what was seen |
 | `Tradewinds/Auction.lua`    | The Shopping, Selling and Cancelling tabs at the auction house, without Auctionator: their tabs and the page over the game's |
@@ -77,7 +78,7 @@ game reads them at login and on `/reload`.
 | `tools/update_prices.py`     | Fetches houses and recipes, counts sales per house, writes `Data/*.lua`        |
 | `tools/windows_updater.py`   | `TradewindsUpdater.exe`: finds the game, installs the addon, runs the addon's `Updater/update_prices.py` and shows what it fetched; optionally a logon task that fetches while the game runs |
 | `tools/tradewinds_install.py` | Installs or updates the addon from the newest release and fetches once; the exe's install, and on Linux the one-line install, with `--auto` for its timer |
-| `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them, gear the game never disenchants, its disenchant brackets checked; writes `tools/recipe_sources.lua` |
+| `tools/build_sources.py`     | Recipe sources and Craftsman's Writs from AllTheThings, stations from the game's tables, crate fills checked against them, gear the game never disenchants, its disenchant brackets checked, the stats each consumable adds from the game's spell tables; writes `tools/recipe_sources.lua` |
 | `tools/crate_fills.json`     | What fills each Waylaid Crate, from the guides; the game holds only the counts |
 | `tools/att_extract.lua`      | Runs the AllTheThings database under Lua 5.1 inside a stand-in environment     |
 | `tools/items_seed.json`      | Names of items no auction house lists, so reagents still have a name           |

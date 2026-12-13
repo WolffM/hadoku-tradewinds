@@ -77,10 +77,11 @@ local state = {
 }
 
 -- The pages of the window; ns.char.tab keeps the one last open, so their numbers stay as
--- they were saved. Each has a tab under the window but Crafting's two (Profit and Advance)
--- and Writs and Crates, each two sharing one and chosen by the tabs at its top.
+-- they were saved. Each has a tab under the window but Crafting's two (Profit and Advance),
+-- Writs and Crates, and Power-up's two (Twink and Consumables), each two sharing one and
+-- chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
-	TAB_TWINK, TAB_ADVANCE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 -- Pages that share a tab under the window: their labels at its top, where those stand, and
 -- the field of ns.char keeping the one last open. The tab opens on that one. Crafting's are
 -- each 72 wide, so each page's controls after them, from UI.CRAFT_CONTROLS_X, stand clear.
@@ -91,10 +92,14 @@ local CRAFTING_GROUP = {
 }
 UI.CRAFT_CONTROLS_X = 354
 local WRITS_GROUP = { pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300 }
+-- Power-up's stand after the row its two pages share: class, level and search.
+local POWERUP_GROUP = {
+	pages = { TAB_TWINK, TAB_CONSUMABLES }, labels = { "Twink", "Consumables" }, saved = "powerupTab", x = 500, width = 90,
+}
 -- Pages of a group that an option can hide, as TABS' third field does a tab: the Advance
 -- page goes with profession leveling.
 local PAGE_OPTION = { [TAB_ADVANCE] = "leveling" }
-local GROUPS = { CRAFTING_GROUP, WRITS_GROUP }
+local GROUPS = { CRAFTING_GROUP, WRITS_GROUP, POWERUP_GROUP }
 -- The tabs under the window, left to right: label (false for Blackwater's, named by the
 -- game), its page or group of pages, and the option that shows it, if it can be hidden.
 local TABS = {
@@ -105,7 +110,7 @@ local TABS = {
 	{ "Speculation", TAB_SPECULATION },
 	{ "Disenchant", TAB_DISENCHANT },
 	{ "Writs & Crates", WRITS_GROUP, "writsTab" },
-	{ "Twink", TAB_TWINK, "twinkTab" },
+	{ "Power-up", POWERUP_GROUP, "twinkTab" },
 }
 -- page -> its tab under the window.
 local BUTTON_OF = {}
@@ -1247,7 +1252,8 @@ function UI:SelectTab(tab)
 	ns.Writs:SetShown(tab == TAB_WRITS, frame)
 	ns.Crates:SetShown(tab == TAB_CRATES, frame)
 	ns.Disenchant:SetShown(tab == TAB_DISENCHANT, frame)
-	ns.Twink:SetShown(tab == TAB_TWINK, frame)
+	ns.Twink:SetShown(BUTTON_OF[tab] == POWERUP_GROUP.button, frame,
+		tab == TAB_CONSUMABLES and ns.Twink.CONSUMABLES or ns.Twink.GEAR)
 	UI:Refresh(true)
 end
 
@@ -1281,7 +1287,7 @@ function UI:Refresh(resetScroll)
 	elseif CurrentTab() == TAB_DISENCHANT then
 		awaitingItems = ns.Disenchant:Refresh(resetScroll)
 		return
-	elseif CurrentTab() == TAB_TWINK then
+	elseif CurrentTab() == TAB_TWINK or CurrentTab() == TAB_CONSUMABLES then
 		awaitingItems = ns.Twink:Refresh(resetScroll)
 		return
 	elseif CurrentTab() == TAB_ADVANCE then
@@ -1350,7 +1356,7 @@ function UI:Open(profession)
 	end
 end
 
--- Shows or hides the tab of an optional page (option: "writsTab" or "twinkTab"). A page
+-- Shows or hides the tab of an optional page (option: "writsTab", or "twinkTab" for Power-up). A page
 -- whose tab goes while it is open gives way to Crafting.
 function UI:SetTabShown(option, shown)
 	ns.db.options[option] = shown
@@ -1416,6 +1422,15 @@ function UI:OpenTwink()
 	OpenTab(TAB_TWINK)
 end
 
+function UI:OpenConsumables()
+	OpenTab(TAB_CONSUMABLES)
+end
+
+-- The Power-up tab, on the page of it last open.
+function UI:OpenPowerUp()
+	OpenTab(GroupPage(POWERUP_GROUP))
+end
+
 function UI:Toggle()
 	if frame and frame:IsShown() then
 		frame:Hide()
@@ -1438,7 +1453,7 @@ function UI:RegisterSettings()
 	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 	about:SetWidth(560)
 	about:SetJustifyH("LEFT")
-	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, which cheap reagents of dear goods to speculate on, what is worth disenchanting, and what to buy a twink. Type /tw to open it, or bind a key to it under Key Bindings.")
+	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, which cheap reagents of dear goods to speculate on, what is worth disenchanting, what gear to buy a twink, and which consumables give the most power for their price. Type /tw to open it, or bind a key to it under Key Bindings.")
 
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(160, 24)

@@ -166,6 +166,61 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"Expert Ingots: the game's Stock Crate counts are \[20\]"):
             build_sources.crates_of(fills, names, links, effects, spell_effects)
 
+    def test_consumables(self):
+        # 600 an elixir, 601 food, 602 a healing potion, 603 a sharpening stone, 604 a scope, 605 an
+        # armor kit, 606 a mana oil, 607 a drink, 608 a ray that lowers an enemy's spell damage,
+        # 609 gear with a use: each item's use is spell 7100 + its last digit.
+        classes = {600 + n: (0, 1) for n in range(9)}
+        classes[609] = (4, 1)
+        links = [{"ItemID": str(600 + n), "ItemEffectID": str(n)} for n in range(10)]
+        item_effects = [{"ID": str(n), "SpellID": str(7100 + n)} for n in range(10)]
+
+        def effect(spell, index, kind, aura=0, points=0, misc=0, trigger=0, period=0):
+            return {"SpellID": str(spell), "EffectIndex": str(index), "Effect": str(kind), "EffectAura": str(aura),
+                    "EffectBasePointsF": str(points), "EffectMiscValue_0": str(misc), "EffectTriggerSpell": str(trigger),
+                    "EffectAuraPeriod": str(period)}
+        spell_effects = [
+            effect(7100, 0, 6, 29, 25, 1), effect(7100, 1, 6, 290, 2),          # Agility 25, crit 2%
+            effect(7101, 0, 64, trigger=7120), effect(7101, 1, 6, 227, 8, trigger=7121),
+            effect(7120, 0, 6, 84, 30),                                          # eating, seated
+            effect(7121, 0, 6, 29, 1, 0),                                        # well fed: Strength, by the food's 8
+            effect(7102, 0, 10, points=400),
+            effect(7103, 0, 54, misc=50), effect(7104, 0, 53, misc=51), effect(7105, 0, 53, misc=52),
+            effect(7106, 0, 54, misc=53), effect(7122, 0, 6, 85, 12, 0),         # the oil's mana regeneration
+            effect(7107, 0, 6, 85, 50, 0),                                       # drinking
+            effect(7108, 0, 6, 13, -40, 126),
+            effect(7109, 0, 6, 29, 10, 2),
+        ]
+        spell_misc = [{"SpellID": "7100", "DurationIndex": "9"}, {"SpellID": "7120", "DurationIndex": "8"},
+                      {"SpellID": "7121", "DurationIndex": "7"}, {"SpellID": "7107", "DurationIndex": "8"},
+                      {"SpellID": "7108", "DurationIndex": "9"}]
+        durations = [{"ID": "7", "Duration": "900000"}, {"ID": "8", "Duration": "18000"}, {"ID": "9", "Duration": "1800000"}]
+
+        def enchant(row, duration, *parts):
+            fields = {"ID": str(row), "Duration": str(duration)}
+            for index in range(3):
+                kind, points, arg = parts[index] if index < len(parts) else (0, 0, 0)
+                fields.update({f"Effect_{index}": str(kind), f"EffectPointsMin_{index}": str(points),
+                               f"EffectArg_{index}": str(arg)})
+            return fields
+        enchants = [enchant(50, 1800, (2, 2, 0)), enchant(51, 0, (2, 3, 0)), enchant(52, 0, (4, 8, 0), (5, 1, 7)),
+                    enchant(53, 1800, (3, 0, 7122))]
+        # Swords, axes and daggers for the stone; bows, guns and crossbows for the scope.
+        equipped = [{"SpellID": "7103", "EquippedItemClass": "2", "EquippedItemSubclass": "33219"},
+                    {"SpellID": "7104", "EquippedItemClass": "2", "EquippedItemSubclass": "262156"}]
+        self.assertEqual(build_sources.consumables_of(classes, links, item_effects, spell_effects, spell_misc, durations,
+                                                      enchants, equipped), {
+            600: {"stats": {"AGILITY": 25, "CRIT_RATING": 2}, "lasts": 1800},
+            601: {"stats": {"STRENGTH": 8}, "lasts": 900},
+            603: {"stats": {"DAMAGE": 2}, "lasts": 1800},
+            604: {"stats": {"RANGED_DAMAGE": 3}},
+            605: {"stats": {"ARMOR": 8, "STAMINA": 1}},
+            606: {"stats": {"POWER_REGEN0": 12}, "lasts": 1800},
+        })
+        text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
+                                    1_800_000_000, consumables={604: {"stats": {"RANGED_DAMAGE": 3}}})
+        self.assertIn("consumables = {\n  [604]={stats={RANGED_DAMAGE=3}},\n},", text)
+
     def test_gear_that_cannot_be_disenchanted(self):
         loot = [{"Class": str(kind), "Quality": str(quality), "MinLevel": str(low), "MaxLevel": str(high)}
                 for kind, quality, low, high in sorted(build_sources.BRACKETS)]

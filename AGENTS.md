@@ -164,8 +164,9 @@ agent needs that those do not say.
   Crafting, Blackwater and Disenchant take only the cut off; a deposit costs only through
   the listings that expired or were cancelled, the History tab's Lost. The user chose this
   on 2026-12-11.
-- **The Twink tab's rules are classic and its weights a guess, unverified in this
-  client.** Who wears what is the classic proficiency table in `Twink.lua`. The
+- **The Power-up tab's rules are classic and its weights a guess, unverified in this
+  client.** Its Twink and Consumables pages share one row of filters and Options
+  (`Twink.lua`: `Twink:Filter`, `Twink:Candidates`), so a filter added there holds on both. Who wears what is the classic proficiency table in `Twink.lua`. The
   client's `SkillRaceClassInfo` cannot confirm it: it carries retail rows (one-hand
   axes for rogues, polearms for druids, allied-race masks); the stat
   names are the client's `ITEM_MOD_*_SHORT` global strings (wago.tools `GlobalStrings`),
@@ -173,6 +174,16 @@ agent needs that those do not say.
   Required level and weapon speed are read from `C_TooltipInfo` lines by the client's
   `ITEM_MIN_LEVEL`, `ITEM_MIN_SKILL` and `SPEED` strings: the user saw Fire Goggles ask level 36 in game
   where the item table and Umbral say 0; that the tooltip data carries it is unverified.
+- **A consumable's power is the stats the game's spell tables give it, unseen in the game**
+  (`consumables_of` in `build_sources.py`, `Consumables.lua`). Its use spell's auras, the
+  spells it triggers, and the enchant it puts on gear, by `SpellEffect`,
+  `SpellItemEnchantment` and `SpellEquippedItems`. Forever's food gives its Well Fed buff by
+  a trigger that carries the amount (aura 227): the spell text "gain $s2 Strength" says the
+  food's points are the buff's. Eating and drinking (regeneration on a spell of a minute or
+  less) and what only restores health or mana add no power: counted as health, cheap healing
+  potions and bandages topped every role's list on 2026-12-13. Per gold counts an hour of
+  what lasts 10 minutes or more, one use of the rest; weapon damage a swing counts at a
+  2.5-second weapon. That the tooltips agree, and which buffs stack, is not yet seen.
 - **The Shopping, Selling and Cancelling tabs stand in for Auctionator's, and only
   without it** (`Auction.lua`, `Shopping.lua`, `Selling.lua`, `Cancelling.lua`). With Auctionator loaded they are
   not made, and right-click shopping fills Auctionator's list as before. They are

@@ -3,7 +3,7 @@ summary: >-
   A World of Warcraft: Forever addon for deciding which trades are worth
   making, whether crafting, carrying goods from Blackwater, selling from the
   bank, speculating or disenchanting, judging what they earned, and shopping
-  for twinks. An updater fetches live prices.
+  for gear and consumables. An updater fetches live prices.
 features:
   - name: Crafting profits and levelling
     summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin, and the vendor, reputation, drop or quest that teaches it; and the cheapest way to raise the profession at today''s prices.'
@@ -11,8 +11,8 @@ features:
   - name: Blackwater comparison
     summary: "Each item's price in your faction's auction house and at Blackwater, and what carrying it across earns."
     anchor: blackwater-comparison
-  - name: Holdings, disenchanting and twinks
-    summary: 'What your characters keep in banks and bags, which of it is selling above its usual price today, which gear is worth more disenchanted, and what to buy a twink.'
+  - name: Holdings, disenchanting and power-ups
+    summary: 'What your characters keep in banks and bags, which of it is selling above its usual price today, which gear is worth more disenchanted, and which gear and consumables give a twink the most power for the gold.'
     anchor: holdings
   - name: Auction history
     summary: 'Each sale set against what it cost you, whether crafted, carried from Blackwater or kept in the bank, with profit, margin and timing.'

@@ -30,6 +30,7 @@ Writs.lua
 Crates.lua
 Disenchant.lua
 Twink.lua
+Consumables.lua
 Tooltip.lua
 Professions.lua
 Scan.lua

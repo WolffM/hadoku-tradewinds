@@ -5,6 +5,12 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Twink** is now **Power-up**, with two pages at its top: **Twink**, the gear as
+  before, and **Consumables**, the elixirs, food, scrolls, flasks, stones, oils and
+  armor kits up for sale, ranked by the power they give your role for each gold. An
+  hour of a buff counts against its price; a potion for one fight counts once. The
+  class, level, search and Options above them hold on both pages. `/tw consumables`
+  opens it.
 - **Selling**: once all of an item is posted, the item chosen next is the one after it
   as the list is sorted now; it could jump to another row when prices had changed.
 - **Speculation**: Can pay is gone (Room says the same), and Deposit moves to the

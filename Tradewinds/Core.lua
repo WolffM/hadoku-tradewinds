@@ -28,7 +28,7 @@ local OPTION_DEFAULTS = {
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
-	twinkTab = false,       -- the Twink tab, likewise, or by /tw twink
+	twinkTab = false,       -- the Power-up tab, likewise, or by /tw twink, /tw consumables or /tw powerup
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
 	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
 	allWays = false,        -- History's summary keeps a way of trading's row with nothing of it in two weeks
@@ -73,13 +73,12 @@ local DISENCHANT_DEFAULTS = {
 	canDisenchant = false, -- only what the character's Enchanting allows
 }
 
--- The Twink tab's own. class, role and cap stay nil until chosen: the character's
--- class, its usual role, and the bracket of its level.
+-- The Power-up tab's own, the same on its Twink and Consumables pages. class, role and cap
+-- stay nil until chosen: the character's class, its usual role, and the bracket of its level.
 local TWINK_DEFAULTS = {
-	view = "gear",    -- "gear", or "consumables"
 	bestOnly = true,  -- only the best of each slot, or of each kind of consumable
-	upgrades = false, -- only what scores above what the character wears
-	professions = true, -- gear that needs a profession only when the character played has it, at that skill
+	upgrades = false, -- only gear that scores above what the character wears
+	professions = true, -- what needs a profession only when the character played has it, at that skill
 }
 
 -- The Crafting tab's Advance page: which recipes the cheapest way up may use.
@@ -485,9 +484,12 @@ local function InitSavedVariables()
 		db.options.advance.learnedDefault = true
 	end
 	db.options.hiddenAdvanceColumns = db.options.hiddenAdvanceColumns or {}
-	-- The Twink tab: for whom, at what level, what to show, and its hidden columns.
+	-- The Power-up tab: for whom, at what level, what to show, and each page's hidden columns.
+	-- Its pages were once a view of one: the tabs at its top choose them now.
 	db.options.twink = FillDefaults(db.options.twink or {}, TWINK_DEFAULTS)
+	db.options.twink.view = nil
 	db.options.hiddenTwinkColumns = db.options.hiddenTwinkColumns or {}
+	db.options.hiddenConsumableColumns = db.options.hiddenConsumableColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -628,6 +630,14 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "twink" then
 		ns.UI:OpenTwink()
+		return
+	end
+	if wanted == "consumables" or wanted == "consumable" then
+		ns.UI:OpenConsumables()
+		return
+	end
+	if wanted == "powerup" or wanted == "power-up" then
+		ns.UI:OpenPowerUp()
 		return
 	end
 	if wanted == "minimap" then

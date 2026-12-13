@@ -150,7 +150,7 @@ for _, frame in ipairs(Stub.frames) do
 end
 local labels = {}
 for index, tab in ipairs(tabs) do labels[index] = tab:GetText() end
-eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Writs & Crates, Twink",
+eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Writs & Crates, Power-up",
 	"eight tabs under the window, Writs and Crates sharing one")
 tabs[3].scripts.OnClick(tabs[3])
 eq(shared.shown, false, "another tab hides Writs and Crates' own tabs")
@@ -161,22 +161,22 @@ tabs[8].scripts.OnClick(tabs[8])
 tabs[7].scripts.OnClick(tabs[7])
 eq(ns.char.tab .. " " .. shared.selectedTabID, "7 2", "or on Crates")
 
--- Writs & Crates and Twink are off until switched on, under Options > AddOns or by asking for them.
-eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].shown), "true false", "Twink's tab is off; Writs & Crates', asked for, is on")
+-- Writs & Crates and Power-up are off until switched on, under Options > AddOns or by asking for them.
+eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].shown), "true false", "Power-up's tab is off; Writs & Crates', asked for, is on")
 eq(tabs[6].points[1][2] == TradewindsFrame, false, "the tabs follow one another")
 local switches = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") then switches[frame.option] = frame end
 end
-eq(switches.writsTab.Text.text .. " / " .. switches.twinkTab.Text.text, "Show the Writs & Crates tab / Show the Twink tab",
+eq(switches.writsTab.Text.text .. " / " .. switches.twinkTab.Text.text, "Show the Writs & Crates tab / Show the Power-up tab",
 	"the options page has a switch for each")
 switches.twinkTab:SetChecked(true)
 switches.twinkTab.scripts.OnClick(switches.twinkTab)
-eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[7]), "true true", "ticking Twink's shows its tab, after Writs & Crates")
+eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[7]), "true true", "ticking Power-up's shows its tab, after Writs & Crates")
 switches.writsTab:SetChecked(false)
 switches.writsTab.scripts.OnClick(switches.writsTab)
 eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[6]) .. " " .. ns.char.tab .. " " .. TradewindsFrame.selectedTab,
-	"false true 1 3", "unticking Writs & Crates hides its tab, Twink moves up, and the window leaves Crates for Crafting")
+	"false true 1 3", "unticking Writs & Crates hides its tab, Power-up moves up, and the window leaves Crates for Crafting")
 
 -- Profession leveling is on until switched off: the Advance page goes with it.
 local crafting = Stub.FindByTemplate("TabSystemTemplate", 1)

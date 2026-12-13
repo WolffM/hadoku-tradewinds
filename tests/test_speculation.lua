@@ -186,7 +186,7 @@ eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, 
 	"its columns: the recipes of the selected item, then the list")
 
 -- Tabs at the top show one group of columns at a time: Price first.
-local views = Stub.FindByTemplate("TabSystemTemplate", 3)
+local views = Stub.FindByTemplate("TabSystemTemplate", 4)
 local function Shown()
 	local labels = {}
 	for _, frame in ipairs(Stub.frames) do

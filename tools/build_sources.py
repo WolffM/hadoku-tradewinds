@@ -417,8 +417,132 @@ def no_disenchant_of(items, sparse, loot):
                   and int(row["Flags_0"]) & NO_DISENCHANT)
 
 
+CONSUMABLE = 0
+# Spell effects and auras, as the game's SpellEffect numbers them.
+APPLY_AURA, ENCHANT_ITEM, ENCHANT_ITEM_TEMPORARY, TRIGGER_SPELL = 6, 53, 54, 64
+PERIODIC_TRIGGER, PERIODIC_TRIGGER_WITH_VALUE = 23, 227
+MOD_STAT, MOD_DAMAGE_DONE, MOD_RESISTANCE, MOD_SKILL, MOD_REGEN, MOD_POWER_REGEN = 29, 13, 22, 30, 84, 85
+MOD_INCREASE_ENERGY, MOD_ARMOR = 35, 674  # 674: Forever's armor aura ("Increases armor by $s1")
+DEFENSE_SKILL, ALL_MAGIC, PHYSICAL, MANA = 95, 126, 1, 0
+# What an aura adds, by the stat names of the game's ITEM_MOD_*_SHORT strings, which the
+# Twink tab's weights use too; a misc value picks the stat or the school.
+STAT_OF_MISC = {0: "STRENGTH", 1: "AGILITY", 2: "STAMINA", 3: "INTELLECT", 4: "SPIRIT"}
+SCHOOL_OF_MASK = {2: "HOLY", 4: "FIRE", 8: "NATURE", 16: "FROST", 32: "SHADOW", 64: "ARCANE"}
+STAT_OF_AURA = {34: "HEALTH", 52: "CRIT_MELEE_RATING", 54: "HIT_RATING", 55: "HIT_SPELL_RATING", 161: "HEALTH_REGEN",
+                57: "CRIT_SPELL_RATING", 99: "ATTACK_POWER", 124: "RANGED_ATTACK_POWER", 135: "SPELL_HEALING_DONE",
+                290: "CRIT_RATING"}
+# SpellItemEnchantment: its effect kinds, and the stats of kind 5 by the game's item mod numbers.
+ENCHANT_DAMAGE, ENCHANT_EQUIP_SPELL, ENCHANT_RESISTANCE, ENCHANT_STAT = 2, 3, 4, 5
+STAT_OF_ITEM_MOD = {3: "AGILITY", 4: "STRENGTH", 5: "INTELLECT", 6: "SPIRIT", 7: "STAMINA",
+                    12: "DEFENSE_SKILL_RATING", 13: "DODGE_RATING", 14: "PARRY_RATING", 31: "HIT_RATING",
+                    32: "CRIT_RATING", 38: "ATTACK_POWER", 45: "SPELL_POWER"}
+# Weapon subclasses, as SpellEquippedItems masks them: bows, guns, thrown, crossbows.
+RANGED_MASK = (1 << 2) | (1 << 3) | (1 << 16) | (1 << 18)
+# Eating and drinking: health or mana regained while seated, for at most this long; not a stat.
+SEATED_SECONDS = 60
+
+
+def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc, durations, enchants, equipped):
+    """The stats each consumable adds, from the game's tables: {item: {"stats": {stat: amount},
+    "lasts": seconds}}, for those that add one. stats are named as the game's
+    ITEM_MOD_*_SHORT strings are (ARMOR the armor, DAMAGE weapon damage a swing, RANGED_DAMAGE
+    a ranged weapon's); lasts is how long they last, missing for an enchant that stays. What
+    only restores health or mana adds none. item_classes: item -> (class,
+    subclass), as Umbral Market has them; the rest rows of the game's ItemXItemEffect,
+    ItemEffect, SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment and
+    SpellEquippedItems. A well fed buff is the spell food triggers after eating, with its
+    amount from the food when the trigger carries one ("gain $s2 Strength"); eating and
+    drinking themselves are left out, as is whatever lowers a stat."""
+    effects_of = {}
+    for row in spell_effects:
+        effects_of.setdefault(int(row["SpellID"]), []).append(row)
+    for rows in effects_of.values():
+        rows.sort(key=lambda row: int(row["EffectIndex"]))
+    length = {int(row["ID"]): int(row["Duration"]) for row in durations}
+    seconds_of = {int(row["SpellID"]): length.get(int(row["DurationIndex"]), 0) // 1000 for row in spell_misc}
+    enchant_of = {int(row["ID"]): row for row in enchants}
+    mask_of = {int(row["SpellID"]): int(row["EquippedItemSubclass"]) for row in equipped
+               if int(row["EquippedItemClass"]) == WEAPON}
+    spell_of_effect = {int(row["ID"]): int(row["SpellID"]) for row in item_effects}
+
+    def add(found, key, amount):
+        if amount > 0:
+            found[key] = found.get(key, 0) + amount
+
+    def aura(stats, kind, misc, amount):
+        if kind == MOD_STAT:
+            for stat in STAT_OF_MISC.values() if misc == -1 else [STAT_OF_MISC.get(misc)]:
+                if stat:
+                    add(stats, stat, amount)
+        elif kind == MOD_DAMAGE_DONE and misc & ALL_MAGIC == ALL_MAGIC:
+            add(stats, "SPELL_DAMAGE_DONE", amount)
+        elif kind == MOD_DAMAGE_DONE and misc in SCHOOL_OF_MASK:
+            add(stats, SCHOOL_OF_MASK[misc] + "_DAMAGE_DONE", amount)
+        elif kind in (MOD_RESISTANCE, MOD_ARMOR) and misc == PHYSICAL:
+            add(stats, "ARMOR", amount)
+        elif kind == MOD_SKILL and misc == DEFENSE_SKILL:
+            add(stats, "DEFENSE_SKILL_RATING", amount)
+        elif kind == MOD_POWER_REGEN and misc == MANA:
+            add(stats, "POWER_REGEN0", amount)
+        elif kind == MOD_INCREASE_ENERGY and misc == MANA:
+            add(stats, "MANA", amount)
+        elif kind in STAT_OF_AURA:
+            add(stats, STAT_OF_AURA[kind], amount)
+
+    def enchant(found, spell, row):
+        for index in range(3):
+            kind, points = int(row[f"Effect_{index}"]), int(row[f"EffectPointsMin_{index}"])
+            arg = int(row[f"EffectArg_{index}"])
+            if kind == ENCHANT_DAMAGE:
+                mask = mask_of.get(spell, 0)
+                add(found["stats"], "RANGED_DAMAGE" if mask and not mask & ~RANGED_MASK else "DAMAGE", points)
+            elif kind == ENCHANT_EQUIP_SPELL:
+                given = {"stats": {}}
+                cast(given, arg, None, 1)
+                for stat, amount in given["stats"].items():
+                    add(found["stats"], stat, amount)
+            elif kind == ENCHANT_RESISTANCE and arg == 0:
+                add(found["stats"], "ARMOR", points)
+            elif kind == ENCHANT_STAT and arg in STAT_OF_ITEM_MOD:
+                add(found["stats"], STAT_OF_ITEM_MOD[arg], points)
+        duration = int(row["Duration"])
+        if duration:
+            found["lasts"] = max(found.get("lasts", 0), duration)
+
+    def cast(found, spell, value, depth):
+        """Adds what a spell gives to found; value: the amount a trigger passed it."""
+        lasts = seconds_of.get(spell, 0)
+        for row in effects_of.get(spell, []):
+            effect, kind = int(row["Effect"]), int(row["EffectAura"])
+            points = round(float(row["EffectBasePointsF"]))
+            misc, trigger = int(row["EffectMiscValue_0"]), int(row["EffectTriggerSpell"])
+            if effect == APPLY_AURA and kind in (PERIODIC_TRIGGER, PERIODIC_TRIGGER_WITH_VALUE) and trigger:
+                if depth < 3:
+                    cast(found, trigger, points if kind == PERIODIC_TRIGGER_WITH_VALUE else None, depth + 1)
+            elif effect == TRIGGER_SPELL and trigger:
+                if depth < 3:
+                    cast(found, trigger, None, depth + 1)
+            elif effect == APPLY_AURA and kind in (MOD_REGEN, MOD_POWER_REGEN) and 0 < lasts <= SEATED_SECONDS:
+                continue
+            elif effect == APPLY_AURA:
+                before = dict(found["stats"])
+                aura(found["stats"], kind, misc, value if value is not None else points)
+                if found["stats"] != before and lasts:
+                    found["lasts"] = max(found.get("lasts", 0), lasts)
+            elif effect in (ENCHANT_ITEM, ENCHANT_ITEM_TEMPORARY) and misc in enchant_of:
+                enchant(found, spell, enchant_of[misc])
+
+    given = {}
+    for row in links:
+        item = int(row["ItemID"])
+        spell = spell_of_effect.get(int(row["ItemEffectID"]))
+        if item_classes.get(item, (None,))[0] == CONSUMABLE and spell:
+            cast(given.setdefault(item, {"stats": {}}), spell, None, 0)
+    return {item: found for item, found in sorted(given.items()) if found["stats"]}
+
+
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
-           no_disenchant=None, starters=None, tools=None):
+           no_disenchant=None, starters=None, tools=None, consumables=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -454,6 +578,10 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += ["},", "-- Waylaid Crates: crate item -> its tier, whether it holds what is gathered, and the",
             "-- ways to fill it, any one of them: { item, count }.", "crates = {"]
     out += [f"  [{crate}]={lua_value(fields)}," for crate, fields in sorted((crates or {}).items())]
+    out += ["},", "-- What a consumable gives, from the game's tables: stats (as its ITEM_MOD_*_SHORT strings",
+            "-- name them; DAMAGE a swing's weapon damage) and how many seconds they last, none for an",
+            "-- enchant that stays.", "consumables = {"]
+    out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((consumables or {}).items())]
     out += ["},", "-- Gear the game's flags say cannot be disenchanted.", "noDisenchant = {"]
     ids = list(no_disenchant or [])
     out += ["  " + ",".join(f"[{item}]=true" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
@@ -495,7 +623,9 @@ def main():
                      wago_table(cache_dir, "ItemSparse", builds["forever"]), spells)
     starters = starters_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]), trainer_spells)
     # Writs are told by name, from the item names the price updater keeps.
-    item_names = {int(item): meta[0] for item, meta in update_prices.read_json(cache_dir / "items.json", {}).items() if meta}
+    item_meta = update_prices.read_json(cache_dir / "items.json", {})
+    item_names = {int(item): meta[0] for item, meta in item_meta.items() if meta}
+    item_classes = {int(item): (meta[2], meta[3]) for item, meta in item_meta.items() if meta}
     writs = writs_of(quests, item_names, names["zone"])
     crates = crates_of(json.loads(CRATE_FILLS.read_text(encoding="utf-8")), item_names,
                        wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
@@ -504,9 +634,16 @@ def main():
     no_disenchant = no_disenchant_of(wago_table(cache_dir, "Item", builds["forever"]),
                                    wago_table(cache_dir, "ItemSparse", builds["forever"]),
                                    wago_table(cache_dir, "ItemDisenchantLoot", builds["forever"]))
+    consumables = consumables_of(item_classes, wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
+                                 wago_table(cache_dir, "ItemEffect", builds["forever"]),
+                                 wago_table(cache_dir, "SpellEffect", builds["forever"]),
+                                 wago_table(cache_dir, "SpellMisc", builds["forever"]),
+                                 wago_table(cache_dir, "SpellDuration", builds["forever"]),
+                                 wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
+                                 wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
-                                      no_disenchant, starters, tools))
+                                      no_disenchant, starters, tools, consumables))
 
     kinds = {}
     for sources in items.values():
@@ -518,7 +655,8 @@ def main():
           f"{len(stations)} of {len(recipes)} recipes need a station, {len(tools)} a tool, "
           f"{len(cooldowns)} have a cooldown; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
-          f"{len(no_disenchant)} items that cannot be disenchanted -> {args.out}")
+          f"{len(no_disenchant)} items that cannot be disenchanted, "
+          f"{len(consumables)} consumables' effects -> {args.out}")
     return 0
 
 

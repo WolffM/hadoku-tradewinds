@@ -9,12 +9,12 @@ the Options page, and dragging moves it round the minimap's edge. Tradewinds is
 also in the minimap's list of addons, which opens it the same way, button or
 not. Six tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
-**Speculation** and **Disenchant**. Two more, **Writs & Crates** and **Twink**,
+**Speculation** and **Disenchant**. Two more, **Writs & Crates** and **Power-up**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
-`/tw crates`, `/tw twink`), which ticks it. Writs and
+`/tw crates`, `/tw twink`, `/tw consumables`, `/tw powerup`), which ticks it. Writs and
 Crates share a tab, with tabs of their own at its top to choose between them; it
 opens on whichever was last open. Crafting does the same with **Profit** and
-**Advance**.
+**Advance**, and Power-up with **Twink** and **Consumables**.
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. After a full scan at the auction house, by
 Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
@@ -785,13 +785,18 @@ marks some gear as never disenchanted, such as enchanter's wands and PvP rank
 rewards; those are left out, but its tables lack most old items, so an odd
 piece may still slip through.
 
-## Twinks
+## Power-up
 
-The **Twink** tab (switched on under Options › AddOns), or `/tw twink`, is a shopping list for a character kept at a
-level cap. Pick a class and a role, and type the cap beside them; the list
-follows as you type. It starts at your character's class and the bracket of its
-level: 19, 29, and so on, and an empty box goes back to that. The
-first dropdown picks **Gear** or **Consumables**.
+The **Power-up** tab (switched on under Options › AddOns) is what to buy to be
+stronger, for a class at a level cap. It has two pages, chosen at its top:
+**Twink**, the gear (`/tw twink`), and **Consumables** (`/tw consumables`);
+`/tw powerup` opens the one last open. The row above them is both pages': pick a
+class and a role, and type the cap beside them; the list follows as you type. It
+starts at your character's class and the bracket of its level: 19, 29, and so on,
+and an empty box goes back to that. The search box and Options hold on both pages
+too.
+
+### Twink
 
 Gear is what either house has up that the class can wear and the cap allows. Mail
 and plate wait for level 40, as they do for hunters, shamans, warriors and
@@ -805,7 +810,7 @@ leaves at none.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
-| Slot        | Gear slot, or kind of consumable                                    |
+| Slot        | Gear slot                                                           |
 | Req         | Level needed                                                        |
 | Score       | Stats weighted for the role                                         |
 | Speed       | Seconds between a weapon's swings                                   |
@@ -820,21 +825,52 @@ hand together. Each weapon slot also keeps its fastest and its slowest weapon
 of those within 85% of the slot's highest damage per second, marked fast and
 slow. Upgrade shows only when the class is your character's own, since
 only then is what it wears the twink's. Point at a row for the stats behind the
-score. Consumables are the potions, elixirs, flasks, scrolls, food, weapon
-stones and oils and bandages the cap allows, the three strongest of each.
+score.
+
+### Consumables
+
+Consumables are the potions, elixirs, flasks, scrolls, food, armor kits, weapon
+stones, oils and scopes either house has up that the cap allows, ranked by how
+much power they give for their price. What each gives comes from the game's own
+spell tables: an elixir's Agility, a scroll's Stamina, the Well Fed buff a food
+gives after ten seconds of eating, a stone's weapon damage. Its **Power** is those
+stats weighted for the role, as gear's are; weapon damage counts as damage per
+second on a weapon of 2.5 seconds. What only restores health or mana adds no
+power and is not listed.
+
+| Column      | What it means                                                       |
+| ----------- | ------------------------------------------------------------------- |
+| Kind        | Potion, elixir, flask, scroll, food, enhancement or other           |
+| Effect      | What it gives                                                       |
+| Req         | Level needed                                                        |
+| Power       | Its stats weighted for the role                                     |
+| Lasts       | How long; Perm. for an enchant that stays                           |
+| Alliance (or Horde), Blackwater, Where, Listed, Sold | As on the Twink page   |
+| Power/1g    | Power per gold                                                      |
+
+Power/1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
+gives twice its power for its price, and a 15-minute food a quarter. What lasts
+less, a potion for one fight, counts once. The list starts with the most power
+per gold; Kind sorts it by kind, the best of each first. Only the best of each
+keeps three of each kind. Point at a row for the stats behind its power.
+
+### Both pages
 
 **Shopping list** puts every row shown on the shopping list; right-click puts
 one. The bottom line says what all the rows cost together. Under **Options**:
-the buy price, only the best of each, only upgrades, and only gear your
-professions allow. That last one is on at first: gear whose tooltip asks for a
-profession, such as engineers' goggles, shows only when the character you are
+the buy price, only the best of each, only upgrades (gear only), and only what
+your professions allow. That last one is on at first: what asks for a profession
+on its tooltip, such as engineers' goggles, shows only when the character you are
 playing has it at that skill. Turn it off to shop for a twink with other
-professions.
+professions. Each page has its own Columns list.
 
 What it does not do: the role weights are a rough guide, not a theorycraft, and
 the classic rules for who wears what are not yet checked against Forever. A one-hand
 weapon is shopped for the main hand only. Until the updater has an item's level
 and slot from a scan, the tab asks the game, which reads every listed piece once.
+Consumables do not know which buffs stack: two elixirs or two foods may not both
+hold, and a weightstone is for blunt weapons only. What a consumable gives is read
+from the game's tables, not yet seen against its tooltip in the game.
 
 ## Shopping and Selling
 
@@ -847,7 +883,7 @@ list first, so it always holds one row's shopping:
 - **Writs**: the writ and the items it asks for, with their count;
 - **Crates**: the empty crate and its cheapest fill;
 - **Disenchant**: the item, when buying to disenchant;
-- **Twink**: the item;
+- **Power-up**: the item;
 - **Holdings**, **History** and **Cancelling**: the item.
 
 A left-click only selects the row, and shift-click still puts the item's link in
@@ -989,8 +1025,8 @@ Friendly.
 less than once a day, and decides whether a reagent you could craft yourself is
 costed that way. **Columns** switches any column but the name on or off; the
 name takes the room a hidden column leaves. The Blackwater, Holdings, History,
-Speculation, Writs, Crates, Disenchant and Twink tabs each have their own search box and their own
-Columns list; the Advance page has its own Columns list.
+Speculation, Writs, Crates, Disenchant and Power-up tabs each have their own search box and their own
+Columns list; the Advance page has its own Columns list, and Power-up's two pages one each.
 
 What it does not do: Learned only knows the character you are logged in on, not
 your other characters.

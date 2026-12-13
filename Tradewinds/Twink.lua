@@ -1,7 +1,8 @@
--- The Twink tab: a shopping list for a character kept at a level cap. For a class and a
--- cap it finds, among what is for sale in the character's house and at Blackwater, the
--- best gear for each slot by its stats, how much better it is than what the character
--- wears, and the strongest consumables the cap allows.
+-- The Power-up tab: what to buy to be stronger, for a class at a level cap, among what is
+-- for sale in the character's house and at Blackwater. Its Twink page finds the best gear
+-- for each slot by its stats and how much better it is than what the character wears; its
+-- Consumables page (Consumables.lua) what gives the most for its price. The row at the top,
+-- for whom, at what level, the search and Options, is the two pages' own.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, PerDay, DASH, ShortMoney = W.Money, W.PerDay, W.DASH, W.ShortMoney
@@ -10,8 +11,9 @@ local Twink = {}
 ns.Twink = Twink
 
 local STATUS_HEIGHT = 26
-local CONSUMABLE, WEAPON, ARMOR = 0, 2, 4
+local WEAPON, ARMOR = 2, 4
 local GEAR, CONSUMABLES = "gear", "consumables"
+Twink.GEAR, Twink.CONSUMABLES = GEAR, CONSUMABLES
 local HOME, AWAY = "home", "away"
 local DPS = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
 local ARMOR_STAT = "RESISTANCE0_NAME"
@@ -88,14 +90,9 @@ local SLOTS_OF = {
 	["Two-hand"] = { 16, 17 }, ["Off hand"] = { 17 }, Ranged = { 18 },
 }
 
--- Consumables: item subclass -> what it is.
-local KINDS = {
-	[1] = "Potion", [2] = "Elixir", [3] = "Flask", [4] = "Scroll", [5] = "Food", [6] = "Enhancement", [7] = "Bandage",
-}
-local KIND_ORDER = { Potion = 1, Elixir = 2, Flask = 3, Scroll = 4, Food = 5, Enhancement = 6, Bandage = 7 }
--- How many of each slot, or of each kind of consumable, the best-only list keeps.
+-- How many of each slot the best-only list keeps.
 local function Keep(group)
-	return (group == "Finger" or group == "Trinket") and 2 or KIND_ORDER[group] and 3 or 1
+	return (group == "Finger" or group == "Trinket") and 2 or 1
 end
 -- Weapons: besides the best of a slot, the fastest and the slowest of those whose damage per
 -- second is at least this share of the slot's highest.
@@ -108,10 +105,15 @@ local FAST, SLOW = "fast", "slow"
 -- Weapon damage per second is worth `melee` points a point on a melee weapon, `ranged`
 -- on a bow, gun, crossbow or thrown weapon, and `wand` on a wand.
 ------------------------------------------------------------------------
+-- The name the game's stats go by: ITEM_MOD_STRENGTH_SHORT for STRENGTH; armor is its own.
+function Twink.StatKey(name)
+	return name == "ARMOR" and ARMOR_STAT or ("ITEM_MOD_%s_SHORT"):format(name)
+end
+
 local function Weights(list)
 	local weights = {}
 	for name, weight in pairs(list) do
-		weights[name == "ARMOR" and ARMOR_STAT or ("ITEM_MOD_%s_SHORT"):format(name)] = weight
+		weights[Twink.StatKey(name)] = weight
 	end
 	return weights
 end
@@ -120,29 +122,29 @@ local ROLES = {
 	{ key = "strength", label = "Melee, strength", melee = 7, ranged = 1, wand = 0, weights = Weights({
 		STRENGTH = 1, AGILITY = 0.9, STAMINA = 0.8, ATTACK_POWER = 0.5, MELEE_ATTACK_POWER = 0.5,
 		CRIT_RATING = 10, CRIT_MELEE_RATING = 10, HIT_RATING = 10, HIT_MELEE_RATING = 10,
-		HEALTH = 0.08, DODGE_RATING = 5, PARRY_RATING = 4, DEFENSE_SKILL_RATING = 0.5, ARMOR = 0.02 }) },
+		HEALTH = 0.08, HEALTH_REGEN = 1, DODGE_RATING = 5, PARRY_RATING = 4, DEFENSE_SKILL_RATING = 0.5, ARMOR = 0.02 }) },
 	{ key = "agility", label = "Melee, agility", melee = 7, ranged = 1, wand = 0, weights = Weights({
 		AGILITY = 1.2, STRENGTH = 0.8, STAMINA = 0.8, ATTACK_POWER = 0.5, MELEE_ATTACK_POWER = 0.5,
 		CRIT_RATING = 12, CRIT_MELEE_RATING = 12, HIT_RATING = 12, HIT_MELEE_RATING = 12,
-		HEALTH = 0.08, DODGE_RATING = 5, ARMOR = 0.02 }) },
+		HEALTH = 0.08, HEALTH_REGEN = 1, DODGE_RATING = 5, ARMOR = 0.02 }) },
 	{ key = "ranged", label = "Ranged", melee = 1, ranged = 10, wand = 0, weights = Weights({
 		AGILITY = 1.2, STAMINA = 0.8, INTELLECT = 0.3, RANGED_ATTACK_POWER = 0.5, ATTACK_POWER = 0.4,
 		CRIT_RATING = 12, CRIT_RANGED_RATING = 12, HIT_RATING = 12, HIT_RANGED_RATING = 12,
-		HEALTH = 0.08, POWER_REGEN0 = 0.5, ARMOR = 0.02 }) },
+		HEALTH = 0.08, HEALTH_REGEN = 1, POWER_REGEN0 = 0.5, ARMOR = 0.02 }) },
 	{ key = "caster", label = "Caster", melee = 0, ranged = 0, wand = 3, weights = Weights({
 		INTELLECT = 0.6, SPIRIT = 0.2, STAMINA = 0.8, SPELL_DAMAGE_DONE = 1, SPELL_POWER = 1,
 		FIRE_DAMAGE_DONE = 0.5, FROST_DAMAGE_DONE = 0.5, SHADOW_DAMAGE_DONE = 0.5, ARCANE_DAMAGE_DONE = 0.5,
 		NATURE_DAMAGE_DONE = 0.5, HOLY_DAMAGE_DONE = 0.5, SPELL_HEALING_DONE = 0.1,
 		CRIT_SPELL_RATING = 10, CRIT_RATING = 8, HIT_SPELL_RATING = 8, HIT_RATING = 4, SPELL_PENETRATION = 0.3,
-		POWER_REGEN0 = 1, MANA_REGENERATION = 1, MANA = 0.03, HEALTH = 0.08, ARMOR = 0.01 }) },
+		POWER_REGEN0 = 1, MANA_REGENERATION = 1, MANA = 0.03, HEALTH = 0.08, HEALTH_REGEN = 1, ARMOR = 0.01 }) },
 	{ key = "healer", label = "Healer", melee = 0, ranged = 0, wand = 1, weights = Weights({
 		INTELLECT = 0.7, SPIRIT = 0.4, STAMINA = 0.8, SPELL_HEALING_DONE = 0.6, SPELL_DAMAGE_DONE = 0.6,
 		SPELL_POWER = 0.6, CRIT_SPELL_RATING = 8, CRIT_RATING = 6,
-		POWER_REGEN0 = 1.5, MANA_REGENERATION = 1.5, MANA = 0.03, HEALTH = 0.08, ARMOR = 0.01 }) },
+		POWER_REGEN0 = 1.5, MANA_REGENERATION = 1.5, MANA = 0.03, HEALTH = 0.08, HEALTH_REGEN = 1, ARMOR = 0.01 }) },
 	{ key = "tank", label = "Tank", melee = 3, ranged = 0.5, wand = 0, weights = Weights({
 		STAMINA = 1.2, AGILITY = 0.8, STRENGTH = 0.6, DEFENSE_SKILL_RATING = 1.5, DODGE_RATING = 15,
 		PARRY_RATING = 12, BLOCK_RATING = 8, BLOCK_VALUE = 0.3, HIT_RATING = 6, ATTACK_POWER = 0.2,
-		HEALTH = 0.12, ARMOR = 0.05 }) },
+		HEALTH = 0.12, HEALTH_REGEN = 1.5, ARMOR = 0.05 }) },
 }
 local ROLE_BY_KEY = {}
 for _, role in ipairs(ROLES) do
@@ -318,15 +320,21 @@ function Twink:Defaults()
 	return CAN_WEAR[class] and class or "WARRIOR", cap
 end
 
--- The filter the options make: view, class, role, cap, bestOnly, upgrades, search.
-function Twink:Filter(search)
+-- The filter the options make, the same on both pages: view (GEAR or CONSUMABLES), class,
+-- role, cap, bestOnly, upgrades, professions, search.
+function Twink:Filter(search, view)
 	local options = ns.db.options.twink
 	local class, cap = self:Defaults()
 	class = options.class or class
 	return {
-		view = options.view, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
+		view = view or GEAR, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
 		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions, search = search or "",
 	}
+end
+
+-- The way of playing a filter is for, with its weights.
+function Twink:Role(filter)
+	return ROLE_BY_KEY[filter.role] or ROLES[1]
 end
 
 -- Whether the character played is the one shopped for: then what it wears counts.
@@ -334,12 +342,12 @@ function Twink:ShopsForPlayer(filter)
 	return select(2, UnitClass("player")) == filter.class
 end
 
--- What is for sale in the character's house or at Blackwater that passes the filter, each
--- at the cheaper of the two (`where`). Gear: what the class can wear with the level the
--- cap allows, by its score and, for the character played, its gain on what it wears
--- (`upgrade`). Consumables: what the cap allows, the newest first. nil when the house has
--- no prices; the second value is how many items the game is still loading.
-function Twink:List(filter)
+-- What is for sale in the character's house or at Blackwater that both pages would show:
+-- of an item class in `classes` (and in `only`, by item id, when given), within the cap, that
+-- the character's professions allow when asked and the search finds, each at the cheaper of
+-- the two houses (`where`). nil when the house has no prices; the second value is how many
+-- items the game is still loading.
+function Twink:Candidates(filter, classes, only)
 	local homeKey, awayKey = ns.Transfer:Houses()
 	local home = homeKey and Market:HouseListings(homeKey)
 	if not home then
@@ -347,9 +355,7 @@ function Twink:List(filter)
 	end
 	local away = awayKey and Market:HouseListings(awayKey) or {}
 	local basis = ns.db.options.basis
-	local role = ROLE_BY_KEY[filter.role] or ROLES[1]
-	local wearing = filter.view == GEAR and self:ShopsForPlayer(filter) and Wearing(role)
-	local entries, loading, seen = {}, 0, {}
+	local found, loading, seen = {}, 0, {}
 	local skills = filter.professions and Skills() or {}
 
 	local function Consider(key)
@@ -358,9 +364,11 @@ function Twink:List(filter)
 		end
 		seen[key] = true
 		local itemID = Market:SplitKey(key)
+		if only and not only[itemID] then
+			return
+		end
 		local known = Market:ItemClass(itemID)
-		local wantClass = filter.view == GEAR and { [WEAPON] = true, [ARMOR] = true } or { [CONSUMABLE] = true }
-		if known and not wantClass[known] then
+		if known and not classes[known] then
 			return
 		end
 		local req = Market:ItemReq(itemID)
@@ -373,7 +381,7 @@ function Twink:List(filter)
 			loading = loading + 1
 			return
 		end
-		if not wantClass[itemClass] or (level or 0) > filter.cap then
+		if not classes[itemClass] or (level or 0) > filter.cap then
 			return
 		end
 		local shown = ShownOf(key, itemID, link, level)
@@ -381,24 +389,11 @@ function Twink:List(filter)
 			loading = loading + 1
 			return
 		end
-		level = shown.req
-		if level > filter.cap then
+		if shown.req > filter.cap then
 			return
 		end
 		if filter.professions and shown.skill and (skills[shown.skill] or -1) < shown.skillRank then
 			return
-		end
-		local group
-		if filter.view == GEAR then
-			group = GROUP_OF[inv]
-			if not group or not CanWear(filter.class, filter.cap, itemClass, subclass) then
-				return
-			end
-		else
-			group = KINDS[subclass]
-			if not group then
-				return
-			end
 		end
 		local name = Market:ListingName(key)
 		if filter.search ~= "" and not name:lower():find(filter.search, 1, true) then
@@ -406,10 +401,9 @@ function Twink:List(filter)
 		end
 		local homeRow, awayRow = home[key], away[key]
 		local entry = {
-			key = key, item = itemID, link = link, name = name, group = group, req = level,
-			speed = itemClass == WEAPON and shown.speed or nil,
+			key = key, item = itemID, link = link, name = name, req = shown.req, speed = shown.speed,
+			itemClass = itemClass, subclass = subclass, inv = inv,
 			home = homeRow and (homeRow[basis] or homeRow[1]), away = awayRow and (awayRow[basis] or awayRow[1]),
-			level = Market:ItemLevel(itemID) or 0,
 		}
 		local row
 		if entry.home and (not entry.away or entry.home <= entry.away) then
@@ -420,21 +414,7 @@ function Twink:List(filter)
 			return
 		end
 		entry.units, entry.sold = row[4] or 0, row[5]
-		if filter.view == GEAR then
-			local stats = StatsOf(key, itemID, link)
-			if not stats then
-				loading = loading + 1
-				return
-			end
-			entry.score, entry.parts = self:Score(stats, role, itemClass, subclass)
-			entry.dps = itemClass == WEAPON and stats[DPS] or nil
-			-- Gear of no quality worth the role still counts when it is armor: a white helm
-			-- can be the best a low cap allows, though the game may not count its armor.
-			if entry.score <= 0 and not (itemClass == ARMOR and BODY_ARMOR[subclass]) then
-				return
-			end
-		end
-		entries[#entries + 1] = entry
+		found[#found + 1] = entry
 	end
 	for key in pairs(home) do
 		Consider(key)
@@ -442,13 +422,44 @@ function Twink:List(filter)
 	for key in pairs(away) do
 		Consider(key)
 	end
+	return found, loading
+end
 
-	-- The best of each slot, or kind of consumable: the highest score, or for consumables
-	-- the highest item level; the cheaper of two that tie.
+-- The gear for sale that passes the filter: what the class can wear with the level the cap
+-- allows, by its score and, for the character played, its gain on what it wears
+-- (`upgrade`). nil when the house has no prices; the second value is how many items the
+-- game is still loading, the third what the character wears, when it counts.
+function Twink:List(filter)
+	local found, loading = self:Candidates(filter, { [WEAPON] = true, [ARMOR] = true })
+	if not found then
+		return nil, 0
+	end
+	local role = self:Role(filter)
+	local wearing = self:ShopsForPlayer(filter) and Wearing(role)
+	local entries = {}
+	for _, entry in ipairs(found) do
+		entry.group = GROUP_OF[entry.inv]
+		if entry.group and CanWear(filter.class, filter.cap, entry.itemClass, entry.subclass) then
+			local stats = StatsOf(entry.key, entry.item, entry.link)
+			if stats then
+				entry.speed = entry.itemClass == WEAPON and entry.speed or nil
+				entry.score, entry.parts = self:Score(stats, role, entry.itemClass, entry.subclass)
+				entry.dps = entry.itemClass == WEAPON and stats[DPS] or nil
+				-- Gear of no quality worth the role still counts when it is armor: a white helm
+				-- can be the best a low cap allows, though the game may not count its armor.
+				if entry.score > 0 or (entry.itemClass == ARMOR and BODY_ARMOR[entry.subclass]) then
+					entries[#entries + 1] = entry
+				end
+			else
+				loading = loading + 1
+			end
+		end
+	end
+
+	-- The best of each slot: the highest score; the cheaper of two that tie.
 	table.sort(entries, function(a, b)
-		local ra, rb = a.score or a.level, b.score or b.level
-		if ra ~= rb then
-			return ra > rb
+		if a.score ~= b.score then
+			return a.score > b.score
 		end
 		return a.price < b.price
 	end)
@@ -488,7 +499,7 @@ function Twink:List(filter)
 		end
 		if (not filter.bestOnly or count <= Keep(entry.group) or entry.pace) and (not filter.upgrades or not entry.upgrade or entry.upgrade > 0) then
 			-- Slots in the order of the character pane, the best of each first.
-			entry.rank = (GROUP_ORDER[entry.group] or KIND_ORDER[entry.group]) * 10000 + count
+			entry.rank = GROUP_ORDER[entry.group] * 10000 + count
 			kept[#kept + 1] = entry
 		end
 	end
@@ -498,19 +509,22 @@ end
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
-local page, list, capBox
+local page, capBox
+local view = GEAR -- the page shown: GEAR (Twink) or CONSUMABLES
+local lists = {} -- view -> its list
 local search = ""
 local shown = {} -- the rows on the page
 
 local function HomeLabel()
 	return ns.FACTION_LABEL[ns.home.faction]
 end
+Twink.HomeLabel = HomeLabel
 
 local function Columns()
 	local home, away = HomeLabel(), ns.FACTION_LABEL.neutral
 	return {
 		{ key = "rank", label = "Slot", width = 96,
-			tip = "Gear slot, or kind of consumable. Fast and slow: the quickest and slowest weapon near the slot's top damage per second." },
+			tip = "Gear slot. Fast and slow: the quickest and slowest weapon near the slot's top damage per second." },
 		{ key = "name", label = "Item", width = 202, left = true },
 		{ key = "req", label = "Req", width = 36, tip = "Level needed." },
 		{ key = "score", label = "Score", width = 56, tip = "Stats weighted for the role. Point at a row for the sum." },
@@ -524,18 +538,19 @@ local function Columns()
 	}
 end
 
-local function WhereLabel(where)
+function Twink.WhereLabel(where)
 	return where == HOME and HomeLabel() or where == AWAY and ns.FACTION_LABEL.neutral or DASH
 end
 
 -- A price, grey when it is not the cheaper.
-local function Price(copper, chosen)
+function Twink.Price(copper, chosen)
 	return (copper and not chosen) and GRAY_FONT_COLOR:WrapTextInColorCode(ShortMoney(copper)) or ShortMoney(copper)
 end
 
-local function Points(value)
+function Twink.Points(value)
 	return value and ("%d"):format(value + (value < 0 and -0.5 or 0.5)) or DASH
 end
+local Points = Twink.Points
 
 local function Signed(value)
 	if not value then
@@ -553,15 +568,15 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(Points(entry.score))
 	cells[5]:SetText(entry.speed and ("%.2f"):format(entry.speed) or DASH)
 	cells[6]:SetText(Signed(entry.upgrade))
-	cells[7]:SetText(Price(entry.home, entry.where == HOME))
-	cells[8]:SetText(Price(entry.away, entry.where == AWAY))
-	cells[9]:SetText(WhereLabel(entry.where))
+	cells[7]:SetText(Twink.Price(entry.home, entry.where == HOME))
+	cells[8]:SetText(Twink.Price(entry.away, entry.where == AWAY))
+	cells[9]:SetText(Twink.WhereLabel(entry.where))
 	cells[10]:SetText(FormatLargeNumber(entry.units))
 	cells[11]:SetText(PerDay(entry.sold))
 end
 
 -- "Strength", from the game's own name for a stat: a global string it may not have.
-local function StatName(stat)
+function Twink.StatName(stat)
 	return rawget(_G, stat) or stat
 end
 
@@ -571,7 +586,7 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		local parts = {}
 		for _, part in ipairs(entry.parts) do
-			parts[#parts + 1] = ("%s %s: %s"):format(StatName(part[1]), ("%g"):format(part[2]), Points(part[3]))
+			parts[#parts + 1] = ("%s %s: %s"):format(Twink.StatName(part[1]), ("%g"):format(part[2]), Points(part[3]))
 		end
 		GameTooltip_AddHighlightLine(GameTooltip, ("Score %s: %s"):format(Points(entry.score), table.concat(parts, ", ")), true)
 		if entry.worn then
@@ -588,18 +603,6 @@ local function Wanted()
 		wanted[#wanted + 1] = { entry.name }
 	end
 	return wanted
-end
-
-local function BuildViewMenu(_, root)
-	local options = ns.db.options.twink
-	for _, view in ipairs({ { GEAR, "Gear" }, { CONSUMABLES, "Consumables" } }) do
-		root:CreateRadio(view[2], function()
-			return options.view == view[1]
-		end, function()
-			options.view = view[1]
-			UI:Refresh(true)
-		end)
-	end
 end
 
 local function BuildClassMenu(_, root)
@@ -624,16 +627,18 @@ local function BuildClassMenu(_, root)
 	end
 end
 
+-- Options: the same for both pages, but for upgrades, which only gear has.
 local function BuildOptionsMenu(_, root)
 	local options = ns.db.options.twink
 	UI.AddPriceOptions(root, "Buy price")
 	root:CreateDivider()
 	root:CreateTitle("Show")
-	for _, option in ipairs({
-		{ "Only the best of each", "bestOnly" },
-		{ "Only upgrades on what you wear", "upgrades" },
-		{ "Only gear your professions allow", "professions" },
-	}) do
+	local switches = { { "Only the best of each", "bestOnly" } }
+	if view == GEAR then
+		switches[#switches + 1] = { "Only upgrades on what you wear", "upgrades" }
+	end
+	switches[#switches + 1] = { "Only what your professions allow", "professions" }
+	for _, option in ipairs(switches) do
 		root:CreateCheckbox(option[1], function()
 			return options[option[2]]
 		end, function()
@@ -642,21 +647,43 @@ local function BuildOptionsMenu(_, root)
 		end)
 	end
 	root:CreateDivider()
-	list:AddColumnsMenu(root)
+	lists[view]:AddColumnsMenu(root)
+end
+
+-- One page's list, in a frame of its own that shows only while the page does.
+local function CreatePageList(inset, config)
+	local holder = CreateFrame("Frame", nil, page)
+	holder:SetAllPoints()
+	local list = W.CreateList({
+		parent = holder, inset = inset, columns = config.columns, sortKey = config.sortKey, width = config.width,
+		hidden = config.hidden, follow = true,
+		item = function(entry)
+			return entry.item
+		end,
+		link = function(entry)
+			return entry.link
+		end,
+		fill = config.fill,
+		tooltip = config.tooltip,
+		shop = function(entry)
+			return { { entry.name } }
+		end,
+		onSort = function()
+			UI:Refresh(true)
+		end,
+	})
+	list.descending = config.descending
+	list.holder = holder
+	return list
 end
 
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
 
-	local viewDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
-	viewDropdown:SetWidth(120)
-	viewDropdown:SetPoint("TOPLEFT", 70, -30)
-	viewDropdown:SetupMenu(BuildViewMenu)
-
 	local classDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
 	classDropdown:SetWidth(170)
-	classDropdown:SetPoint("LEFT", viewDropdown, "RIGHT", 10, 0)
+	classDropdown:SetPoint("TOPLEFT", 70, -30)
 	classDropdown:SetupMenu(BuildClassMenu)
 
 	local capLabel = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -712,37 +739,36 @@ local function Build(frame)
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
-	list = W.CreateList({
-		parent = page, inset = inset, columns = Columns(), sortKey = "rank",
+	lists[GEAR] = CreatePageList(inset, {
+		columns = Columns(), sortKey = "rank", descending = false, fill = FillRow, tooltip = ShowTooltip,
 		hidden = function()
 			return ns.db.options.hiddenTwinkColumns
 		end,
-		follow = true,
-		item = function(entry)
-			return entry.item
-		end,
-		link = function(entry)
-			return entry.link
-		end,
-		fill = FillRow,
-		tooltip = ShowTooltip,
-		shop = function(entry)
-			return { { entry.name } }
-		end,
-		onSort = function()
-			UI:Refresh(true)
+	})
+	local Consumables = ns.Consumables
+	lists[CONSUMABLES] = CreatePageList(inset, {
+		columns = Consumables:Columns(), sortKey = "value", descending = true, width = UI.LIST_WIDTH,
+		fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
+		hidden = function()
+			return ns.db.options.hiddenConsumableColumns
 		end,
 	})
-	list.descending = false
 end
 
--- Shows or hides the page inside the window; builds it the first time it is shown.
-function Twink:SetShown(shown, frame)
-	if shown and not page then
+-- Shows or hides the tab inside the window on one of its pages, `which`: GEAR or
+-- CONSUMABLES. Builds it the first time it is shown.
+function Twink:SetShown(isShown, frame, which)
+	if isShown and not page then
 		Build(frame)
 	end
+	if isShown then
+		view = which or GEAR
+	end
 	if page then
-		page:SetShown(shown)
+		for each, list in pairs(lists) do
+			list.holder:SetShown(each == view)
+		end
+		page:SetShown(isShown)
 	end
 end
 
@@ -754,6 +780,8 @@ local function Message(entries, loading)
 			:format(ns.RealmsLabel(), ns.FACTION_LABEL[ns.home.faction])
 	elseif #entries == 0 and loading > 0 then
 		return ("Reading %d items from the game..."):format(loading)
+	elseif #entries == 0 and view == CONSUMABLES and not ns.Consumables:Known() then
+		return "This copy has no consumables' effects.\nUpdate Tradewinds."
 	elseif #entries == 0 then
 		return "Nothing matches.\nClear the search or loosen Options."
 	end
@@ -776,22 +804,28 @@ local function UpdateStatus(filter, entries, loading, wearing)
 		return
 	end
 	local older = away and away.ts < home.ts and away or home
-	local role = ROLE_BY_KEY[filter.role] or ROLES[1]
+	local role = Twink:Role(filter)
 	UI.SetStatus(("%s · %s and %s   |   Level %d %s, %s%s   |   All %s   |   %s%s"):format(
 		ns.RealmsLabel(), HomeLabel(), ns.FACTION_LABEL.neutral, filter.cap, CLASS_LABEL[filter.class], role.label:lower(),
 		wearing and ", against what you wear" or "", Money(Twink:Total(entries)), UI.PricesAge(older),
 		loading > 0 and ("   |   Reading %d items"):format(loading) or ""))
 end
 
--- Recompute the list. Returns true while the game is still loading items it needs: the
--- window then redraws when they arrive.
+-- Recompute the page shown. Returns true while the game is still loading items it needs:
+-- the window then redraws when they arrive.
 function Twink:Refresh(resetScroll)
-	local filter = self:Filter(search)
+	local filter = self:Filter(search, view)
 	if capBox and not capBox:HasFocus() then
 		capBox:SetText(tostring(filter.cap))
 	end
-	local entries, loading, wearing = self:List(filter)
+	local entries, loading, wearing
+	if view == CONSUMABLES then
+		entries, loading = ns.Consumables:List(filter)
+	else
+		entries, loading, wearing = self:List(filter)
+	end
 	shown = entries or {}
+	local list = lists[view]
 	Market:Sort(shown, list.sortKey, list.descending)
 	list:SetEntries(shown, resetScroll)
 	UpdateStatus(filter, entries, loading, wearing)
