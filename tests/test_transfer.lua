@@ -151,11 +151,9 @@ eq(table.concat(Stub.tooltip, " / "):find("Alliance: 0.5 sold a day, 3 listed / 
 	true, "the row's tooltip has what each ratio is made of")
 eq(Stub.tooltip[3], "Each earns: 0g 4s 55c", "and what each unit earns")
 box.rows[1].scripts.OnEnter(box.rows[1])
-eq(Stub.tooltip[#Stub.tooltip - 1], "Usually 0g 9s 0c in Alliance, under today's 0g 10s 0c: profit uses the usual.",
-	"the tooltip says the profit counts on the usual price")
-eq(Stub.tooltip[#Stub.tooltip], "3 to 6 of 6 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Sells 0.5 a day there: total counts 7 days, 3 units, 0g 13s 65c.",
-	"and how many units the total is for")
+eq(Notes(), "Usual in Alliance: 0g 9s 0c / Profit uses: the usual / Cheap enough: 3 to 6 of 6 / "
+	.. "Total for 3 (7 days' sales): 0g 13s 65c",
+	"the tooltip says the profit counts on the usual price, and how many units the total is for")
 cells = {}
 for index, cell in ipairs(box.rows[2].cells) do cells[index] = cell.text end
 eq(cells[3], "|cff808080-|r", "an item without a usual price shows none")
@@ -341,16 +339,14 @@ local function RowTip(index)
 	variantBox.rows[index].scripts.OnEnter(variantBox.rows[index])
 	return Notes()
 end
-eq(RowTip(1), "None listed at Blackwater now: price from 3 |4hour:hours; ago.",
+eq(RowTip(1), "Blackwater price: 3 |4hour:hours; old",
 	"the row's tooltip says where a grey price is from")
 eq(Stub.tooltipItem, "item:306::::::::::::1:502", "under the variant's own tooltip")
-eq(RowTip(2), "None listed in the Alliance auction house now: price from 3 days ago.",
+eq(RowTip(2), "Alliance price: 3 days old",
 	"60 hours are three days")
 -- By total: 306-502 900, 306-503 470, 303 355, 306-501 275, 301 150, 304 15 (of up to 30), 302 0.
 -- 304: one brings 665 at home, above Blackwater's median of 650: 1 of its 2 is sure.
-eq(RowTip(6), "None listed in the Alliance auction house now: TSM regional average. / "
-	.. "1 to 2 of 2 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Total counts 1 sure units: 0g 0s 15c, up to 0g 0s 30c for 2.",
+eq(RowTip(6), "Alliance price: TSM regional / Cheap enough: 1 to 2 of 2 / Total for 1 to 2: 0g 0s 15c to 0g 0s 30c",
 	"or that it is a regional price, and how many units the total could be for")
 eq(RowTip(5), "", "an item listed in both houses, one unit of it, has nothing to add")
 eq(Stub.tooltipItem, 301, "and shows by its id")
@@ -360,7 +356,7 @@ third.UI:Refresh()
 eq(variantBox.provider.list[8].key, "306-504", "a variant at a regional price")
 variantBox.rows[8].scripts.OnEnter(variantBox.rows[8])
 eq(Notes(),
-	"None listed in the Alliance auction house now: TSM regional average, all suffixes.",
+	"Alliance price: TSM regional, all suffixes",
 	"is told apart: the regional price is the item's, whatever its suffix")
 options.transfer.profitable = true
 third.UI:Refresh()
@@ -427,15 +423,12 @@ local function CountTip(index)
 	return Notes()
 end
 eq(countBox.rows[2].cells[6].text, "32.5s", "the Profit column counts the units sure to be cheap enough")
-eq(CountTip(2), "5 to 10 of 10 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Total counts 5 sure units: 0g 32s 50c, up to 0g 65s 0c for 10.",
+eq(CountTip(2), "Cheap enough: 5 to 10 of 10 / Total for 5 to 10: 0g 32s 50c to 0g 65s 0c",
 	"and its tooltip says how many more there may be")
-eq(CountTip(1), "6 to 12 of 12 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Total counts 6 sure units: 0g 39s 0c, up to 0g 45s 50c for 7.",
+eq(CountTip(1), "Cheap enough: 6 to 12 of 12 / Total for 6 to 7: 0g 39s 0c to 0g 45s 50c",
 	"no more than a week of sales, even when more may be cheap enough")
 eq(CountTip(3), "", "a single listing needs no word")
-eq(CountTip(5), "2 to 4 of 4 listed at Blackwater are cheap enough to resell in the Alliance auction house.\n"
-	.. "Sells 0.0 a day there: total counts 7 days, 0 units, 0g 0s 0c.",
+eq(CountTip(5), "Cheap enough: 2 to 4 of 4 / Total for 0 (7 days' sales): 0g 0s 0c",
 	"what home does not buy is counted as nothing")
 
 -- Postage ----------------------------------------------------------------------------------

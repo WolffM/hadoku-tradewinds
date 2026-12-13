@@ -3,6 +3,11 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Blackwater**'s row tooltip is short: how many are cheap enough, the total,
+  and the usual price, each on one line.
+
 ## v3.4.2
 
 - **History** files something you bought and then used, drank, equipped or put

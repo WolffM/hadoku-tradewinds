@@ -220,45 +220,36 @@ local function Price(copper, past)
 	return past and GRAY_FONT_COLOR:WrapTextInColorCode(ShortMoney(copper)) or ShortMoney(copper)
 end
 
--- Where a price of the past is from, for the row's tooltip.
-local function PastNote(where, past, isVariant)
+-- How old a price of the past is, for the row's tooltip.
+local function PastAge(past, isVariant)
 	if past.regional then
-		return ("None listed %s now: TSM regional average%s.")
-			:format(where, isVariant and ", all suffixes" or "")
+		return isVariant and "TSM regional, all suffixes" or "TSM regional"
 	end
-	local ago = past.hours < 48 and ("%d |4hour:hours;"):format(past.hours)
-		or ("%d days"):format(past.hours / 24 + 0.5)
-	return ("None listed %s now: price from %s ago."):format(where, ago)
+	return past.hours < 48 and ("%d |4hour:hours; old"):format(past.hours)
+		or ("%d days old"):format(past.hours / 24 + 0.5)
 end
 
--- "at Blackwater", "in the Alliance auction house": where a row buys or sells.
-local function Where(buyHere)
-	return buyHere and ("in the %s auction house"):format(HomeLabel()) or ("at %s"):format(ns.FACTION_LABEL.neutral)
+-- "3", "3 to 6": a count the scan can only bound.
+local function Range(low, high, show)
+	show = show or tostring
+	return low == high and show(low) or ("%s to %s"):format(show(low), show(high))
 end
 
-
--- How many units the total is for, and what the scan can and cannot say about them.
-local function UnitsNote(entry)
+-- How many units the total is for, and what they total, as the tooltip's name and amount pairs.
+local function AddUnits(entry, lines)
 	-- A lone unit nothing holds back earns the profit shown, which needs no word.
 	if not entry.cheap or (entry.cheapMost <= 1 and not entry.sellLimit) then
-		return nil
+		return
 	end
-	local buyHere = entry.buy == HOME
-	local listed = buyHere and entry.homeListed or entry.awayListed
-	local lines = {
-		listed == 1 and ("The one unit listed %s is cheap enough to resell %s."):format(Where(buyHere), Where(not buyHere))
-			or ("%d to %d of %d listed %s are cheap enough to resell %s."):format(
-				entry.cheap, entry.cheapMost, listed, Where(buyHere), Where(not buyHere)),
-	}
+	local listed = entry.buy == HOME and entry.homeListed or entry.awayListed
+	lines[#lines + 1] = { "Cheap enough", ("%s of %d"):format(Range(entry.cheap, entry.cheapMost), listed) }
 	-- With more than one unit possible, fewer are ever sure, unless sales cap them first.
 	if entry.sellLimit and entry.sellLimit <= entry.cheap then
-		lines[2] = ("Sells %s a day there: total counts %d days, %d units, %s.")
-			:format(PerDay(entry.sold), SELL_DAYS, entry.units, Money(entry.total))
+		lines[#lines + 1] = { ("Total for %d (%d days' sales)"):format(entry.units, SELL_DAYS), Money(entry.total) }
 	else
-		lines[2] = ("Total counts %d sure units: %s, up to %s for %d.")
-			:format(entry.units, Money(entry.total), Money(entry.totalMost), entry.unitsMost)
+		lines[#lines + 1] = { "Total for " .. Range(entry.units, entry.unitsMost),
+			Range(entry.total, entry.totalMost, Money) }
 	end
-	return table.concat(lines, "\n")
 end
 
 local function ShowTooltip(row, entry)
@@ -272,19 +263,21 @@ local function ShowTooltip(row, entry)
 	GameTooltip_AddColoredDoubleLine(GameTooltip, entry.profit < 0 and "Each loses" or "Each earns",
 		Money(entry.profit), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 	local isVariant = entry.link ~= nil
-	local notes = {}
-	notes[#notes + 1] = entry.homePast and PastNote(("in the %s auction house"):format(HomeLabel()), entry.homePast, isVariant)
-		or entry.awayPast and PastNote("at " .. ns.FACTION_LABEL.neutral, entry.awayPast, isVariant) or nil
-	if entry.aboveUsual and entry.buy == AWAY then
-		notes[#notes + 1] = (entry.atUsual and "Usually %s in %s, under today's %s: profit uses the usual."
-			or "Usually %s in %s, under today's %s, but it sells fast: profit uses today's.")
-			:format(Money(entry.usual), HomeLabel(), Money(entry.home))
+	local lines = {}
+	if entry.homePast then
+		lines[1] = { HomeLabel() .. " price", PastAge(entry.homePast, isVariant) }
+	elseif entry.awayPast then
+		lines[1] = { ns.FACTION_LABEL.neutral .. " price", PastAge(entry.awayPast, isVariant) }
 	end
-	notes[#notes + 1] = UnitsNote(entry)
-	if #notes > 0 then
+	if entry.aboveUsual and entry.buy == AWAY then
+		lines[#lines + 1] = { "Usual in " .. HomeLabel(), Money(entry.usual) }
+		lines[#lines + 1] = { "Profit uses", entry.atUsual and "the usual" or "today's: sells fast" }
+	end
+	AddUnits(entry, lines)
+	if #lines > 0 then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
-		for _, note in ipairs(notes) do
-			GameTooltip_AddNormalLine(GameTooltip, note, true)
+		for _, line in ipairs(lines) do
+			GameTooltip_AddColoredDoubleLine(GameTooltip, line[1], line[2], NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 		end
 	end
 	GameTooltip:Show()
