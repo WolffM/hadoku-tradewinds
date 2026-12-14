@@ -26,8 +26,8 @@ local GROUP_LABEL = { [ELIXIR] = "Elixir (30m+)", [POTION] = "Potion (<30m)" }
 local FOOD_SUBCLASS, ENHANCEMENT_SUBCLASS = 5, 6
 -- What lasts this long or more is an elixir, the rest a potion.
 local ELIXIR_SECONDS = 1800
--- How many of each kind the best-only list keeps.
-local KEEP = 3
+-- How many of each kind the best-only list keeps, no two of them adding the same stats.
+local KEEP = 6
 -- A weapon enchant adds damage a swing: counted as damage a second on a weapon this slow, a
 -- guess, at the role's weight for a melee or a ranged weapon's damage a second.
 local SWING_SECONDS = 2.5
@@ -79,6 +79,16 @@ function Consumables:Power(effect, role)
 	return best, bestParts
 end
 
+-- The stats a power comes from, by name: "STAMINA STRENGTH".
+function Consumables.StatsOf(parts)
+	local names = {}
+	for index, part in ipairs(parts) do
+		names[index] = part[1]
+	end
+	table.sort(names)
+	return table.concat(names, " ")
+end
+
 -- Which of the page's lists a consumable is in.
 function Consumables.Group(subclass, effect)
 	if subclass == FOOD_SUBCLASS or effect.eat then
@@ -119,8 +129,8 @@ end
 
 -- What is for sale that passes the filter and adds to the role's power: its list (`group`),
 -- power, how long it lasts (PERMANENT for an enchant that stays), power per gold (`value`)
--- and its price against its usual one (`vsUsual`). The best-only list keeps the best value of
--- each kind.
+-- and its price against its usual one (`vsUsual`). The best-only list keeps the best values of
+-- each kind, the best only of those whose power is the same stats (two potions of Strength alone).
 -- nil when the house has no prices; the second value is how many items the game is still
 -- loading.
 function Consumables:List(filter)
@@ -150,11 +160,12 @@ function Consumables:List(filter)
 		end
 		return a.price < b.price
 	end)
-	local kept, counts = {}, {}
+	local kept, counts, had = {}, {}, {}
 	for _, entry in ipairs(entries) do
 		local count = (counts[entry.group] or 0) + 1
-		counts[entry.group] = count
-		if not filter.bestOnly or count <= KEEP then
+		local same = entry.group .. ":" .. Consumables.StatsOf(entry.parts)
+		if not filter.bestOnly or (count <= KEEP and not had[same]) then
+			counts[entry.group], had[same] = count, true
 			kept[#kept + 1] = entry
 		end
 	end

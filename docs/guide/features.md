@@ -879,7 +879,8 @@ Power/1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
 gives twice its power for its price, and a 15-minute food a quarter. What lasts
 less, a potion for one fight, counts once. Each list starts with the most power
 per gold; a click on a column sorts all four by it. Only the best of each keeps
-three of each list. Point at a row for the stats behind its power and how long it
+six of each list, no two whose power comes from the same stats: of two potions
+that give only Strength, the one with more per gold. Point at a row for the stats behind its power and how long it
 lasts.
 
 ### Both pages

@@ -59,7 +59,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		-- What each consumable adds, as tools/build_sources.py reads it from the game's tables.
 		-- The Healing Potion adds no stat, so it is not there.
 		Tradewinds_Sources.consumables = {
-			[810] = { stats = { STRENGTH = 20 }, lasts = 20 },
+			[810] = { stats = { STRENGTH = 20, AGILITY = 5 }, lasts = 20 },
 			[811] = { stats = { STRENGTH = 40 }, lasts = 20 },
 			[812] = { stats = { STRENGTH = 10 }, lasts = 20 },
 			[813] = { stats = { STRENGTH = 8, STAMINA = 4 }, lasts = 3600 },
@@ -248,7 +248,7 @@ end
 -- A warrior's strength: Strength 1, Agility 0.9, Stamina 0.8, armor 0.02 a point, melee weapon
 -- damage a second 7. Per gold: an hour of what lasts 10 minutes or more, one use of the rest.
 -- Minor Rage Potion: 10 for 20 seconds, a use, for 10c (0.001g): 10000 a gold.
--- Rage Potion: 20 for 50c: 4000. The greater needs 21.
+-- Rage Potion: 20 + 5 x 0.9 = 24.5 for 50c: 4900. The greater needs 21.
 -- Giant Potion: 8 for two minutes, a use, for 30c: 2666.7.
 -- Elixir of Might: 8 + 4 x 0.8 = 11.2 for an hour, for 30c: 3733.3.
 -- Tasty Steak: 10 x 0.9 = 9 for a quarter hour, for 2s: 9 / 0.02 x 0.25 = 112.5.
@@ -259,13 +259,14 @@ end
 -- Food is eaten; the stone and the kit enchant gear; the elixir lasts half an hour or more,
 -- the potions less.
 local used = Consume()
-eq(Keys(used), "826 827 828 813 812 810 830", "food, enhancements, elixirs, potions, each by value")
+eq(Keys(used), "826 827 828 813 812 810", "food, enhancements, elixirs, potions, each by value; the Giant "
+	.. "Potion's Strength alone is the Minor Rage Potion's, which gives more for the gold")
 local function Values(entries)
 	local values = {}
 	for index, entry in ipairs(entries) do values[index] = ("%s %g %g"):format(entry.key, entry.power, entry.value) end
 	return table.concat(values, ", ")
 end
-eq(Values(used), "826 9 112.5, 827 5.6 1400, 828 0.96 19.2, 813 11.2 3733.33, 812 10 10000, 810 20 4000, 830 8 2666.67",
+eq(Values(used), "826 9 112.5, 827 5.6 1400, 828 0.96 19.2, 813 11.2 3733.33, 812 10 10000, 810 24.5 4900",
 	"power, and power per gold")
 -- 30c against a usual 40c: 25% under; 10c against 5c: twice; the rest have no usual price.
 eq(("%g %g %s"):format(Find(used, 813).vsUsual, Find(used, 812).vsUsual, tostring(Find(used, 810).vsUsual)),
@@ -279,11 +280,11 @@ eq(Find(used, 827).effect .. " / " .. Find(used, 828).effect, "+2 Weapon damage 
 eq(("%s %s %s %s %s"):format(Consumables.LastsLabel(Find(used, 812).lasts), Consumables.LastsLabel(elixir.lasts),
 	Consumables.LastsLabel(Find(used, 826).lasts), Consumables.LastsLabel(Find(used, 828).lasts),
 	Consumables.LastsLabel(5400)), "20s 1h 15m Perm. 1.5h", "how long each lasts")
-eq(Keys((Consume({ search = "potion" }))), "812 810 830", "search")
+eq(Keys((Consume({ search = "potion" }))), "812 810", "search")
 eq(Keys((Consume({ cap = 4 }))), "827 828 813 812", "at 4: the Rage Potion needs 12, the Giant Potion and the steak 5")
--- At 29 the Greater Rage Potion too: 40 for 90c, 4444.4, a fourth potion past the best three.
-eq(Keys((Consume({ cap = 29 }))), "826 827 828 813 812 811 810", "the best three potions")
-eq(Keys((Consume({ cap = 29, bestOnly = false }))), "826 827 828 813 812 811 810 830", "and all four")
+-- At 29 the Greater Rage Potion too: 40 for 90c, 4444.4, Strength alone again.
+eq(Keys((Consume({ cap = 29 }))), "826 827 828 813 812 810", "no two potions of the same stats")
+eq(Keys((Consume({ cap = 29, bestOnly = false }))), "826 827 828 813 812 810 811 830", "and all four, not only the best")
 -- A mage's caster: mana a 5 seconds 1, Stamina 0.8 and armor 0.01 a point; no Strength, Agility
 -- or weapon damage. The Mageblood Potion: 6 for an hour, for 40c: 1500, an elixir by how long
 -- it lasts. The elixir's Stamina alone, 3.2: 1066.7; the kit 0.88: 17.6.
@@ -422,7 +423,7 @@ end
 local function AllRows()
 	return ("%s / %s / %s / %s"):format(Rows(foodBox), Rows(enhancementBox), Rows(elixirBox), Rows(potionBox))
 end
-eq(AllRows(), "826 / 827 828 / 813 / 812 810 830", "a list for each kind, the most power per gold first")
+eq(AllRows(), "826 / 827 828 / 813 / 812 810", "a list for each kind, the most power per gold first")
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == foodBox.parent then
@@ -444,7 +445,7 @@ eq(RowOf(potionBox, 1), "Minor Rage Potion | +10 Strength | 10 | 10000 | 10c | "
 elixirBox.rows[1].scripts.OnEnter(elixirBox.rows[1])
 eq(Stub.tooltip[#Stub.tooltip - 1] .. " / " .. Stub.tooltip[#Stub.tooltip], "Power 11: Strength 8: 8, Stamina 4: 3 / Lasts 1h",
 	"the tooltip: the power's sum, and how long it lasts")
-eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   All 0g 8s 40c", 1, true) ~= nil, true,
+eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   All 0g 8s 10c", 1, true) ~= nil, true,
 	"the status line: for whom, and what it all costs, nothing worn counted")
 
 -- The row at the top is both pages': the level, the search, the class and Options.
@@ -477,7 +478,7 @@ powerTabs:SetTab(2, true)
 eq(AllRows(), " /  /  / ", "holds on the consumables: no ring there")
 searchBox:SetText("potion")
 searchBox.scripts.OnTextChanged(searchBox)
-eq(AllRows(), " /  /  / 812 810 830", "and searches them")
+eq(AllRows(), " /  /  / 812 810", "and searches them")
 local nones = 0
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text == "None." and frame.shown ~= false then nones = nones + 1 end
@@ -510,7 +511,7 @@ powerTabs:SetTab(2, true)
 local consumableOptions = optionsMenu:GenerateMenu()
 eq(Element(consumableOptions, "Only upgrades on what you wear") == nil, true, "which consumables have not")
 Element(consumableOptions, "Only the best of each").setSelected()
-eq(AllRows(), "826 / 827 828 / 813 / 812 810 830", "all of each kind: no more potions at 19")
+eq(AllRows(), "826 / 827 828 / 813 / 812 810 830", "all of each kind: the Giant Potion too")
 powerTabs:SetTab(1, true)
 -- The ten of before and the four swords; the best of them eight and three swords.
 eq(#box.provider.list, 14, "and every piece of gear")
@@ -530,9 +531,9 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 priceHeaders[1].scripts.OnClick(priceHeaders[1])
-eq(AllRows(), "826 / 828 827 / 813 / 810 830 812", "a click on the food's Price sorts every kind by price")
+eq(AllRows(), "826 / 828 827 / 813 / 810 812", "a click on the food's Price sorts every kind by price")
 priceHeaders[1].scripts.OnClick(priceHeaders[1])
-eq(AllRows(), "826 / 827 828 / 813 / 812 830 810", "and again, the other way")
+eq(AllRows(), "826 / 827 828 / 813 / 812 810", "and again, the other way")
 Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 local hiddenPrices = 0
 for _, header in ipairs(priceHeaders) do
@@ -544,7 +545,7 @@ Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 powerTabs:SetTab(2, true)
 shopButton.scripts.OnClick(shopButton)
 eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Tasty Steak, Rough Stone, "
-	.. "Light Kit, Elixir of Might, Minor Rage Potion, Giant Potion, Rage Potion",
+	.. "Light Kit, Elixir of Might, Minor Rage Potion, Rage Potion",
 	"the Shopping list button takes the page's rows, a kind at a time, as they are sorted")
 
 -- Power-up, asked for by name, opens on the page last open.
