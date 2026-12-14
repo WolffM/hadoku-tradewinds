@@ -191,15 +191,11 @@ function Consumables.LastsLabel(lasts)
 	return ("%gh"):format(math.floor(lasts / 360 + 0.5) / 10)
 end
 
-local function ValueLabel(value)
-	return value < 10 and ("%.1f"):format(value) or FormatLargeNumber(math.floor(value + 0.5))
-end
-
 function Consumables.FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.effect)
 	cells[3]:SetText(Twink.Points(entry.power))
-	cells[4]:SetText(ValueLabel(entry.value))
+	cells[4]:SetText(Twink.PerGoldLabel(entry.value))
 	cells[5]:SetText(ShortMoney(entry.price))
 	cells[6]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
 end

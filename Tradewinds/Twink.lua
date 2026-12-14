@@ -1,7 +1,8 @@
 -- The Power-up tab: what to buy to be stronger, for a class at a level cap, among what is
 -- for sale in the character's faction house. Its Gear page finds the best gear for each slot
--- by its stats and how much better it is than what the character wears; its Consumables page
--- (Consumables.lua) what gives the most for its price. The row at the top, for whom, at what
+-- by its stats and how much better it is than what the character wears, beside the gear that
+-- adds the most for its price; its Consumables page (Consumables.lua) what gives the most for
+-- its price. The row at the top, for whom, at what
 -- level, the search and Options, is the two pages' own.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
@@ -14,6 +15,7 @@ local STATUS_HEIGHT = 26
 local WEAPON, ARMOR = 2, 4
 local GEAR, CONSUMABLES = "gear", "consumables"
 Twink.GEAR, Twink.CONSUMABLES = GEAR, CONSUMABLES
+local COPPER_PER_GOLD = 10000
 local DPS = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
 local ARMOR_STAT = "RESISTANCE0_NAME"
 
@@ -422,10 +424,77 @@ function Twink:Candidates(filter, classes, only)
 	return found, loading
 end
 
+-- How much a gain is for its price: a gain per gold, nil for none or for nothing paid.
+local function PerGold(gain, price)
+	if gain > 0 and price > 0 then
+		return gain / (price / COPPER_PER_GOLD)
+	end
+end
+
+-- "3.7", "19", "1,200": power or an upgrade per gold.
+function Twink.PerGoldLabel(value)
+	if not value then
+		return DASH
+	end
+	return value < 10 and ("%.1f"):format(value) or FormatLargeNumber(math.floor(value + 0.5))
+end
+
+-- The upgrades that add the most for their price (`value`, the upgrade per gold), each slot's
+-- held against what is worn there as the best list holds them: the first against the weakest
+-- worn, the next against the next. Of each slot, the best only when the filter asks, as many
+-- as the best list keeps, the most first. Copies, as an entry here may hold another upgrade
+-- than in the best list.
+local function MostEfficient(entries, wearing, filter)
+	local ranked = {}
+	for _, entry in ipairs(entries) do
+		local worn = wearing and WornScores(entry.group, wearing)[1] or 0
+		local value = PerGold(entry.score - worn, entry.price)
+		if value then
+			ranked[#ranked + 1] = { entry = entry, value = value }
+		end
+	end
+	table.sort(ranked, function(a, b)
+		if a.value ~= b.value then
+			return a.value > b.value
+		end
+		return a.entry.price < b.entry.price
+	end)
+	local kept, counts = {}, {}
+	for _, each in ipairs(ranked) do
+		local group = each.entry.group
+		local count = (counts[group] or 0) + 1
+		if not filter.bestOnly or count <= Keep(group) then
+			local entry = {}
+			for key, value in pairs(each.entry) do
+				entry[key] = value
+			end
+			if wearing then
+				local worn = WornScores(group, wearing)
+				entry.worn = worn[math.min(count, #worn)]
+			end
+			entry.upgrade = entry.score - (entry.worn or 0)
+			entry.value = PerGold(entry.upgrade, entry.price)
+			if entry.value then
+				counts[group] = count
+				entry.pace, entry.rank = nil, GROUP_ORDER[group] * 10000 + count
+				kept[#kept + 1] = entry
+			end
+		end
+	end
+	table.sort(kept, function(a, b)
+		if a.value ~= b.value then
+			return a.value > b.value
+		end
+		return a.price < b.price
+	end)
+	return kept
+end
+
 -- The gear for sale that passes the filter: what the class can wear with the level the cap
--- allows, by its score and its gain (`upgrade`) on what the character played wears, or on
--- nothing for another. nil when the house has no prices; the second value is how many items the
--- game is still loading, the third what the character wears, when it counts.
+-- allows, by its score, its gain (`upgrade`) on what the character played wears, or on
+-- nothing for another, and that gain per gold (`value`). nil when the house has no prices; the
+-- second value is how many items the game is still loading, the third what the character
+-- wears, when it counts, the fourth the upgrades that add the most for their price.
 function Twink:List(filter)
 	local found, loading = self:Candidates(filter, { [WEAPON] = true, [ARMOR] = true })
 	if not found then
@@ -495,13 +564,14 @@ function Twink:List(filter)
 			entry.worn = worn[math.min(count, #worn)]
 		end
 		entry.upgrade = entry.score - (entry.worn or 0)
+		entry.value = PerGold(entry.upgrade, entry.price)
 		if (not filter.bestOnly or count <= Keep(entry.group) or entry.pace) and (not filter.upgrades or entry.upgrade > 0) then
 			-- Slots in the order of the character pane, the best of each first.
 			entry.rank = GROUP_ORDER[entry.group] * 10000 + count
 			kept[#kept + 1] = entry
 		end
 	end
-	return kept, loading, wearing
+	return kept, loading, wearing, MostEfficient(entries, wearing, filter)
 end
 
 ------------------------------------------------------------------------
@@ -509,7 +579,7 @@ end
 ------------------------------------------------------------------------
 local page, capBox
 local view = GEAR -- the page shown: GEAR or CONSUMABLES
-local pages = {} -- view -> { holder, lists }: Gear's one list, Consumables' one for each kind
+local pages = {} -- view -> { holder, lists }: Gear's best and most efficient, Consumables' one for each kind
 local search = ""
 local shown = {} -- the rows on the page
 
@@ -518,15 +588,17 @@ local function HomeLabel()
 end
 Twink.HomeLabel = HomeLabel
 
-local function Columns()
+-- A Gear list's columns, its kind over the names: "Best upgrade" or "Most efficient".
+local function Columns(label)
 	return {
-		{ key = "rank", label = "Slot", width = 96,
+		{ key = "rank", label = "Slot", width = 90,
 			tip = "Gear slot. Fast and slow: the quickest and slowest weapon near the slot's top damage per second." },
-		{ key = "name", label = "Item", width = 202, left = true },
+		{ key = "name", label = label, width = 140, left = true },
 		{ key = "speed", label = "Speed", width = 44, tip = "Seconds between a weapon's swings." },
-		{ key = "upgrade", label = "Upgrade", width = 62,
+		{ key = "upgrade", label = "Upgrade", width = 58,
 			tip = "Its stats weighted for the role, over what you wear there. Point at a row for the sum." },
-		{ key = "price", label = "Price", width = 60, tip = function()
+		{ key = "value", label = "Upgrade/1g", width = 70, tip = "Upgrade per gold of its price." },
+		{ key = "price", label = "Price", width = 56, tip = function()
 			return ("Price in %s."):format(HomeLabel())
 		end },
 	}
@@ -551,7 +623,8 @@ local function FillRow(cells, entry)
 	cells[2]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[3]:SetText(entry.speed and ("%.2f"):format(entry.speed) or DASH)
 	cells[4]:SetText(Signed(entry.upgrade))
-	cells[5]:SetText(ShortMoney(entry.price))
+	cells[5]:SetText(Twink.PerGoldLabel(entry.value))
+	cells[6]:SetText(ShortMoney(entry.price))
 end
 
 -- "Strength", from the game's own name for a stat: a global string it may not have.
@@ -668,19 +741,23 @@ local function CreateHolder()
 	return holder
 end
 
--- The Consumables page: an inset for each kind, two by two, each with its list, the kind its
--- name column's label. A sort or a column switched on one is on all four.
-local function BuildConsumables(frame)
-	local Consumables = ns.Consumables
+-- Each inset's top left and bottom right, as points of the page's area and offsets from them:
+-- two side by side, or four two by two.
+local HALVES = {
+	{ { "TOPLEFT", 0, 0 }, { "BOTTOM", -2, 0 } }, { { "TOP", 2, 0 }, { "BOTTOMRIGHT", 0, 0 } },
+}
+local QUARTERS = {
+	{ { "TOPLEFT", 0, 0 }, { "CENTER", -2, 2 } }, { { "TOP", 2, 0 }, { "RIGHT", 0, 2 } },
+	{ { "LEFT", 0, -2 }, { "BOTTOM", -2, 0 } }, { { "CENTER", 2, -2 }, { "BOTTOMRIGHT", 0, 0 } },
+}
+
+-- A page of lists, each in an inset of its own at `corners`, made from `configs`: a column
+-- switched on one is on all; a sort too when `sameSort`.
+local function BuildPanes(frame, corners, configs, sameSort)
 	local holder = CreateHolder()
 	local area = CreateFrame("Frame", nil, holder)
 	area:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 	area:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
-	-- Each inset's top left and bottom right, as points of the area and offsets from them.
-	local corners = {
-		{ { "TOPLEFT", 0, 0 }, { "CENTER", -2, 2 } }, { { "TOP", 2, 0 }, { "RIGHT", 0, 2 } },
-		{ { "LEFT", 0, -2 }, { "BOTTOM", -2, 0 } }, { { "CENTER", 2, -2 }, { "BOTTOMRIGHT", 0, 0 } },
-	}
 	-- Half the window's inset, less the gap between, the scroll bar and the margins.
 	local width = math.floor((UI.LIST_WIDTH + W.SCROLLBAR_SPACE + 4) / 2) - W.SCROLLBAR_SPACE - 8
 	local lists = {}
@@ -689,30 +766,58 @@ local function BuildConsumables(frame)
 			apply(list)
 		end
 	end
-	for index, group in ipairs(Consumables.GROUPS) do
+	for index, config in ipairs(configs) do
 		local inset = CreateFrame("Frame", nil, holder, "InsetFrameTemplate")
 		local topLeft, bottomRight = corners[index][1], corners[index][2]
 		inset:SetPoint("TOPLEFT", area, topLeft[1], topLeft[2], topLeft[3])
 		inset:SetPoint("BOTTOMRIGHT", area, bottomRight[1], bottomRight[2], bottomRight[3])
-		lists[index] = CreatePageList(holder, inset, {
-			columns = Consumables:Columns(group), sortKey = "value", descending = true, width = width,
+		config.width = width
+		config.onColumns = function()
+			Each(function(list)
+				list:ApplyColumns()
+			end)
+		end
+		if sameSort then
+			config.onSort = function(sorted)
+				Each(function(list)
+					list.sortKey, list.descending = sorted.sortKey, sorted.descending
+				end)
+			end
+		end
+		lists[index] = CreatePageList(holder, inset, config)
+	end
+	return { holder = holder, lists = lists }
+end
+
+-- The Gear page: the best of each slot on the left, by slot; on the right the upgrades that
+-- add the most for their price, the most first. Each sorts on its own.
+local function BuildGear(frame)
+	local function Hidden()
+		return ns.db.options.hiddenTwinkColumns
+	end
+	pages[GEAR] = BuildPanes(frame, HALVES, {
+		{ columns = Columns("Best upgrade"), sortKey = "rank", descending = false, fill = FillRow,
+			tooltip = ShowTooltip, hidden = Hidden },
+		{ columns = Columns("Most efficient"), sortKey = "value", descending = true, fill = FillRow,
+			tooltip = ShowTooltip, hidden = Hidden },
+	})
+end
+
+-- The Consumables page: a list for each kind, two by two, the kind its name column's label.
+-- A sort on one is on all four.
+local function BuildConsumables(frame)
+	local Consumables = ns.Consumables
+	local configs = {}
+	for index, group in ipairs(Consumables.GROUPS) do
+		configs[index] = {
+			columns = Consumables:Columns(group), sortKey = "value", descending = true,
 			fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
 			hidden = function()
 				return ns.db.options.hiddenConsumableColumns
 			end,
-			onSort = function(sorted)
-				Each(function(list)
-					list.sortKey, list.descending = sorted.sortKey, sorted.descending
-				end)
-			end,
-			onColumns = function()
-				Each(function(list)
-					list:ApplyColumns()
-				end)
-			end,
-		})
+		}
 	end
-	pages[CONSUMABLES] = { holder = holder, lists = lists }
+	pages[CONSUMABLES] = BuildPanes(frame, QUARTERS, configs, true)
 end
 
 local function Build(frame)
@@ -773,16 +878,7 @@ local function Build(frame)
 		W.Shop(Wanted())
 	end)
 
-	local holder = CreateHolder()
-	local inset = CreateFrame("Frame", nil, holder, "InsetFrameTemplate")
-	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
-	pages[GEAR] = { holder = holder, lists = { CreatePageList(holder, inset, {
-		columns = Columns(), sortKey = "rank", descending = false, fill = FillRow, tooltip = ShowTooltip,
-		hidden = function()
-			return ns.db.options.hiddenTwinkColumns
-		end,
-	}) } }
+	BuildGear(frame)
 	BuildConsumables(frame)
 end
 
@@ -827,7 +923,9 @@ function Twink:Total(entries)
 	return total
 end
 
-local function UpdateStatus(filter, entries, loading, wearing)
+-- The status line: for whom, and what the rows cost: on Gear each list's, as either is a way
+-- to spend; on Consumables all of them.
+local function UpdateStatus(filter, tables, loading, wearing)
 	local homeKey = ns.Transfer:Houses()
 	local home = homeKey and Market:House(homeKey)
 	if not home then
@@ -835,9 +933,15 @@ local function UpdateStatus(filter, entries, loading, wearing)
 		return
 	end
 	local role = Twink:Role(filter)
-	UI.SetStatus(("%s · %s   |   Level %d %s, %s%s   |   All %s   |   %s%s"):format(
+	local cost
+	if view == GEAR then
+		cost = ("Best upgrades %s   |   Most efficient %s"):format(Money(Twink:Total(tables[1])), Money(Twink:Total(tables[2])))
+	else
+		cost = "All " .. Money(Twink:Total(shown))
+	end
+	UI.SetStatus(("%s · %s   |   Level %d %s, %s%s   |   %s   |   %s%s"):format(
 		ns.RealmsLabel(), HomeLabel(), filter.cap, CLASS_LABEL[filter.class], role.any and "any role" or role.label:lower(),
-		wearing and ", against what you wear" or "", Money(Twink:Total(entries)), UI.PricesAge(home),
+		wearing and ", against what you wear" or "", cost, UI.PricesAge(home),
 		loading > 0 and ("   |   Reading %d items"):format(loading) or ""))
 end
 
@@ -848,29 +952,41 @@ function Twink:Refresh(resetScroll)
 	if capBox and not capBox:HasFocus() then
 		capBox:SetText(tostring(filter.cap))
 	end
-	local entries, loading, wearing
+	-- Each list's rows: Gear's best and most efficient, Consumables' a kind each.
+	local entries, loading, wearing, tables
 	if view == CONSUMABLES then
 		entries, loading = ns.Consumables:List(filter)
-	else
-		entries, loading, wearing = self:List(filter)
-	end
-	local message = Message(entries, loading)
-	shown = {}
-	for index, list in ipairs(pages[view].lists) do
-		local rows = {}
-		for _, entry in ipairs(entries or {}) do
-			if view == GEAR or entry.group == ns.Consumables.GROUPS[index] then
-				rows[#rows + 1] = entry
+		tables = {}
+		for index, group in ipairs(ns.Consumables.GROUPS) do
+			tables[index] = {}
+			for _, entry in ipairs(entries or {}) do
+				if entry.group == group then
+					table.insert(tables[index], entry)
+				end
 			end
 		end
+	else
+		local efficient
+		entries, loading, wearing, efficient = self:List(filter)
+		tables = { entries or {}, efficient or {} }
+	end
+	local message = Message(entries, loading)
+	-- What the page shows, each item once though both Gear lists have it.
+	shown = {}
+	local seen = {}
+	for index, list in ipairs(pages[view].lists) do
+		local rows = tables[index]
 		Market:Sort(rows, list.sortKey, list.descending)
 		list:SetEntries(rows, resetScroll)
 		for _, entry in ipairs(rows) do
-			shown[#shown + 1] = entry
+			if not seen[entry.key] then
+				seen[entry.key] = true
+				shown[#shown + 1] = entry
+			end
 		end
-		-- What is wrong with the whole page, over its first list; a kind with none says so.
+		-- What is wrong with the whole page, over its first list; a list with none says so.
 		list:SetMessage(index == 1 and message or not message and #rows == 0 and "None." or nil)
 	end
-	UpdateStatus(filter, entries, loading, wearing)
+	UpdateStatus(filter, tables, loading, wearing)
 	return loading > 0
 end

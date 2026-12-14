@@ -128,9 +128,9 @@ local Twink, options = ns.Twink, ns.db.options.twink
 local function List(filter)
 	local base = Twink:Filter("")
 	for key, value in pairs(filter or {}) do base[key] = value end
-	local entries, loading, wearing = Twink:List(base)
+	local entries, loading, wearing, efficient = Twink:List(base)
 	table.sort(entries, function(a, b) return a.rank < b.rank end)
-	return entries, loading, wearing
+	return entries, loading, wearing, efficient
 end
 local function Keys(entries)
 	local keys = {}
@@ -193,6 +193,25 @@ eq(("%g %s %d"):format(Find(gear, 814).score, Find(gear, 814).group, Find(gear, 
 	"an item in no data, from what the game says")
 eq(wearing[5].score, 0.8, "what is worn is scored too")
 eq(Twink:Total(gear), 150 + 120 + 5000 + 1500 + 2500 + 400 + 300 + 20000, "and what it all costs")
+
+-- The most efficient: each gain over the weakest worn there, per gold. The Strong Ring 2 for
+-- 3c: 66.7; the Stout Ring 2.4 for 4c: 60, second of the fingers, so held against the worn
+-- ring's 1.6: 0.8, 20; the Quick Ring 0.9 for 2c, a third: gone. The helm 0.8 for 1s 50c: 53.3;
+-- the axe 74 for 2g: 37; the bracers 5.4 for 15s: 36; the tunic's 9 over the worn chest's 0.8,
+-- 8.2 for 30s: 27.3, above the vest's 9.4 for 50s, 18.8; the gloves 3.6 for 25s: 14.4. The
+-- mantle adds nothing.
+local function Efficient(entries)
+	local values = {}
+	for index, entry in ipairs(entries) do values[index] = ("%s %g %.1f"):format(entry.key, entry.upgrade, entry.value) end
+	return table.concat(values, ", ")
+end
+local efficient = select(4, List())
+eq(Efficient(efficient), "807 2 66.7, 816 0.8 53.3, 804 74 37.0, 809-501 5.4 36.0, 801 8.2 27.3, 806 0.8 20.0, 814 3.6 14.4",
+	"the most upgrade per gold first, the best of each slot")
+eq(Find(gear, 806).upgrade .. " " .. Find(efficient, 806).upgrade, "2.4 0.8",
+	"a ring can be another upgrade there than in the best list, held against the other finger")
+eq(Keys((select(4, List({ bestOnly = false })))), "807 816 804 809-501 801 806 800 814",
+	"everything that adds: the vest too, 18.8, but not a third ring, under the worn one")
 
 eq(Keys((List({ bestOnly = false }))), "816 817 800 801 809-501 814 806 807 808 804", "everything, not only the best")
 eq(Keys((List({ search = "ring" }))), "806 807", "search")
@@ -279,20 +298,23 @@ SlashCmdList.TRADEWINDS("twink")
 eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.twinkTab), "8 true", "/tw twink opens the eighth tab, and switches it on")
 SlashCmdList.TRADEWINDS("gear")
 eq(ns.char.tab, 9, "/tw gear opens it on the Gear page")
--- The page's lists, the last made: Gear's, then Consumables' four, one for each kind.
+-- The page's lists, the last made: Gear's two, then Consumables' four, one for each kind.
 local boxes = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then boxes[#boxes + 1] = frame end
 end
-local box = boxes[#boxes - 4]
+local box, efficientBox = boxes[#boxes - 5], boxes[#boxes - 4]
 local foodBox, enhancementBox, elixirBox, potionBox = boxes[#boxes - 3], boxes[#boxes - 2], boxes[#boxes - 1], boxes[#boxes]
-eq(#box.provider.list, 8, "the page lists the gear")
+eq(#box.provider.list .. " " .. #efficientBox.provider.list, "8 7", "the page lists the best gear, and the most efficient")
+local efficientRows = {}
+for index, entry in ipairs(efficientBox.provider.list) do efficientRows[index] = tostring(entry.key) end
+eq(table.concat(efficientRows, " "), "807 816 804 809-501 801 806 814", "the most efficient first")
 local function Row(index)
 	local cells = {}
 	for column, cell in ipairs(box.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(Row(3), "Chest | Chain Vest | |cff808080-|r | +9 | 50s", "a row: slot, item, speed, upgrade, price")
+eq(Row(3), "Chest | Chain Vest | |cff808080-|r | +9 | 19 | 50s", "a row: slot, item, speed, upgrade, upgrade per gold, price")
 box.rows[3].scripts.OnEnter(box.rows[3])
 local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:find("Score 10: ", 1, true) ~= nil and tip:find("Worn there: 1", 1, true) ~= nil, true,
@@ -302,7 +324,8 @@ local function StatusText()
 		if frame.kind == "FontString" and frame.text and frame.text:find("Level 19 Warrior", 1, true) then return frame.text end
 	end
 end
-eq(StatusText() and StatusText():find("Alliance   |   Level 19 Warrior, melee, strength, against what you wear   |   All 2g 99s 70c", 1, true) ~= nil,
+eq(StatusText() and StatusText():find("Alliance   |   Level 19 Warrior, melee, strength, against what you wear   |   Best upgrades 2g 99s 70c   |   "
+	.. "Most efficient 2g 78s 50c", 1, true) ~= nil,
 	true, "the status line: for whom, and what it all costs")
 
 local capBox
@@ -372,9 +395,9 @@ for _, frame in ipairs(Stub.frames) do
 end
 shopButton.scripts.OnClick(shopButton)
 eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Plain Helm, Plain Mantle, Chain Vest, "
-	.. "Bracers of the Bear, Item 814, Stout Ring, Strong Ring, Great Axe",
-	"without Auctionator, the button fills Tradewinds' own list with every row shown")
-eq(#ns.db.shopping.lists.Tradewinds, 8, "one entry a row")
+	.. "Bracers of the Bear, Item 814, Stout Ring, Strong Ring, Great Axe, Leather Tunic",
+	"without Auctionator, the button fills Tradewinds' own list with every row shown: the best, then the most efficient")
+eq(#ns.db.shopping.lists.Tradewinds, 9, "one entry an item, though both lists have it")
 rawset(_G, "Auctionator", { API = { v1 = {} } })
 shopButton.scripts.OnClick(shopButton)
 eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r this Auctionator is too old to take a shopping list.",

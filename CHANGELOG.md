@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Power-up › Gear** is two lists side by side: **Best upgrade**, the strongest piece for
+  each slot, and **Most efficient**, what adds the most for its price. A new Upgrade/1g
+  column shows how much each piece adds per gold.
+
 ## v3.5.2
 
 - **Holdings** says what your characters are worth at the bottom: their gold and the

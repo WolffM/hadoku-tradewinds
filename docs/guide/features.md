@@ -837,10 +837,18 @@ leaves at none.
 | Slot        | Gear slot                                                           |
 | Speed       | Seconds between a weapon's swings                                   |
 | Upgrade     | Its score over what your character wears in that slot               |
+| Upgrade/1g  | Upgrade per gold of its price                                       |
 | Price       | Its price in your faction's house                                   |
 
-The list keeps the best of each slot: two rings and two trinkets, the better held
-against the weaker ring you wear. A two-hand weapon is held against main and off
+The page has two lists side by side. **Best upgrade**, on the left, is the
+strongest piece for each slot, in the order of the character pane. **Most
+efficient**, on the right, is what adds the most for its price, the most upgrade
+per gold first: a ring of +2 for 3c comes before an axe of +74 for 2g. It lists
+only upgrades, and with only the best of each, the most efficient of each slot.
+Each list sorts on its own; a column switched off is off in both.
+
+The best list keeps the best of each slot: two rings and two trinkets, the better held
+against the weaker ring you wear. The most efficient list holds its rings the same way. A two-hand weapon is held against main and off
 hand together. Each weapon slot also keeps its fastest and its slowest weapon
 of those within 85% of the slot's highest damage per second, marked fast and
 slow. For another class than your character's, Upgrade is held against nothing
@@ -876,8 +884,9 @@ lasts.
 
 ### Both pages
 
-**Shopping list** puts every row shown on the shopping list; right-click puts
-one. The bottom line says what all the rows cost together. Under **Options**:
+**Shopping list** puts every row shown on the shopping list, once each, though
+both Gear lists show it; right-click puts one. The bottom line says what the rows
+cost together: on Gear, each list's own total, as either is a way to spend. Under **Options**:
 the buy price, only the best of each, only upgrades (gear only), and only what
 your professions allow. That last one is on at first: what asks for a profession
 on its tooltip, such as engineers' goggles, shows only when the character you are
