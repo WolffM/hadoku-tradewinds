@@ -217,7 +217,11 @@ agent needs that those do not say.
   server takes messages and the item key is known, again when an answer has nothing loaded
   and more to come or none comes in 10 seconds, three tries in all. Sent straight after a
   name's answer, a search for Hillman's Shoulders stayed "Searching..." in the game on
-  2026-12-12; that the waiting cures it is not yet seen.
+  2026-12-12; that the waiting cures it is not yet seen. The wait for the item key was without
+  end: on 2026-12-14 the user saw Selling say "Searching..." for good on items none had up. Now
+  Selling, which knows from the bags whether it is a commodity, sends after 5 seconds without
+  it, as the game's sell frame (`QueryItem`) never waits, and no search lasts past 30 seconds.
+  That the game withholds the key's info for an item none has up is a guess, unseen.
 - **Nothing of a player's runs in the background unless asked.** Players do not want
   a process running all day (the user, 2026-12-11). Both installers fetch once and
   leave nothing scheduled; fetching on its own is opt-in (`--auto` on Linux, the

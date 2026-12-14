@@ -216,9 +216,12 @@ end)
 -- As Auctionator asks it on Forever (SearchScan.lua, Throttling.lua): a search goes only once
 -- the server takes messages and the game knows the item key, as the house often ignores one
 -- sent before; an answer with nothing loaded and more to come is asked again, as is a search
--- with no answer after SEARCH_WAIT seconds, SEARCH_TRIES times in all.
-local SEARCH_WAIT, SEARCH_TRIES = 10, 3
-local searches = {} -- asker -> { key, commodity, send, read, tries, sentAt, answered }
+-- with no answer after SEARCH_WAIT seconds, SEARCH_TRIES times in all. The item key waited for
+-- is not waited for past INFO_WAIT seconds when the asker knows whether it is a commodity, as the
+-- game's own sell frame never waits for it; and no search lasts past SEARCH_WAIT x SEARCH_TRIES
+-- seconds, answered or not, so none says it is searching for ever.
+local SEARCH_WAIT, SEARCH_TRIES, INFO_WAIT = 10, 3, 5
+local searches = {} -- asker -> { key, commodity, send, read, tries, startedAt, sentAt, answered }
 
 local function SameKey(a, b)
 	return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix
@@ -245,13 +248,17 @@ local function Answer(search)
 	search.read(search.key)
 end
 
+local function GiveUp(asker, search)
+	searches[asker] = nil
+	search.read(nil)
+end
+
 -- No answer yet: asked again, or given up, read(nil).
 local function Again(asker, search)
-	if search.tries < SEARCH_TRIES then
+	if search.tries < SEARCH_TRIES and time() - search.startedAt < SEARCH_WAIT * SEARCH_TRIES then
 		SendSearch(asker)
 	else
-		searches[asker] = nil
-		search.read(nil)
+		GiveUp(asker, search)
 	end
 end
 
@@ -261,7 +268,13 @@ function SendSearch(asker)
 		return
 	end
 	local info = C_AuctionHouse.GetItemKeyInfo(search.key)
-	if not info or not C_AuctionHouse.IsThrottledMessageSystemReady() then
+	local waited = time() - search.startedAt
+	local noInfo = not info and not (search.knownCommodity ~= nil and waited >= INFO_WAIT)
+	if noInfo or not C_AuctionHouse.IsThrottledMessageSystemReady() then
+		if waited >= SEARCH_WAIT * SEARCH_TRIES then
+			GiveUp(asker, search)
+			return
+		end
 		-- AUCTION_HOUSE_THROTTLED_SYSTEM_READY or ITEM_KEY_ITEM_INFO_RECEIVED sends it, or failing those a second.
 		if not search.waiting then
 			search.waiting = true
@@ -274,7 +287,12 @@ function SendSearch(asker)
 		end
 		return
 	end
-	search.waiting, search.commodity = false, info.isCommodity
+	search.waiting = false
+	if info then
+		search.commodity = info.isCommodity
+	else
+		search.commodity = search.knownCommodity
+	end
 	search.tries, search.sentAt = search.tries + 1, time()
 	search.send(search.key)
 	local sentAt = search.sentAt
@@ -295,9 +313,10 @@ end
 
 -- Asks what is up for an item key for `asker` (a page's name), in place of what it asked
 -- before: send(key) sends the search; read(key) reads the answer, and every update to it
--- after, read(nil) when none came.
-function Pages:Search(asker, key, send, read)
-	searches[asker] = { key = key, send = send, read = read, tries = 0 }
+-- after, read(nil) when none came. commodity, when the asker knows it (true or false), lets
+-- the search go without the game's item key info.
+function Pages:Search(asker, key, send, read, commodity)
+	searches[asker] = { key = key, send = send, read = read, tries = 0, startedAt = time(), knownCommodity = commodity }
 	SendSearch(asker)
 end
 

@@ -325,6 +325,8 @@ G.C_Item = {
 	-- Stub.inventoryType[id].
 	GetItemInventoryTypeByID = function(itemID) return Stub.inventoryType[itemID] end,
 	GetItemIconByID = function() return 134400 end,
+	-- Stub.isEquipment[id], as the auction house's item key info has it.
+	IsEquippableItem = function(item) return Stub.isEquipment[tonumber(item) or 0] == true end,
 	-- Stub.stackSize[item id], 20 when not set; false while it is loading.
 	GetItemMaxStackSizeByID = function(itemID)
 		local stack = Stub.stackSize[itemID]
@@ -566,7 +568,12 @@ local function AtPlace(place)
 end
 local AuctionHouse = G.C_AuctionHouse
 AuctionHouse.MakeItemKey = Key
+-- Stub.noKeyInfo[id]: the game never gives the item key's info.
+Stub.noKeyInfo = {}
 function AuctionHouse.GetItemKeyInfo(key)
+	if Stub.noKeyInfo[key.itemID] then
+		return nil
+	end
 	return { itemID = key.itemID, itemName = "Item " .. key.itemID, isCommodity = not Stub.isItem[key.itemID],
 		isEquipment = Stub.isEquipment[key.itemID] == true }
 end

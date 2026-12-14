@@ -321,7 +321,15 @@ local function Search(item)
 	local sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
 	searching, unanswered = true, false
 	Pages:Search(Pages.SELLING, itemKey, function(key)
-		if C_AuctionHouse.GetItemKeyInfo(key).isEquipment then
+		-- Without the item key's info, gear by what the item is.
+		local info = C_AuctionHouse.GetItemKeyInfo(key)
+		local equipment
+		if info then
+			equipment = info.isEquipment
+		else
+			equipment = C_Item.IsEquippableItem(key.itemID)
+		end
+		if equipment then
 			C_AuctionHouse.SendSellSearchQuery(key, sorts, false)
 		else
 			C_AuctionHouse.SendSearchQuery(key, sorts, false)
@@ -337,7 +345,7 @@ local function Search(item)
 		else
 			ReadItems(key)
 		end
-	end)
+	end, commodity)
 end
 
 -- The item chosen and how many the bags hold, over the quantity.

@@ -3,6 +3,11 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Selling** no longer says "Searching..." for good when nobody has the item up: it asks the
+  house anyway after a few seconds, and gives up after half a minute.
+
 ## v3.5.3
 
 - **Power-up › Gear** is two lists side by side: **Best upgrade**, the strongest piece for

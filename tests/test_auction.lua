@@ -645,6 +645,39 @@ Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 5)
 eq(Rows(bagBox), "Oil O | 3 | 30s | 90s / Recipe: Elixir E | 1 | 70s | 70s / Potion P | 1 | 10s | 10s", "sorted anew")
 eq(LastSent(), "search 102", "the one after Herb A as sorted now: Potion P")
 
+-- An item the game never gives the item key's info for (Elixir E, none up): the search waits
+-- for it a while, then goes anyway, as the game's own sell frame never waits, and none is up.
+Stub.noKeyInfo[104], Stub.commodityDeposit[104] = true, 10
+Stub.containers[0][3] = Stub.Slot(104, 1)
+Stub.Fire("BAG_UPDATE_DELAYED")
+local function ChooseBag(itemID)
+	for index, entry in ipairs(bagBox.provider.list) do
+		if entry.itemID == itemID then Click(bagBox.rows[index]) return end
+	end
+end
+Stub.sent = {}
+ChooseBag(104)
+Stub.RunTimers()
+eq(#Stub.sent .. " " .. tostring(Says("Searching...")), "0 true", "no item key yet: it waits, searching")
+Later(5, Stub.RunTimers)
+eq(LastSent(), "search 104", "five seconds on, it asks anyway, as a commodity")
+Stub.commodityResults[104] = {}
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 104)
+eq(tostring(Says("None up now.")) .. " " .. tostring(Says("Searching...")), "true false", "none up: it says so")
+-- The server never takes the message: half a minute on, it gives up rather than search for ever.
+Stub.throttled = true
+ChooseBag(102)
+ChooseBag(104)
+Stub.RunTimers()
+Later(29, Stub.RunTimers)
+eq(Says("Searching..."), true, "29 seconds: still asking")
+Later(30, Stub.RunTimers)
+eq(tostring(Says("No answer from the auction house.")) .. " " .. tostring(Says("Searching...")), "true false",
+	"30: no answer, and no longer searching")
+Stub.throttled = false
+Stub.noKeyInfo[104], Stub.containers[0][3] = nil, false
+Stub.Fire("BAG_UPDATE_DELAYED")
+
 ------------------------------------------------------------------------
 -- Cancelling
 ------------------------------------------------------------------------
