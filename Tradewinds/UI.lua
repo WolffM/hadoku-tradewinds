@@ -91,7 +91,11 @@ local CRAFTING_GROUP = {
 	pages = { TAB_CRAFTING, TAB_ADVANCE }, labels = { "Profit", "Advance" }, saved = "craftingTab", x = 198, width = 72,
 }
 UI.CRAFT_CONTROLS_X = 354
-local WRITS_GROUP = { pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300 }
+local WRITS_GROUP = {
+	pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300, width = 72,
+}
+-- Where a Writs & Crates page's own tabs start, clear of Writs and Crates.
+UI.WRITS_CONTROLS_X = 456
 -- Power-up's stand after the row its two pages share: class, level and search.
 local POWERUP_GROUP = {
 	pages = { TAB_TWINK, TAB_CONSUMABLES }, labels = { "Gear", "Consumables" }, saved = "powerupTab", x = 500, width = 90,

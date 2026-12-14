@@ -30,11 +30,17 @@ agent needs that those do not say.
   The recipe is the form's `GetRecipeInfo().recipeID`, a spell, read through
   `Market:RecipeOfSpell`. Checked against the client's interface code and the stub
   only, not yet seen in the game.
-- **A writ's gold is the most the hotfix notes give until its quest window is seen**
-  (`Writs.lua`). `Writs:NoteQuestReward` reads `GetQuestID` and `GetRewardMoney` on
-  `QUEST_DETAIL` and `QUEST_COMPLETE`, as the client's `QuestInfo.lua` shows the reward,
+- **A writ's gold counts only once seen** (`Writs.lua`); the hotfix notes' "up to" is in the
+  tooltip only, as the user found it misleading on 2026-12-14. `Writs:NoteQuestReward` reads
+  `GetQuestID` and `GetRewardMoney` on `QUEST_DETAIL` and `QUEST_COMPLETE`, as the client's
+  `QuestInfo.lua` shows the reward, and `Writs:NoteTurnedIn` the gold `QUEST_TURNED_IN` gives,
   into `TradewindsDB.writGold` per quest, account-wide. Unseen in the game: that a writ's
   quest window gives its quest id there, and whether the gold differs by level.
+- **A writ is done when Tradewinds saw it turned in, was told so by hand, or the game flags
+  it** (`Writs.lua`, `TradewindsCharDB.writsDone`). On 2026-12-14 the user had done writs that
+  `C_QuestLog.IsQuestFlaggedCompleted` did not report, though the 150 writ quests matched
+  `ItemSparse.StartQuestID`: likely kept as repeatable quests, unverified. Alt-right-click marks
+  one by hand (ctrl-right-click shops, as on every page).
 - **Holdings' Worth counts gold the game gave at its last look** (`Holdings:Worth`).
   `GetMoney` on `PLAYER_ENTERING_WORLD` and `PLAYER_MONEY` into each character's record,
   and `C_Bank.FetchDepositedMoney` (as the client's `MoneyFrame.lua` reads the account

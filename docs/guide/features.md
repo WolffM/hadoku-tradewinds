@@ -642,15 +642,22 @@ once the quest's gold is paid; each opens sorted its own way.
   or what a vendor asks;
 - **Fill** is the count at the cheaper of the two, and **Total** the writ and
   its fill;
-- **Gold** is what the quest pays back: what its quest window showed, when you
-  have opened or turned in that writ's quest on any character, else the most the
-  hotfix notes give (1g, 2g 50s or 6g by tier), in grey;
-- **Profit** (Profit tab) is the gold less the total, the column that tab sorts by;
+- **Gold** is what the quest pays back, once seen: in its quest window, or what
+  it paid when turned in, on any character. Until then it shows a dash and counts
+  as nothing, since the hotfix notes give only the most it pays (1g, 2g 50s or 6g
+  by tier, in the tooltip);
+- **Profit** (Profit tab) is the gold less the total, the column that tab sorts by,
+  and none while the gold is not seen;
 - **Rep** is the reputation the quest gives (175, 225 or 300 by tier), and
   **Per 1k rep** the total less the gold for each thousand of it, below nothing
-  when the quest pays more than the writ costs; the Reputation tab sorts by it;
+  when the quest pays more than the writ costs; the Reputation tab sorts by it. In
+  grey while the gold is not seen: the cost before any gold, so at most that;
 - **Done** marks a writ this character has done, and **Turn in** says where the
-  customer is.
+  customer is. A writ is done once you turn it in with Tradewinds running, or
+  when the game says so. Alt-right-click a row to mark one you did before, and
+  again to take it back.
+
+Reputation and Profit show the same writs two ways; crates are on their own page.
 
 The tooltip adds who on the account can make the item, the customer's name and
 the gold the quest pays. The bottom line adds

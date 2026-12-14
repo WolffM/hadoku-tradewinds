@@ -197,7 +197,8 @@ end
 -- Tabs at the top of a page that show one group of a list's columns at a time, as Crafting
 -- has Profit and Advance: a column's view says which tab it is on, one without on all.
 -- config: parent, columns, views = { { key, label }, ... }, options() (the table whose view
--- keeps the tab chosen), hidden() (the columns switched off under Options), onSelect(view).
+-- keeps the tab chosen), hidden() (the columns switched off under Options), onSelect(view),
+-- and x, where the tabs start (290 when not given).
 -- Returns the tabs, and the set of columns to give the list as hidden: the other tabs' and
 -- those switched off; what is switched on or off writes through to hidden().
 function W.ColumnViews(config)
@@ -217,7 +218,7 @@ function W.ColumnViews(config)
 		end,
 	})
 	local tabs = CreateFrame("Frame", nil, config.parent, "TabSystemTemplate")
-	tabs:SetPoint("TOPLEFT", 290, -26)
+	tabs:SetPoint("TOPLEFT", config.x or 290, -26)
 	tabs.minTabWidth, tabs.maxTabWidth = 72, 90
 	local chosen = 1
 	for index, view in ipairs(config.views) do

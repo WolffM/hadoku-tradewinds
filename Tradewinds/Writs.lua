@@ -4,7 +4,8 @@
 -- every writ can be done once per character, and three of them complete "Special
 -- Deliveries" for 4000 reputation. The tab sets the writ's price beside the price of what it
 -- asks for, bought or crafted, less the gold the quest pays back: what the rest comes to for
--- each thousand reputation on the Reputation tab, and what is made or lost on Profit.
+-- each thousand reputation on the Reputation tab, and what is made or lost on Profit. The
+-- gold counts only once seen: the notes give only the most a quest pays.
 local _, ns = ...
 local Market, W, UI = ns.Market, ns.Widgets, ns.UI
 local Money, DASH, ShortMoney = W.Money, W.DASH, W.ShortMoney
@@ -19,7 +20,7 @@ local STATUS_HEIGHT = 26
 local TIERS = { "Journeyman", "Expert", "Artisan" }
 -- What a writ's quest rewards, by tier, as the hotfix notes of 2026-12-08 give it: the
 -- reputation, and the most gold ("up to").
-local REWARD = {
+local REWARD = { -- the gold only for the tooltip, "up to"
 	Journeyman = { rep = 175, gold = 10000 },
 	Expert = { rep = 225, gold = 25000 },
 	Artisan = { rep = 300, gold = 60000 },
@@ -42,6 +43,30 @@ function Writs:NoteQuestReward()
 	local money = quest and writOfQuest[quest] and GetRewardMoney()
 	if money and money > 0 then
 		ns.db.writGold[quest] = money
+	end
+end
+
+-- A writ's quest turned in (QUEST_TURNED_IN): done on this character, and the gold it paid.
+-- Noted here as well as asked of the game, which may not flag a quest that was repeatable.
+function Writs:NoteTurnedIn(quest, money)
+	if not (quest and writOfQuest[quest]) then
+		return
+	end
+	ns.char.writsDone[quest] = time()
+	if money and money > 0 then
+		ns.db.writGold[quest] = money
+	end
+	UI:Refresh()
+end
+
+-- Marks a writ done on this character by hand, or not: for one done before Tradewinds noted
+-- turn-ins. One the game or a turn-in says is done stays done.
+function Writs:ToggleDone(quest)
+	local done = ns.char.writsDone
+	if done[quest] == true then
+		done[quest] = nil
+	elseif not done[quest] then
+		done[quest] = true
 	end
 end
 
@@ -75,8 +100,10 @@ local function MakeCost(listings, itemID)
 	return best
 end
 
+-- Done on this character: turned in or marked since Tradewinds noted it, or as the game says.
 local function Done(questID)
-	return C_QuestLog.IsQuestFlaggedCompleted ~= nil and C_QuestLog.IsQuestFlaggedCompleted(questID) == true
+	return ns.char.writsDone[questID] ~= nil
+		or (C_QuestLog.IsQuestFlaggedCompleted ~= nil and C_QuestLog.IsQuestFlaggedCompleted(questID) == true)
 end
 
 -- Every writ, priced in this character's faction's house, that passes the filter; nil when
@@ -95,7 +122,7 @@ function Writs:List(filter)
 		local entry = {
 			key = writ, writ = writ, item = item, count = order.count, quest = order.quest, npc = order.npc,
 			place = order.place, tier = order.tier, rep = reward.rep,
-			gold = ns.db.writGold[order.quest] or reward.gold, goldSeen = ns.db.writGold[order.quest] ~= nil,
+			gold = ns.db.writGold[order.quest], mostGold = reward.gold,
 			name = Market:ItemName(item), writPrice = row and (row[2] or row[1]), writsListed = row and row[4] or 0,
 			itemPrice = BuyPrice(listings, item), itemListed = listings[item] and listings[item][4] or 0,
 			done = Done(order.quest) and 1 or nil, -- a number, so the column sorts
@@ -105,6 +132,7 @@ function Writs:List(filter)
 		local each = entry.itemPrice and entry.craft and math.min(entry.itemPrice, entry.craft) or entry.itemPrice or entry.craft
 		entry.fill = each and each * order.count
 		entry.total = entry.writPrice and entry.fill and entry.writPrice + entry.fill
+		-- Gold not seen yet counts as none: per 1k rep at most this, and no profit.
 		entry.profit = entry.total and entry.gold and entry.gold - entry.total
 		entry.perRep = entry.total and entry.rep and (entry.total - (entry.gold or 0)) * 1000 / entry.rep
 		if (not filter.tier or entry.tier == filter.tier)
@@ -162,18 +190,25 @@ local COLUMNS = {
 		tip = "Cheaper of buying and crafting, for the count asked." },
 	{ key = "total", label = "Total", width = 60, tip = "Writ plus fill." },
 	{ key = "gold", label = "Gold", width = 56,
-		tip = "Gold the quest pays, as seen at the quest. Grey: not seen yet, the most it pays." },
+		tip = "Gold the quest pays, once seen in its quest window or at turn-in. -: not seen yet, so counted as none." },
 	{ key = "profit", label = "Profit", width = 60, view = "profit", tip = "Gold less the total." },
-	{ key = "rep", label = "Rep", width = 44, view = "rep", tip = "Quest rep: 175, 225 or 300." },
+	{ key = "rep", label = "Rep", width = 44, view = "rep",
+		tip = "Reputation the writ's quest gives: 175 Journeyman, 225 Expert, 300 Artisan." },
 	{ key = "perRep", label = "Per 1k rep", width = 60, view = "rep",
-		tip = "Total less gold, per 1000 rep. Below 0: paid to take it." },
-	{ key = "done", label = "Done", width = 40, tip = "Done on this character (once only)." },
+		tip = "Total less gold, per 1000 rep. Below 0: paid to take it. Grey: its gold not seen, so at most this." },
+	{ key = "done", label = "Done", width = 40,
+		tip = "Done on this character (once only). Alt-right-click a row to mark one done before Tradewinds noted it." },
 	{ key = "place", label = "Turn in", width = 108, tip = "Where to turn it in." },
 }
 
 local function Gold(entry)
-	local text = ShortMoney(entry.gold)
-	return entry.goldSeen and text or GRAY_FONT_COLOR:WrapTextInColorCode(text)
+	return ShortMoney(entry.gold)
+end
+
+-- Grey when the gold is not seen: the cost before it, at most.
+local function PerRep(entry)
+	local text = entry.perRep and entry.perRep < 0 and W.ShortSignedMoney(entry.perRep) or ShortMoney(entry.perRep)
+	return (entry.gold or not entry.perRep) and text or GRAY_FONT_COLOR:WrapTextInColorCode(text)
 end
 
 -- Each column's text, by its key.
@@ -192,9 +227,7 @@ local CELL = {
 	gold = Gold,
 	profit = function(entry) return entry.profit and W.ShortSignedMoney(entry.profit) or DASH end,
 	rep = function(entry) return entry.rep and tostring(entry.rep) or DASH end,
-	perRep = function(entry)
-		return entry.perRep and entry.perRep < 0 and W.ShortSignedMoney(entry.perRep) or ShortMoney(entry.perRep)
-	end,
+	perRep = PerRep,
 	done = function(entry) return entry.done and GREEN_FONT_COLOR:WrapTextInColorCode("Yes") or "" end,
 	place = function(entry) return entry.place or DASH end,
 }
@@ -229,11 +262,13 @@ local function ShowTooltip(row, entry)
 		Line(("Turn in: %s%s"):format(who or "the customer", entry.place and (", " .. entry.place) or ""))
 	end
 	if entry.rep then
-		Line(("Reward: %d rep, %s%s"):format(entry.rep, entry.goldSeen and "" or "up to ", Money(entry.gold)))
+		Line(entry.gold and ("Reward: %d rep, %s"):format(entry.rep, Money(entry.gold))
+			or ("Reward: %d rep; gold not seen yet (the notes say up to %s)"):format(entry.rep, Money(entry.mostGold)))
 	end
 	if entry.done then
 		GameTooltip_AddColoredLine(GameTooltip, "Done on this character", GREEN_FONT_COLOR, true)
 	end
+	GameTooltip_AddInstructionLine(GameTooltip, "Alt-right-click: mark done or not done")
 	GameTooltip:Show()
 end
 
@@ -297,7 +332,7 @@ local function Build(frame)
 	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
 
 	local _, shownInView = W.ColumnViews({
-		parent = page, columns = COLUMNS, views = VIEWS,
+		parent = page, columns = COLUMNS, views = VIEWS, x = UI.WRITS_CONTROLS_X,
 		options = function()
 			return ns.db.options.writs
 		end,
@@ -326,7 +361,15 @@ local function Build(frame)
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,
-		shop = Shopping,
+		-- Right-click shops; with Alt, marks the writ done or not.
+		rightClick = function(entry)
+			if IsAltKeyDown() then
+				Writs:ToggleDone(entry.quest)
+				UI:Refresh()
+			else
+				W.Shop(Shopping(entry))
+			end
+		end,
 		onSort = function()
 			UI:Refresh(true)
 		end,

@@ -531,6 +531,7 @@ local function InitSavedVariables()
 	ns.char = TradewindsCharDB
 	ns.char.maxSkill = ns.char.maxSkill or {} -- profession -> skill limit typed into the window
 	ns.char.advanceTo = ns.char.advanceTo or {} -- profession -> the skill the Advance page plans up to
+	ns.char.writsDone = ns.char.writsDone or {} -- writ quest -> when it was turned in, or true marked by hand
 end
 
 local events = CreateFrame("Frame")
@@ -548,10 +549,11 @@ events:RegisterEvent("NEW_RECIPE_LEARNED")
 events:RegisterEvent("TRAINER_SHOW")
 events:RegisterEvent("QUEST_DETAIL")
 events:RegisterEvent("QUEST_COMPLETE")
+events:RegisterEvent("QUEST_TURNED_IN")
 events:RegisterEvent("TRAINER_UPDATE")
 -- The list updates again with every craft; the recipes it holds are read once a window.
 local recipesRead = false
-events:SetScript("OnEvent", function(_, event, arg1)
+events:SetScript("OnEvent", function(_, event, arg1, ...)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON then
 			-- The price file is read with the addon: how old its prices were then.
@@ -586,6 +588,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		ns.NoteKnownRecipe(arg1)
 	elseif event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
 		ns.Writs:NoteQuestReward()
+	elseif event == "QUEST_TURNED_IN" then
+		ns.Writs:NoteTurnedIn(arg1, select(2, ...)) -- quest, experience, gold
 	elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
 		ns.Market:NoteTrainer()
 	else

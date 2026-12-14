@@ -10,6 +10,10 @@ What changed for players, newest first. The full guide is at
   column shows how much each piece adds per gold.
 - **Power-up › Consumables** shows six of each kind, up from three, and no two that give the
   same stats: of two Strength elixirs, only the one with more per gold.
+- **Writs**: the Reputation and Profit tabs no longer sit on top of Writs and Crates.
+- **Writs**: Done works. A writ is marked done when you turn it in, and Alt-right-click marks
+  one you did before. The gold a quest pays counts only once you have seen it, in its quest
+  window or at turn-in; until then Profit shows nothing and Per 1k rep is the cost before gold.
 
 ## v3.5.2
 

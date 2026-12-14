@@ -73,20 +73,20 @@ end
 -- 900: the writ 50s; an Elixir E costs 3g 80s, or 2 Oil O and a vial = 1s to make. Total
 --   51s, less 5s: 4600 x 1000 / 175 = 26285.7.
 -- 901: twenty Oil O at 8.5c each to make (a Herb A, 17c, makes two) = 1s 70c; no writ listed,
---   and its gold not seen: the most an Artisan writ pays, 6g.
+--   and its gold not seen, so counted as none (the notes say up to 6g).
 local all = List({})
 eq(Keys(all), "903 902 900 901", "cheapest reputation first; a writ nobody lists last")
 local potion, cloth, elixir, oil = all[1], all[2], all[3], all[4]
 eq(potion.writPrice .. " " .. potion.itemPrice .. " " .. potion.craft .. " " .. potion.fill .. " " .. potion.total,
 	"900 300 38 38 938", "903: writ, item, craft, fill, total")
 eq(potion.perRep, 438000 / 175, "903: per thousand reputation, less the gold the quest pays")
-eq(potion.gold .. " " .. tostring(potion.goldSeen) .. " " .. potion.profit, "500 true -438",
+eq(potion.gold .. " " .. potion.profit, "500 -438",
 	"903: the gold seen, and the writ's profit: 5s less 9s 38c")
 eq(cloth.fill .. " " .. cloth.total .. " " .. cloth.rep, "40 2540 225", "902: bought beats crafted")
 eq(elixir.craft .. " " .. elixir.fill .. " " .. elixir.total, "100 100 5100", "900: crafted beats bought")
 eq(oil.fill .. " " .. tostring(oil.total) .. " " .. tostring(oil.done), "170 nil 1", "901: a fill but no writ to buy, and done")
-eq(oil.gold .. " " .. tostring(oil.goldSeen) .. " " .. tostring(oil.profit), "60000 false nil",
-	"901: gold not seen, the most it pays; no total, so no profit")
+eq(tostring(oil.gold) .. " " .. oil.mostGold .. " " .. tostring(oil.profit), "nil 60000 nil",
+	"901: gold not seen, so none counted, beside the most the notes say; no total, so no profit")
 eq(Writs:Cheapest(all), 938 + 2540 + 5100, "the three cheapest not done, for Special Deliveries")
 
 eq(Keys(List({ notDone = true })), "903 902 900", "leaving out what this character has done")
@@ -222,6 +222,50 @@ eq(Order(), "902 903 900", "Reputation: the cheapest reputation first")
 views:SetTab(2, true)
 eq(Order(), "903 902 900", "Profit: the most profit first")
 views:SetTab(1, true)
+
+-- Gold not seen counts as none. Without 902's: no profit, and its 25s 40c a whole cost, 2540 x
+-- 1000 / 225 = 11288.9 a thousand reputation at most, grey.
+ns.db.writGold[9102] = nil
+local cloth2 = List({ tier = "Expert" })[1]
+eq(("%s %s %.1f"):format(tostring(cloth2.gold), tostring(cloth2.profit), cloth2.perRep), "nil nil 11288.9",
+	"a writ whose gold is not seen: no profit, its cost per 1k rep before any gold")
+ns.UI:Refresh()
+local clothRow
+for index, entry in ipairs(box.provider.list) do if entry.writ == 902 then clothRow = box.rows[index] end end
+eq(clothRow.cells[9].text .. " | " .. clothRow.cells[12].text, "|cff808080-|r | "
+	.. GRAY_FONT_COLOR:WrapTextInColorCode(ns.Widgets.ShortMoney(2540000 / 225)), "no gold shown; per 1k rep grey")
+clothRow.scripts.OnEnter(clothRow)
+eq(table.concat(Stub.tooltip, " / "):find("Reward: 225 rep; gold not seen yet (the notes say up to 2g 50s 0c)", 1, true) ~= nil,
+	true, "the tooltip says the gold is not seen, and the most the notes give")
+
+-- A writ's quest turned in: done on this character, with the gold it paid, though the game
+-- does not flag it. Another quest is not noted.
+Stub.Fire("QUEST_TURNED_IN", 9100, 0, 700)
+Stub.Fire("QUEST_TURNED_IN", 5, 0, 900)
+eq(tostring(ns.char.writsDone[9100] ~= nil) .. " " .. ns.db.writGold[9100] .. " " .. tostring(ns.char.writsDone[5]),
+	"true 700 nil", "the writ noted done, and its gold")
+eq(Order(), "903 902", "and left out")
+-- One done before turn-ins were noted, marked by hand: alt-right-click, and again to take it back.
+local function AltClick(writ)
+	for index, entry in ipairs(box.provider.list) do
+		if entry.writ == writ then
+			Stub.altDown = true
+			box.rows[index].scripts.OnClick(box.rows[index], "RightButton")
+			Stub.altDown = false
+			return
+		end
+	end
+end
+Stub.shoppingLists.Tradewinds = nil
+AltClick(903)
+eq(Order() .. " / " .. tostring(ns.char.writsDone[9103]) .. " / " .. Shopping(), "902 / true / ",
+	"alt-right-click marks it done, and shops nothing")
+options.writs.notDone = false
+ns.UI:Refresh()
+AltClick(903)
+eq(tostring(ns.char.writsDone[9103]), "nil", "and again, not done")
+AltClick(900)
+eq(tostring(ns.char.writsDone[9100] ~= true and ns.char.writsDone[9100] ~= nil), "true", "a turn-in stays done")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -295,6 +295,8 @@ G.SOUNDKIT = setmetatable({}, { __index = function() return 1 end })
 function G.IsModifiedClick() return Stub.modifiedClick == true end
 -- Set Stub.controlDown to click with ctrl held.
 function G.IsControlKeyDown() return Stub.controlDown == true end
+-- Set Stub.altDown to click with alt held.
+function G.IsAltKeyDown() return Stub.altDown == true end
 function G.HandleModifiedItemClick(link)
 	Stub.chatLink = link
 	return true
