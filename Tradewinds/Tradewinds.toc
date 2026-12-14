@@ -3,7 +3,18 @@
 ## Notes: Which trades are worth making: crafting profits, Blackwater against your faction's auction house, what in your banks to sell, what your trades earned, cheap reagents of dear goods to speculate on, and what is worth disenchanting. Data by Umbral Market (umbralmarket.com/forever). Recipe sources from AllTheThings. /tw
 ## Author: WolffM
 ## Version: @project-version@
-## Category: Professions
+## Category: Auctions
+## Category-enUS: Auctions
+## Category-deDE: Auktionen
+## Category-esES: Subastas
+## Category-esMX: Subastas
+## Category-frFR: Ventes
+## Category-itIT: Aste
+## Category-koKR: 경매
+## Category-ptBR: Leilões
+## Category-ruRU: Лоты
+## Category-zhCN: 拍卖
+## Category-zhTW: 拍賣
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## AddonCompartmentFunc: Tradewinds_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: Tradewinds_OnAddonCompartmentEnter

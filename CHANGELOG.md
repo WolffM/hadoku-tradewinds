@@ -3,6 +3,11 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- The game's addon list files Tradewinds under **Auctions**, beside Auctionator, instead of
+  Professions.
+
 ## v3.5.4
 
 - **Selling** no longer says "Searching..." for good when nobody has the item up: it asks the
