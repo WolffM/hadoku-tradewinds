@@ -977,12 +977,14 @@ function History:LostSince(key, name, since)
 end
 
 -- What every listing still up, in both houses, would bring at its price after the house's
--- cut. A name search narrows it to the items it finds.
-function History:UpWorth(search)
+-- cut. A name search narrows it to the items it finds; owners, a set of characters' GUIDs,
+-- to the listings they posted.
+function History:UpWorth(search, owners)
 	local now, worth = time(), 0
 	for _, event in ipairs(ns.db.history.events) do
 		local faction = event.house or ns.home.faction
 		if event.each and IsUp(event, ns.HouseKey(faction), now)
+			and (not owners or owners[event.who])
 			and (not search or search == "" or (event.name or ""):lower():find(search, 1, true)) then
 			worth = worth + event.open * event.each * (1 - Market:CutIn(faction == "neutral"))
 		end

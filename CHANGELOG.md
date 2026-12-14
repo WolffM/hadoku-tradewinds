@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Holdings** says what your characters are worth at the bottom: their gold and the
+  account bank's, what they hold priced as History prices it, and what they have up for
+  auction. Each character's gold counts once you log it in.
+
 ## v3.5.1
 
 - **Settings** has a switch for every tab under the window: switch off the ones you

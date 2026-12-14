@@ -35,6 +35,12 @@ agent needs that those do not say.
   `QUEST_DETAIL` and `QUEST_COMPLETE`, as the client's `QuestInfo.lua` shows the reward,
   into `TradewindsDB.writGold` per quest, account-wide. Unseen in the game: that a writ's
   quest window gives its quest id there, and whether the gold differs by level.
+- **Holdings' Worth counts gold the game gave at its last look** (`Holdings:Worth`).
+  `GetMoney` on `PLAYER_ENTERING_WORLD` and `PLAYER_MONEY` into each character's record,
+  and `C_Bank.FetchDepositedMoney` (as the client's `MoneyFrame.lua` reads the account
+  bank's) on `ACCOUNT_MONEY` into `TradewindsDB.holdings.accountMoney`, beside the
+  account bank's `{ items, seen }`, which other tabs read as only what it holds. Unseen in
+  the game: that the account bank's gold reads away from the bank.
 - **Verify every template and API against the client's own source before using
   it.** Forever is interface 16001, build 1.60.1, game type "camelot": the
   retail (Mainline) UI code with a classic ruleset. Its FrameXML is the

@@ -183,6 +183,43 @@ eq(own[1].held .. " " .. own[1].value .. " " .. own[1].holder, "60 110460 Kythe"
 eq(own[2].held .. " " .. own[2].value .. " " .. own[2].holder, "200 5000 Kythe", "nor the account's bank")
 eq(ownSummary.characters .. " " .. ownSummary.banks, "1 1", "one character, one bank")
 
+-- What they are worth -------------------------------------------------------------------------
+-- Gold: Kythe's, noted on entering the world and again as it changes; Tiptoe's unseen yet.
+eq(db.holdings.characters["Player-91-0000000A"].money, 1000000, "a character's gold is noted on entering the world")
+Stub.money, Stub.accountMoney = 1234567, 20000
+Stub.Fire("PLAYER_MONEY")
+Stub.Fire("ACCOUNT_MONEY")
+eq(db.holdings.characters["Player-91-0000000A"].money .. " " .. db.holdings.accountMoney, "1234567 20000",
+	"and again as it changes, with the account bank's")
+-- Goods, each at today's price or its usual one, whichever is less, after the 5% cut:
+-- 401: 70 at 2s 66c usual (18s 41c now) = 18620; 402: 300 at 25c (27c usual) = 7500;
+-- 403: 2 at 50s, no usual = 10000; 404: 55 at 3s = 16500; the variant: 1 at 8s = 800;
+-- 405 and 408 have no listing. 53420 * 0.95 = 50749.
+-- Listed: Kythe's 10 of 402 at 30c, 300 * 0.95 = 285; Tiptoe's 2 at 1s at Blackwater,
+-- 200 * 0.85 = 170; Hordie's sells for someone else.
+local events = db.history.events
+local listed = #events
+events[#events + 1] = { t = now, who = "Player-91-0000000A", kind = "listed", key = 402, name = "Item 402",
+	count = 10, open = 10, each = 30, hours = 24 }
+events[#events + 1] = { t = now, who = "Player-91-0000000B", kind = "listed", key = 404, name = "Item 404",
+	count = 2, open = 2, each = 100, hours = 24, house = "neutral" }
+events[#events + 1] = { t = now, who = "Player-91-0000000C", kind = "listed", key = 401, name = "Item 401",
+	count = 1, open = 1, each = 1000, hours = 24, house = "horde" }
+local worth = Holdings:Worth(false)
+eq(worth.gold .. " " .. worth.goods .. " " .. worth.listed .. " " .. worth.unknown, "1254567 50749 455 1",
+	"gold, goods and listings of the house's characters, one character's gold unseen")
+db.holdings.characters["Player-91-0000000B"].money = 50000
+worth = Holdings:Worth(false)
+eq(worth.gold .. " " .. worth.unknown .. " " .. worth.worth, "1304567 0 1355771", "worth is the three together")
+-- Kythe alone: 60 of 401 = 15960, 200 of 402 = 5000, 403 = 10000, the variant 800:
+-- 31760 * 0.95 = 30172; the account bank's gold left out.
+worth = Holdings:Worth(true)
+eq(worth.gold .. " " .. worth.goods .. " " .. worth.listed .. " " .. worth.worth, "1234567 30172 285 1265024",
+	"this character only: its gold, goods and listings alone")
+for _ = listed + 1, #events do
+	table.remove(events)
+end
+
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("bank")
 eq(TradewindsFrame.shown, true, "/tw bank opens the window")
@@ -286,8 +323,11 @@ local function TextContaining(pattern)
 		end
 	end
 end
-eq(TextContaining("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Prices ") ~= nil, true,
-	"the status line says whose holdings these are and how many banks were seen")
+-- Worth with the listings gone: 1304567 gold and 50749 of goods.
+local ShortMoney = ns.Widgets.ShortMoney
+eq(TextContaining(("US · Roleplay PvP · Alliance   |   2 |4character:characters;, 2 |4bank:banks; seen   |   Worth %s: gold %s, goods %s, listed %s   |   Prices ")
+	:format(ShortMoney(1355316), ShortMoney(1304567), ShortMoney(50749), ShortMoney(0))) ~= nil, true,
+	"the status line says whose holdings these are, how many banks were seen, and what they are worth")
 
 -- What changes in the bags shows at once.
 Stub.containers[0][1] = Slot(401, 25)
@@ -389,6 +429,7 @@ eq(#freshBox.provider.list, 1, "a character with empty bags still sees what the 
 eq(freshBox.rows[1].cells[2].text, "Kythe-Fiddlepaw", "two characters of one name are told apart by surname")
 eq(fresh.db.holdings.characters["Player-91-0000000D"].surname, nil, "a character without a surname is kept without one")
 eq(TextContaining("2 |4character:characters;, 0 |4bank:banks; seen") ~= nil, true, "and that no bank was seen yet")
+eq(TextContaining(" (1 unseen), goods ") ~= nil, true, "and that one character's gold is not known yet")
 
 fresh.db.holdings.characters["Player-91-0000000A"] = nil
 fresh.UI:Refresh()

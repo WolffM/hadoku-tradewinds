@@ -326,6 +326,14 @@ when a bank was last seen if that is more than a day ago. Every character that
 sells in the same auction house as the one you are on is counted, and the
 account's shared bank with them.
 
+It also says what they are worth: **Worth** is their gold and the account bank's,
+plus **goods**, everything they hold in banks and bags at today's price or the usual
+one, whichever is less, after the cut (as History values what you hold), plus
+**listed**, what they have up for auction at its asking price after the cut. A
+character's gold is read when you log it in and whenever it changes, so until each
+has been played once with this version the gold says how many are unseen. **This
+character only** counts just the one you are on, without the account bank.
+
 The usual price is a median, so one day of a cornered market does not move it.
 Today is left out of it: today is what it is held against.
 

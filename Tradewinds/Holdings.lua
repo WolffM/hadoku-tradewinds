@@ -39,7 +39,8 @@ local function CountBank(bankType)
 end
 
 -- This character's record, kept by its GUID:
--- { name, surname, house (where it sells), bags, bank, bankSeen }.
+-- { name, surname, house (where it sells), bags, bank, bankSeen, money }. The account's
+-- bank is { items, seen }, and its gold accountMoney, beside the characters.
 -- Forever has no realm names. A character has a surname instead, which the game hands
 -- out where it would name the realm.
 local function Character()
@@ -80,6 +81,14 @@ function Holdings:Scan()
 	end
 end
 
+-- The gold this character carries, and the gold in the account's bank.
+local function NoteMoney()
+	Character().money = GetMoney()
+	if C_Bank.FetchDepositedMoney then
+		ns.db.holdings.accountMoney = C_Bank.FetchDepositedMoney(Enum.BankType.Account)
+	end
+end
+
 -- Bags and bank change a slot at a time; one read shortly after covers them all.
 local function QueueScan()
 	if scanQueued then
@@ -97,12 +106,20 @@ function Holdings:Watch()
 	local watcher = CreateFrame("Frame")
 	for _, event in ipairs({
 		"PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-		"PLAYERBANKSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED",
+		"PLAYERBANKSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", "PLAYER_MONEY", "ACCOUNT_MONEY",
 	}) do
 		watcher:RegisterEvent(event)
 	end
 	watcher:SetScript("OnEvent", function(_, event)
-		if event == "BANKFRAME_OPENED" then
+		if event == "PLAYER_MONEY" or event == "ACCOUNT_MONEY" then
+			NoteMoney()
+			if page and page:IsShown() then
+				UI:Refresh()
+			end
+			return
+		elseif event == "PLAYER_ENTERING_WORLD" then
+			NoteMoney()
+		elseif event == "BANKFRAME_OPENED" then
 			bankOpen = true
 		elseif event == "BANKFRAME_CLOSED" then
 			bankOpen = false
@@ -145,7 +162,7 @@ local function Characters(houseKey, ownOnly)
 	local own = UnitGUID("player")
 	for id, character in pairs(ns.db.holdings.characters) do
 		if character.house == houseKey and (not ownOnly or id == own) then
-			found[#found + 1] = { record = character }
+			found[#found + 1] = { record = character, id = id }
 			sharing[character.name] = (sharing[character.name] or 0) + 1
 		end
 	end
@@ -173,6 +190,52 @@ function Holdings:Held(houseKey)
 	end
 	Add(ns.db.holdings.account and ns.db.holdings.account.items)
 	return held
+end
+
+-- What the characters of this character's house are worth, or the one played alone:
+-- { gold, goods, listed, worth, unknown }. Gold is theirs and the account bank's; goods are
+-- what they and the account bank hold, banks and bags, at today's price or the usual one,
+-- whichever is less, after the cut, as the History tab values what is held; listed is what
+-- they have up for auction at its asking price after the cut. Unknown counts the characters
+-- whose gold has not been seen. Nil when the house has no prices.
+function Holdings:Worth(ownOnly)
+	local houseKey = self:House()
+	if not (houseKey and Market:HouseListings(houseKey)) then
+		return nil
+	end
+	local worth = { gold = 0, goods = 0, unknown = 0 }
+	local held, owners = {}, {}
+	local function Add(items)
+		for key, units in pairs(items or {}) do
+			held[key] = (held[key] or 0) + units
+		end
+	end
+	for _, holder in ipairs(Characters(houseKey, ownOnly)) do
+		owners[holder.id] = true
+		Add(holder.record.bank)
+		Add(holder.record.bags)
+		if holder.record.money then
+			worth.gold = worth.gold + holder.record.money
+		else
+			worth.unknown = worth.unknown + 1
+		end
+	end
+	if not ownOnly then
+		Add(ns.db.holdings.account and ns.db.holdings.account.items)
+		worth.gold = worth.gold + (ns.db.holdings.accountMoney or 0)
+	end
+	local cut = Market:CutIn(false)
+	for key, units in pairs(held) do
+		local price = Market:PriceIn(houseKey, key)
+		if price then
+			local usual = Market:UsualIn(houseKey, key)
+			worth.goods = worth.goods + math.min(price, usual or price) * units * (1 - cut)
+		end
+	end
+	worth.goods = math.floor(worth.goods + 0.5)
+	worth.listed = math.floor(ns.History:UpWorth(nil, owners) + 0.5)
+	worth.worth = worth.gold + worth.goods + worth.listed
+	return worth
 end
 
 -- What the held lots of the auction history cost, by item: { units, cost, lost }. Only
@@ -627,8 +690,11 @@ local function UpdateStatus(entries, summary)
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   %s"):format(
-		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, UI.PricesAge(house)))
+	local worth = Holdings:Worth(ns.db.options.holdings.ownOnly)
+	UI.SetStatus(("%s · %s   |   %d |4character:characters;, %d |4bank:banks; seen   |   Worth %s: gold %s%s, goods %s, listed %s   |   %s"):format(
+		ns.RealmsLabel(), HomeLabel(), summary.characters, summary.banks, ShortMoney(worth.worth), ShortMoney(worth.gold),
+		worth.unknown > 0 and (" (%d unseen)"):format(worth.unknown) or "", ShortMoney(worth.goods), ShortMoney(worth.listed),
+		UI.PricesAge(house)))
 end
 
 function Holdings:Refresh(resetScroll)

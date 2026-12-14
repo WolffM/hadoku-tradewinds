@@ -459,7 +459,10 @@ G.C_Bank = {
 		return tabs
 	end,
 	CanViewBank = function(bankType) return Stub.bankTabs[bankType] ~= nil end,
+	FetchDepositedMoney = function() return Stub.accountMoney end,
 }
+-- Gold in the account's bank.
+Stub.accountMoney = 0
 -- The open loot window: { itemID, units } a slot.
 Stub.loot = {}
 function G.GetNumLootItems() return #Stub.loot end
