@@ -8,6 +8,9 @@ What changed for players, newest first. The full guide is at
 - **Holdings** says what your characters are worth at the bottom: their gold and the
   account bank's, what they hold priced as History prices it, and what they have up for
   auction. Each character's gold counts once you log it in.
+- **Shopping**: click a listing to buy it and every cheaper one. The quantity becomes
+  all the units from the cheapest down to the one clicked, so a click further down the
+  list takes more. This replaces clicking an auction to buy that one alone.
 
 ## v3.5.1
 

@@ -229,6 +229,23 @@ eq(Buying(), "Buy (off) | 60 | - | Too few up", "listings still coming: what was
 Stub.partial[100] = nil
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 eq(Buying(), "Buy | 50 | 0g 6s 0c | 3g 0s 0c", "all come: the 50 that are up")
+-- A listing clicked on: the quantity is every unit from the cheapest down to it. 108, 12, 43
+-- and 56 up, cheapest first, and 5 of yours between them, which add nothing. The cheapest is
+-- 6s as before, the price Selling finds further down.
+Stub.commodityResults[100] = { { 108, 600 }, { 12, 610 }, { 5, 615, true }, { 43, 620 }, { 56, 630 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
+Click(lotBox.rows[1])
+eq(Buying() .. " " .. Marked(lotBox), "Buy | 108 | 0g 6s 0c | 6g 48s 0c x....", "the cheapest: its 108")
+-- 108 + 12 = 120, for 64800 + 7320 = 72120, 601 each.
+Click(lotBox.rows[2])
+eq(Buying() .. " " .. Marked(lotBox), "Buy | 120 | 0g 6s 1c | 7g 21s 20c xx...", "the next: the two added up")
+Click(lotBox.rows[3])
+eq(quantityBox:GetText(), "120", "your own: nothing to buy, nothing changes")
+-- 120 + 43 + 56 = 219, for 72120 + 26660 + 35280 = 134060, 612.1 each.
+Click(lotBox.rows[5])
+eq(Buying() .. " " .. Marked(lotBox), "Buy | 219 | 0g 6s 12c | 13g 40s 60c xx.xx", "further down: every listing up to it")
+Click(lotBox.rows[1])
+eq(quantityBox:GetText(), "108", "back up: fewer")
 
 -- Oil O, asked for while the server takes no message: it goes once it does. None is up.
 Stub.throttled = true
@@ -314,9 +331,11 @@ eq(Rows(lotBox), "Item 555 | 70s | 1 | Yes | 70s / Item 555 | 90s | 1 | No | 90s
 -- One wanted, as the row asks no count: the cheapest not your own, auction 7.
 eq(Buying() .. " " .. Marked(lotBox), "Buyout | 1 | 0g 90s 0c | 0g 90s 0c .x.", "one wanted: the cheapest not yours, marked")
 Click(lotBox.rows[1])
-eq(Buying(), "Buyout (off) | 1 | 0g 70s 0c | 0g 70s 0c", "not your own")
+eq(Buying() .. " " .. Marked(lotBox), "Buyout | 1 | 0g 90s 0c | 0g 90s 0c .x.", "your own clicked on: not bought")
+Click(lotBox.rows[3])
+eq(quantityBox:GetText(), "1", "nor one without a buyout")
 Click(lotBox.rows[2])
-eq(Marked(lotBox), ".x.", "the auction chosen is marked")
+eq(Marked(lotBox), ".x.", "the auction clicked on, the cheapest, is marked")
 Click(buyButton)
 eq(LastSent(), "bid 7 9000", "buying out another's, in one click")
 Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 7)
@@ -328,6 +347,10 @@ eq(Printed(), "|cffffd100Tradewinds|r bought 1 Recipe: Elixir E for 0g 90s 0c.",
 Stub.itemResults[555] = { { 10, 5, 25000 }, { 11, 3, 18000 }, { 12, 4, 40000 }, { 13, 2, 6000, true } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(Buying(), "Buyout (off) | 0 | - | -", "the auction bought, none left wanted")
+-- The dearest clicked on, 12 (4 at 1g each): every auction up to it, 5 + 3 + 4 = 12 for
+-- 2g 50s + 1g 80s + 4g = 8g 30s, 69s 17c each; your own 13, the cheapest, is not among them.
+Click(lotBox.rows[4])
+eq(Buying() .. " " .. Marked(lotBox), "Buyout (3) | 12 | 0g 69s 17c | 8g 30s 0c .xxx", "a click: every auction up to it")
 quantityBox:SetText("7")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
 eq(Buying() .. " " .. Marked(lotBox), "Buyout (2) | 7 | 0g 53s 75c | 4g 30s 0c .xx.", "7 typed: two auctions, marked, their cost")

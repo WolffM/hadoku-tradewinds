@@ -939,7 +939,9 @@ shows and a second click pays it. Your own units are never bought. Anything
 else is sold an auction at a time, a click each: set the quantity and the
 cheapest auctions by the unit that hold it are marked, with their unit and total
 price; **Buyout** buys the cheapest, and the quantity goes down by what it held,
-so the next click buys the next. Click a listing to buy that one alone.
+so the next click buys the next. Click a listing to set the quantity to every
+unit for sale from the cheapest down to it: with 108, 12, 43 and 56 up, a click
+on the second asks for 120 and one on the last for all 219. Your own add nothing.
 
 **Selling** lists what your bags hold that the house takes, with its price here
 and its value, the dearest first. Click one, or right-click it in your bags, to
