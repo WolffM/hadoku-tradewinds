@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.5.3
 
 - **Power-up › Gear** is two lists side by side: **Best upgrade**, the strongest piece for
   each slot, and **Most efficient**, what adds the most for its price. A new Upgrade/1g
