@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.5.1
 
 - **Settings** has a switch for every tab under the window: switch off the ones you
   do not use. Asking for one by name (`/tw bank`, `/tw history`, ...) brings it back.
