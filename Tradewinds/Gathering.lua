@@ -21,7 +21,7 @@ local NODES, PLACES = data.nodes or {}, data.places or {}
 
 local STATUS_HEIGHT = 26
 local BUTTON_ROW_HEIGHT = 28
-local MAP_WIDTH, MAP_HEIGHT = 372, 248 -- a zone's map is 1002 x 668: three to two
+local MAP_WIDTH, MAP_HEIGHT = 528, 352 -- a zone's map is 1002 x 668: three to two
 local CELL = 25 -- per mille of a zone's map, as Sources.lua sums the nodes
 
 -- The ways of gathering: the profession, the spells whose casts gather (any rank; the game's
@@ -39,7 +39,7 @@ local RUN, RIDE, RIDE_LEVEL = 7, 11.2, 40
 -- Sources.lua says so of those that take longer, as Black Lotus's hour.
 local RESPAWN = 300
 -- The stops of a route at most: the richest cells of the zone.
-local MAX_STOPS = 20
+local MAX_STOPS = 30
 -- The richest spots a route is grown from.
 local CANDIDATES = 40
 -- Yards a leg of a route goes at most, about 90 seconds riding: a route is one loop of
@@ -383,7 +383,8 @@ local routes = {}
 
 -- A closed route through a zone's spots, grown from the richest: each step adds the spot,
 -- at the place in the loop, that most raises what an hour gives, its two new legs only
--- where one can go and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. stops are the
+-- where one can go and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. While a lap is shorter than the respawn a stop
+-- costs nothing, so of those the one whose own time pays best comes first, not the richest far off. stops are the
 -- candidates, richest first, each { x, y, n, parts }. Returns the stops in order.
 function Gathering.Route(stops, size, kind, grid)
 	if not stops[1] then
@@ -417,11 +418,12 @@ function Gathering.Route(stops, size, kind, grid)
 	local function Hour(length, nodes, fastValue, slowHour)
 		return fastValue * 3600 / LapOf(length, nodes, kind) + slowHour
 	end
+	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
 	local route, used = { 1 }, { [1] = true }
 	local length, nodes, fastValue, slowHour = 0, stops[1].n, fast[1], slow[1]
 	local hour = Hour(length, nodes, fastValue, slowHour)
 	while #route < MAX_STOPS do
-		local best, bestAt, bestPlace, bestLength
+		local best, bestAt, bestPlace, bestLength, bestPays, bestFree
 		for candidate = 2, count do
 			if not used[candidate] then
 				for place = 1, #route do
@@ -430,14 +432,20 @@ function Gathering.Route(stops, size, kind, grid)
 						local added = distance[a][candidate] + distance[candidate][b] - (#route > 1 and distance[a][b] or 0)
 						local gain = Hour(length + added, nodes + stops[candidate].n, fastValue + fast[candidate],
 							slowHour + slow[candidate])
-						if not best or gain > best then
+						-- A lap shorter than the respawn makes a stop free, and the richest may be the
+						-- farthest: of the free ones, the stop whose own time pays best, before any other.
+						local free = LapOf(length + added, nodes + stops[candidate].n, kind) <= RESPAWN
+						local own = added / speed + stops[candidate].n * KINDS[kind].visit
+						local pays = free and (fast[candidate] * 3600 + slow[candidate] * RESPAWN) / own or gain
+						if gain > hour and (not best or (free and not bestFree) or (free == bestFree and pays > bestPays)) then
+							bestPays, bestFree = pays, free
 							best, bestAt, bestPlace, bestLength = gain, candidate, place, length + added
 						end
 					end
 				end
 			end
 		end
-		if not best or best <= hour then
+		if not best then
 			break
 		end
 		table.insert(route, bestPlace + 1, bestAt)
@@ -868,29 +876,22 @@ local page, list, loopButton, fitButton
 local search = ""
 
 local COLUMNS = {
-	{ key = "name", label = "Zone", width = 118, left = true },
+	{ key = "name", label = "Zone", width = 110, left = true },
 	{ key = "kindLabel", label = "Way", width = 62 },
 	{ key = "low", label = "Level", width = 46, tip = "The zone's levels." },
-	{ key = "skill", label = "Skill", width = 38, tip = "Skill its best node asks." },
-	{ key = "perNode", label = "Per node", width = 58,
-		tip = "A node, cast or skinning, after the cut. Its loot as your loops saw it, once seen 10 times." },
 	{ key = "perHour", label = "Per hour", width = 60,
 		tip = "Estimate: a lap of the route (5 min at least), 4s a herb, 9s a vein, 40s a skin, 15s a cast." },
 	{ key = "vsUsual", label = "vs Usual", width = 56, tip = "Its loot now against usual. Above 0: squeezed." },
 	{ key = "yours", label = "Yours", width = 56, tip = "An hour of your loops here, at today's prices." },
-	{ key = "top", label = "Best", width = 150, left = true },
 }
 
 local function FillRow(cells, entry)
 	cells[1]:SetText(entry.name)
 	cells[2]:SetText(entry.kindLabel)
 	cells[3]:SetText(entry.low and (entry.low == entry.high and tostring(entry.low) or ("%d-%d"):format(entry.low, entry.high)) or DASH)
-	cells[4]:SetText(entry.skill and tostring(entry.skill) or DASH)
-	cells[5]:SetText(ShortMoney(entry.perNode))
-	cells[6]:SetText(ShortMoney(entry.perHour))
-	cells[7]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual) or DASH)
-	cells[8]:SetText(entry.yours and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.yours)) or DASH)
-	cells[9]:SetText(entry.top)
+	cells[4]:SetText(ShortMoney(entry.perHour))
+	cells[5]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual) or DASH)
+	cells[6]:SetText(entry.yours and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.yours)) or DASH)
 end
 
 local function Line(text)
@@ -907,6 +908,8 @@ local function ShowTooltip(row, entry)
 			Money(total), HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	Line(("%s a %s%s"):format(Money(entry.perNode), entry.kind == "fish" and "cast" or entry.kind == "skin" and "skinning" or "node",
+		entry.skill and (", skill %d"):format(entry.skill) or ""))
 	if entry.nodes and entry.kind ~= "skin" then
 		Line(("About %.0f nodes up at once (classic world, nobody else gathering)"):format(entry.nodes))
 	end

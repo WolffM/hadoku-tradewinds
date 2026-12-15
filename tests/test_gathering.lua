@@ -220,5 +220,20 @@ eq(title.text, "1/3  Zone Z1433 · Skinning", "> shows the next, round to the fi
 forward.scripts.OnClick(forward)
 eq(title.text, "2/3  Zone Z1433 · Fishing", "and on")
 
+-- A lap shorter than the five minutes makes every stop free: of those the route takes what is
+-- near before what is rich. The richest spot, 31 of 10 a herb every 5 yards east of it, and
+-- one of 50 that is 450 yards south: the lap with the 29 nearest is 290 yards and 30 herbs,
+-- 290 / 11.2 + 30 x 4 = 146 s, so the route fills to its 30 stops before the far one's turn.
+local line = { { x = 500, y = 500, n = 1, parts = { { value = 100, respawn = 300 } } },
+	{ x = 500, y = 950, n = 1, parts = { { value = 50, respawn = 300 } } } }
+for index = 1, 31 do
+	line[#line + 1] = { x = 500 + index * 5, y = 500, n = 1, parts = { { value = 10, respawn = 300 } } }
+end
+local grown, far = ns.Gathering.Route(line, { 1000, 1000 }, "herb"), 0
+for _, stop in ipairs(grown) do
+	if stop.y ~= 500 then far = far + 1 end
+end
+eq(#grown .. " " .. far, "30 0", "a short lap fills with the near spots, not the rich one far off")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

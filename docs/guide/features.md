@@ -852,12 +852,12 @@ the list goes by the hour.
 | Zone     | The zone                                                                           |
 | Way      | Herbalism, Mining, Skinning or Fishing                                             |
 | Level    | The levels of the zone's foes in the classic world                                 |
-| Skill    | The skill its best node asks; for fishing, its waters'                             |
-| Per node | What a node (a cast, a skinning) gives, after the cut                              |
 | Per hour | An estimate: a lap of the zone's route (below), every node up taken once a lap     |
 | vs Usual | Its loot now against its usual price: above 0, a mat is squeezed and pays more today |
 | Yours    | An hour of your own loops there, at today's prices                                |
-| Best     | The two items it gives most of in gold                                             |
+
+A row's tooltip lists what it gives most of in gold, what one node (a cast, a
+skinning) gives after the cut, and the skill its best node asks.
 
 **My level & skill**, ticked to begin with, keeps to zones your level has reached
 (the lowest level of their foes),
@@ -866,7 +866,9 @@ to see them all. Under **Options**, the way of gathering.
 
 The route is grown from the zone's richest spot: each step adds the spot, at the
 place in the loop, that most raises what an hour gives, and it stops when none
-does, or at twenty. A leg goes only where something of the classic world stands
+does, or at thirty. While a lap is shorter than the five minutes a node takes to
+come back, a further stop costs nothing, so the near ones are taken before a
+richer one far off. A leg goes only where something of the classic world stands
 (creatures, the paths they walk, objects), so not over mountains or sea, and is
 no longer than 1,000 yards, so a route is one loop of spots near each other. The
 map beside the list draws it, the whole map shown whether you have explored it or
