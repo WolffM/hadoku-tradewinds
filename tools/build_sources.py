@@ -16,6 +16,7 @@ It needs a Lua 5.1 interpreter: tests/run_tests.sh builds one.
 """
 import argparse
 import csv
+import difflib
 import gzip
 import io
 import json
@@ -336,6 +337,13 @@ def sources_by_item(found_list, names):
     return {item: sources for item, sources in items.items() if sources}
 
 
+def lua_key(key):
+    """A table key: a plain name as it is, anything else (a number, "Mithril Deposit") in brackets."""
+    if isinstance(key, str) and re.fullmatch(r"[A-Za-z_]\w*", key):
+        return key
+    return f"[{lua_value(key)}]"
+
+
 def lua_value(value):
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -344,7 +352,7 @@ def lua_value(value):
     if isinstance(value, str):
         return update_prices.lua_string(value)
     if isinstance(value, dict):
-        return "{" + ",".join(f"{key}={lua_value(item)}" for key, item in value.items()) + "}"
+        return "{" + ",".join(f"{lua_key(key)}={lua_value(item)}" for key, item in value.items()) + "}"
     return "{" + ",".join(lua_value(item) for item in value) + "}"
 
 
@@ -586,45 +594,54 @@ def found_band(level):
     return max(band for band in FOUND_BANDS if band <= max(level, 1))
 
 
+def loot_tables(dump, table):
+    """A loot table of the dump: entry -> [(item, chance, group, min count or -reference, max count)].
+    Rows asking a condition (a quest, an event) are left out: they are not what is found."""
+    found = {}
+    for row in sql_rows(dump, table):
+        if int(row.get("condition_id") or 0):
+            continue
+        found.setdefault(int(row["entry"]), []).append(
+            (int(row["item"]), float(row["ChanceOrQuestChance"]), int(row["groupid"]), int(row["mincountOrRef"]),
+             int(row.get("maxcount") or 1)))
+    return found
+
+
+def expected_loot(entries, references, out, wanted=None, counts=False, scale=1.0, depth=0):
+    """Adds each item's expected number of drops from one loot (or, with counts, of units) to out.
+    A chance of 0 in a group shares what the group's set chances leave; a negative count is
+    another table; a negative chance is only while on a quest."""
+    groups = {}
+    for entry in entries:
+        groups.setdefault(entry[2], []).append(entry)
+    for group, members in groups.items():
+        set_chance = sum(chance for _, chance, _, _, _ in members if chance > 0)
+        unset = sum(1 for _, chance, _, _, _ in members if chance == 0)
+        for item, chance, _, count, most in members:
+            if chance < 0:
+                continue
+            share = chance if chance > 0 else (max(0.0, 100 - set_chance) / unset if group else 100)
+            if count < 0:
+                if depth < 3:
+                    expected_loot(references.get(-count, []), references, out, wanted, counts,
+                                  scale * share / 100, depth + 1)
+            elif wanted is None or item in wanted:
+                units = (count + max(most, count)) / 2 if counts else 1
+                out[item] = out.get(item, 0) + scale * share / 100 * units
+
+
 def found_levels(dump, wanted):
     """The band of levels each item of `wanted` is mostly found at: {item: 1, 20, ..., 60}.
     From the classic world database: the creatures that drop or are skinned for it, at their
     level, and the herb and ore nodes and chests that hold it, at the level of the plain
     creatures around them; each counted by its spawns and its chance of giving the item.
     The level is the middle one of all that; an item none of them gives is left out."""
-    def loot(table):
-        found = {}
-        for row in sql_rows(dump, table):
-            found.setdefault(int(row["entry"]), []).append(
-                (int(row["item"]), float(row["ChanceOrQuestChance"]), int(row["groupid"]), int(row["mincountOrRef"])))
-        return found
-
-    references = loot("reference_loot_template")
-
-    def chances(entries, scale, out, depth=0):
-        """Adds each item's expected count from a loot table to out. A chance of 0 in a group
-        shares what the group's set chances leave; a negative count is another table."""
-        groups = {}
-        for entry in entries:
-            groups.setdefault(entry[2], []).append(entry)
-        for group, members in groups.items():
-            set_chance = sum(chance for _, chance, _, _ in members if chance > 0)
-            unset = sum(1 for _, chance, _, _ in members if chance == 0)
-            for item, chance, _, count in members:
-                if chance < 0:
-                    continue  # only while on a quest
-                share = chance if chance > 0 else (max(0.0, 100 - set_chance) / unset if group else 100)
-                if count < 0:
-                    if depth < 3:
-                        chances(references.get(-count, []), scale * share / 100, out, depth + 1)
-                elif item in wanted:
-                    out[item] = out.get(item, 0) + scale * share / 100
-
+    references = loot_tables(dump, "reference_loot_template")
     weights = {}
 
     def add(table, loot_id, level, times):
         got = {}
-        chances(table.get(loot_id, []), 1, got)
+        expected_loot(table.get(loot_id, []), references, got, wanted)
         for item, expected in got.items():
             by_level = weights.setdefault(item, {})
             by_level[level] = by_level.get(level, 0) + expected * times
@@ -639,7 +656,7 @@ def found_levels(dump, wanted):
             x, y = float(row["position_x"]), float(row["position_y"])
             level = (int(template["MinLevel"]) + int(template["MaxLevel"])) / 2
             plain.setdefault((int(row["map"]), int(x // NEAR_NODE), int(y // NEAR_NODE)), []).append((x, y, level))
-    drops, skins = loot("creature_loot_template"), loot("skinning_loot_template")
+    drops, skins = loot_tables(dump, "creature_loot_template"), loot_tables(dump, "skinning_loot_template")
     for creature, times in spawns.items():
         template = templates.get(creature)
         if template:
@@ -653,7 +670,7 @@ def found_levels(dump, wanted):
                         if (cx - x) ** 2 + (cy - y) ** 2 <= NEAR_NODE ** 2)
         return levels[len(levels) // 2] if levels else None
 
-    nodes = loot("gameobject_loot_template")
+    nodes = loot_tables(dump, "gameobject_loot_template")
     loot_of = {int(row["entry"]): int(row["data1"]) for row in sql_rows(dump, "gameobject_template")
                if int(row["type"]) == CHEST and int(row["data1"])}
     for row in sql_rows(dump, "gameobject"):
@@ -673,8 +690,240 @@ def found_levels(dump, wanted):
     return dict(sorted(found.items()))
 
 
+GATHER_LOCKS = {2: "herb", 3: "ore"}  # the game's Lock types a gatherer's skill opens
+CONTINENTS = (0, 1)  # Eastern Kingdoms and Kalimdor: the world maps zones are drawn on
+CELL = 25            # per mille of a zone's map: the cells nodes are summed in, about 80 yards
+RESPAWN = 300        # seconds: most nodes are up again this long after they are taken
+NEIGHBOUR = 300      # yards: a node with no zone of its own takes that of the nearest within this
+
+
+def skin_skill(level):
+    """The skinning skill a creature of a level asks, as classic has it."""
+    return 1 if level <= 10 else (level - 10) * 10 if level <= 20 else level * 5
+
+
+class Zones:
+    """Where a world position is: the zones of the game's map table, by the rectangles its
+    UiMapAssignment draws them in. Rectangles overlap at the borders; there the one whose
+    middle is nearest, relative to its size, is taken."""
+
+    def __init__(self, ui_maps, assignments):
+        self.names = {int(r["ID"]): r["Name_lang"] for r in ui_maps if int(r["Type"]) == 3}
+        self.rects, self.by_area = {}, {}
+        for r in assignments:
+            ui_map = int(r["UiMapID"])
+            if ui_map in self.names and int(r["MapID"]) in CONTINENTS:
+                self.rects[ui_map] = (int(r["MapID"]), float(r["Region_0"]), float(r["Region_1"]),
+                                      float(r["Region_3"]), float(r["Region_4"]))
+                self.by_area[int(r["AreaID"])] = ui_map
+        self.by_name = {}
+        for ui_map in self.rects:
+            self.by_name.setdefault(re.sub(r"[^a-z]", "", self.names[ui_map].lower()), ui_map)
+
+    def containing(self, place, x, y):
+        return [ui_map for ui_map, (m, x0, y0, x1, y1) in self.rects.items()
+                if m == place and x0 <= x <= x1 and y0 <= y <= y1]
+
+    def nearest_middle(self, place, x, y):
+        def off(ui_map):
+            _, x0, y0, x1, y1 = self.rects[ui_map]
+            return max(abs(x - (x0 + x1) / 2) / (x1 - x0), abs(y - (y0 + y1) / 2) / (y1 - y0))
+        inside = self.containing(place, x, y)
+        return min(inside, key=off) if inside else None
+
+    def named(self, texts, place, x, y):
+        """The zone a pool's description names, misspelt or not ("Stranglehorn Vale"), among
+        those whose rectangle holds the position."""
+        inside = {re.sub(r"[^a-z]", "", self.names[z].lower()): z for z in self.containing(place, x, y)}
+        for text in texts:
+            for part in (text or "").split(" - "):
+                key = re.sub(r"[^a-z]", "", part.lower())
+                if key in inside:
+                    return inside[key]
+                close = difflib.get_close_matches(key, list(inside), n=1, cutoff=0.85)
+                if close:
+                    return inside[close[0]]
+        return None
+
+    def map_point(self, ui_map, x, y):
+        """A world position on a zone's map, per mille across and down: west is +y, north +x."""
+        _, x0, y0, x1, y1 = self.rects[ui_map]
+        return round((y1 - y) / (y1 - y0) * 1000), round((x1 - x) / (x1 - x0) * 1000)
+
+    def size(self, ui_map):
+        """Yards across and down the zone's map."""
+        _, x0, y0, x1, y1 = self.rects[ui_map]
+        return round(y1 - y0), round(x1 - x0)
+
+
+def gathering_of(dump, ui_maps, assignments, areas, locks):
+    """Where herbs, ore, fish and skins are, from the classic world database: {
+      nodes = {name: {kind, skill, loot = [[item, units a visit]], respawn (seconds, when not 300)}},
+      places = {ui map: {size = [w, h], herb|ore = {node name: "x,y,n;..."},
+                fish = {skill, loot}, skin = [[skill, spawns, loot]]}} }.
+    A node's spawns count by how many of its pool are up at once, in cells of its zone's map
+    (x, y the cell's middle per mille, n nodes up there a hundredfold). A vein mined three
+    times counts three loots. Fish are a cast's catch; skins one creature's."""
+    zones = Zones(ui_maps, assignments)
+    lock_skill = {}
+    for r in locks:
+        for n in range(8):
+            # wago.tools names the column _Index, as Index is a word of SQL's.
+            index = int(r.get(f"Index_{n}", r.get(f"_Index_{n}")))
+            if int(r[f"Type_{n}"]) == 2 and index in GATHER_LOCKS:
+                lock_skill[int(r["ID"])] = (GATHER_LOCKS[index], int(r[f"Skill_{n}"]))
+    references = loot_tables(dump, "reference_loot_template")
+
+    def per_loot(table, loot_id, scale=1.0):
+        got = {}
+        expected_loot(table.get(loot_id, []), references, got, counts=True, scale=scale)
+        return [[item, round(units, 4)] for item, units in sorted(got.items(), key=lambda kv: -kv[1]) if units >= 0.001]
+
+    node_loot = loot_tables(dump, "gameobject_loot_template")
+    templates, nodes = {}, {}
+    for r in sql_rows(dump, "gameobject_template"):
+        gate = lock_skill.get(int(r["data0"])) if int(r["type"]) == CHEST else None
+        if gate and int(r["data1"]):
+            uses = (int(r["data4"] or 0) + int(r["data5"] or 0)) / 2 or 1
+            loot = per_loot(node_loot, int(r["data1"]), uses)
+            if loot:
+                templates[int(r["entry"])] = r["name"]
+                nodes.setdefault(r["name"], {"kind": gate[0], "skill": gate[1], "loot": loot})
+
+    pool_limit = {int(r["entry"]): int(r["max_limit"]) for r in sql_rows(dump, "pool_template")}
+    pool_text = {int(r["entry"]): r["description"] for r in sql_rows(dump, "pool_template")}
+    member = {int(r["guid"]): (int(r["pool_entry"]), r["description"], float(r["chance"] or 0))
+              for r in sql_rows(dump, "pool_gameobject")}
+    mother = {int(r["pool_id"]): (int(r["mother_pool"]), float(r["chance"] or 0)) for r in sql_rows(dump, "pool_pool")}
+    # Each pool's members' chances: a spot of a few kinds of node rolls among them (Icecap
+    # mostly, Black Lotus at a few percent); chance 0 shares what the set chances leave.
+    chances = {}
+    for pool, _, chance in member.values():
+        chances.setdefault(pool, []).append(chance)
+    # A pool may hold every spawn of a kind of node, by its template, instead.
+    by_template = {int(r["id"]): (int(r["pool_entry"]), r["description"], float(r["chance"] or 0))
+                   for r in sql_rows(dump, "pool_gameobject_template")}
+    template_spawns = {}
+    for r in sql_rows(dump, "gameobject"):
+        if int(r["id"]) in by_template:
+            template_spawns[int(r["id"])] = template_spawns.get(int(r["id"]), 0) + 1
+    for template, count in template_spawns.items():
+        pool, _, chance = by_template[template]
+        chances.setdefault(pool, []).extend([chance] * count)
+    for pool, (parent, chance) in mother.items():
+        chances.setdefault(parent, []).append(chance)
+
+    def share_up(pool, chance):
+        """How much of the time one member of a pool is up: the pool's limit of members up
+        at once, each by its chance."""
+        members = chances.get(pool, [])
+        if not members:
+            return 1.0
+        limit = pool_limit.get(pool) or len(members)
+        set_chance = sum(c for c in members if c > 0)
+        unset = sum(1 for c in members if c == 0)
+        each = chance / 100 if chance > 0 else (max(0.0, 100 - set_chance) / 100 / unset if unset else 0)
+        return min(1.0, limit * each)
+
+    spawns, labelled, respawns = [], {}, {}
+    for r in sql_rows(dump, "gameobject"):
+        name, place = templates.get(int(r["id"])), int(r["map"])
+        if not name or place not in CONTINENTS:
+            continue
+        respawns.setdefault(name, []).append(int(r["spawntimesecsmin"] or RESPAWN))
+        x, y, guid = float(r["position_x"]), float(r["position_y"]), int(r["guid"])
+        up, texts = 1.0, []
+        pooled = member.get(guid) or by_template.get(int(r["id"]))
+        if pooled:
+            pool, text, chance = pooled
+            up = share_up(pool, chance)
+            parent = mother.get(pool)
+            if parent:
+                up *= share_up(parent[0], parent[1])
+            texts = [text, pool_text.get(pool), pool_text.get(parent and parent[0])]
+        zone = zones.named(texts, place, x, y)
+        spawns.append([name, place, x, y, up, zone])
+        if zone:
+            labelled.setdefault((place, int(x // NEIGHBOUR), int(y // NEIGHBOUR)), []).append((x, y, zone))
+
+    def near(place, x, y):
+        best = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for lx, ly, zone in labelled.get((place, int(x // NEIGHBOUR) + dx, int(y // NEIGHBOUR) + dy), []):
+                    d = (lx - x) ** 2 + (ly - y) ** 2
+                    if d <= NEIGHBOUR ** 2 and (best is None or d < best[0]):
+                        best = (d, zone)
+        return best[1] if best else zones.nearest_middle(place, x, y)
+
+    places, cells = {}, {}
+    for name, place, x, y, up, zone in spawns:
+        zone = zone or near(place, x, y)
+        if not zone:
+            continue
+        mx, my = zones.map_point(zone, x, y)
+        key = (zone, nodes[name]["kind"], name, mx // CELL, my // CELL)
+        cell = cells.setdefault(key, [0.0, 0.0, 0.0])
+        cell[0], cell[1], cell[2] = cell[0] + mx * up, cell[1] + my * up, cell[2] + up
+    for (zone, kind, name, _, _), (sx, sy, up) in sorted(cells.items()):
+        if up > 0:
+            spots = places.setdefault(zone, {}).setdefault(kind, {})
+            spots[name] = (spots.get(name, "") + ";" if name in spots else "") + \
+                f"{round(sx / up)},{round(sy / up)},{round(up * 100)}"
+
+    # Fish: the catch of a cast in each zone's own waters, at the skill its waters ask.
+    area_parent = {int(r["ID"]): int(r["ParentAreaID"]) for r in areas}
+    fishing_skill = {int(r["entry"]): int(r["skill"]) for r in sql_rows(dump, "skill_fishing_base_level")}
+    fish_loot = loot_tables(dump, "fishing_loot_template")
+    for area in sorted(fish_loot):
+        zone = zones.by_area.get(area)
+        if zone and not area_parent.get(area):
+            loot = per_loot(fish_loot, area)
+            if loot:
+                places.setdefault(zone, {})["fish"] = {"skill": max(1, fishing_skill.get(area, 1)), "loot": loot}
+
+    # Skins: plain creatures that can be skinned, by the skill they ask, in the zone of the
+    # nodes nearest them, else of the map they are drawn on.
+    creature_templates = {int(r["Entry"]): r for r in sql_rows(dump, "creature_template")
+                          if int(r["Rank"]) == NORMAL and int(r["SkinningLootId"])}
+    skin_loot = loot_tables(dump, "skinning_loot_template")
+    skins, skin_kinds = {}, {}
+    for r in sql_rows(dump, "creature"):
+        template = creature_templates.get(int(r["id"]))
+        if not template or int(r["map"]) not in CONTINENTS:
+            continue
+        zone = near(int(r["map"]), float(r["position_x"]), float(r["position_y"]))
+        if zone:
+            level = (int(template["MinLevel"]) + int(template["MaxLevel"])) // 2
+            key = (zone, skin_skill(level), int(template["SkinningLootId"]))
+            skins[key] = skins.get(key, 0) + 1
+    by_skill = {}
+    for (zone, skill, loot_id), count in skins.items():
+        group = by_skill.setdefault((zone, skill), [0, {}])
+        group[0] += count
+        got = {}
+        expected_loot(skin_loot.get(loot_id, []), references, got, counts=True, scale=count)
+        for item, units in got.items():
+            group[1][item] = group[1].get(item, 0) + units
+    for (zone, skill), (count, got) in sorted(by_skill.items()):
+        loot = [[item, round(units / count, 4)] for item, units in sorted(got.items(), key=lambda kv: -kv[1])
+                if units / count >= 0.001]
+        if loot:
+            places.setdefault(zone, {}).setdefault("skin", []).append([skill, count, loot])
+
+    # How long a node takes to come back, the middle of its spawns': Black Lotus an hour.
+    for name, times in respawns.items():
+        middle = sorted(times)[len(times) // 2]
+        if middle != RESPAWN:
+            nodes[name]["respawn"] = middle
+    for zone, place in places.items():
+        place["size"] = list(zones.size(zone))
+    return {"nodes": dict(sorted(nodes.items())), "places": dict(sorted(places.items()))}
+
+
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
-           no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None):
+           no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None,
+           gathering=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -719,7 +968,16 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
             "-- by the creatures that drop it and the nodes that hold it.", "found = {"]
     ids = sorted(found or {})
     out += ["  " + ",".join(f"[{item}]={found[item]}" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
-    out += ["},", "-- Gear the game's flags say cannot be disenchanted.", "noDisenchant = {"]
+    out += ["},", "-- Where herbs, ore, fish and skins are, from the same classic-db: nodes by name (the kind, the",
+            "-- skill it asks, its loot of a visit: { item, units }); places by zone map (its size in yards;",
+            "-- herb and ore: node name -> \"x,y,n;...\", cells per mille across and down its map and the",
+            "-- nodes up there at once, a hundredfold; fish: the skill and a cast's catch; skin: { skill,",
+            "-- spawns, one skinning's loot } by the skill the creatures ask).", "gathering = {", "nodes = {"]
+    gathering = gathering or {}
+    out += [f"  {lua_key(name)}={lua_value(node)}," for name, node in (gathering.get("nodes") or {}).items()]
+    out += ["},", "places = {"]
+    out += [f"  {lua_key(zone)}={lua_value(place)}," for zone, place in (gathering.get("places") or {}).items()]
+    out += ["},", "},", "-- Gear the game's flags say cannot be disenchanted.", "noDisenchant = {"]
     ids = list(no_disenchant or [])
     out += ["  " + ",".join(f"[{item}]=true" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
     out += ["},", "}", ""]
@@ -781,9 +1039,13 @@ def main():
     dump, found_commit = fetch_classic_db(cache_dir)
     reagents = {item for recipe in recipes for item, _count in recipe["reagents"]}
     found = found_levels(dump, reagents)
+    gathering = gathering_of(dump, wago_table(cache_dir, "UiMap", builds["forever"]),
+                             wago_table(cache_dir, "UiMapAssignment", builds["forever"]),
+                             wago_table(cache_dir, "AreaTable", builds["forever"]),
+                             wago_table(cache_dir, "Lock", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
-                                      no_disenchant, starters, tools, consumables, found, found_commit))
+                                      no_disenchant, starters, tools, consumables, found, found_commit, gathering))
 
     kinds = {}
     for sources in items.values():
@@ -796,7 +1058,8 @@ def main():
           f"{len(cooldowns)} have a cooldown; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted, "
-          f"{len(consumables)} consumables' effects, where {len(found)} of {len(reagents)} reagents are found "
+          f"{len(consumables)} consumables' effects, where {len(found)} of {len(reagents)} reagents are found, "
+          f"{len(gathering['nodes'])} kinds of node in {len(gathering['places'])} zones "
           f"-> {args.out}")
     return 0
 

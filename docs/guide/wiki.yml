@@ -20,8 +20,8 @@ features:
   - name: Item tooltips and the auction house
     summary: "Every item's auction price against its usual one in its tooltip, a full scan of the auction house you are at, a warning before buying a stack far above the usual price or your own craft cost, and, without Auctionator, Shopping, Selling and Cancelling tabs of its own."
     anchor: item-tooltips-and-the-auction-house
-  - name: Speculation
-    summary: 'Cheap reagents of dear goods: how far their price could rise and how much is used.'
+  - name: Speculation and gathering
+    summary: "Cheap reagents of dear goods, how far their price could rise and how much is used; and where herbs, ore, skins and fish pay best by the hour today, with a route through the zone's richest spots drawn on its map."
     anchor: speculation
   - name: "Craftsman's Writs and Waylaid Crates"
     summary: "Each writ's price beside the price of the item that fills it, and what that comes to for each thousand reputation; the cheapest fill of each Waylaid Crate for its Merchant's Favor."

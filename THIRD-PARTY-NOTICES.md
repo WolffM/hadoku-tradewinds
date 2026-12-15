@@ -61,13 +61,15 @@ The names in `tools/recipe_sources.lua` come from the game client's own tables
 (`UiMap`, `Map`, `Faction`, `CurrencyTypes`, `JournalInstance`) as published by
 [wago.tools](https://wago.tools).
 
-## cmangos classic-db: the level a reagent is found at
+## cmangos classic-db: the level a reagent is found at, and where to gather
 
-The `found` table of `tools/recipe_sources.lua`, one level band per reagent, is
-derived by `tools/build_sources.py` from [cmangos classic-db](https://github.com/cmangos/classic-db),
+The `found` table of `tools/recipe_sources.lua`, one level band per reagent, and
+its `gathering` table are derived by `tools/build_sources.py` from [cmangos classic-db](https://github.com/cmangos/classic-db),
 the classic world database of the CMaNGOS project: its creatures' levels,
-spawns and loot, and its gathering nodes. Only the band is kept; none of the
-database itself is in this repository or a release. The file names the commit
+spawns and loot, its gathering nodes, its pools and its fishing. Only sums are
+kept: the band, a node kind's expected loot and respawn, the nodes up at once in
+cells of each zone's map, a zone's catch, and its skinning by skill. None of the
+database's rows is in this repository or a release. The file names the commit
 it was built from. classic-db is under the GNU General Public License, version 3
 (<https://www.gnu.org/licenses/gpl-3.0.html>).
 

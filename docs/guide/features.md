@@ -7,9 +7,9 @@ button is there too, on until unticked on that page or until `/tw minimap`, whic
 switches it on and off: a click opens or closes the window, a right-click opens
 the Options page, and dragging moves it round the minimap's edge. Tradewinds is
 also in the minimap's list of addons, which opens it the same way, button or
-not. Seven tabs sit
+not. Eight tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
-**Speculation**, **Disenchant** and, last, **Settings** (`/tw settings`), which
+**Speculation**, **Disenchant**, **Gathering** (`/tw gather`) and, last, **Settings** (`/tw settings`), which
 shows that Options page's text and switches in the window. Two more, **Writs & Crates** and **Power-up**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
 `/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`), which ticks it. Every
@@ -823,6 +823,57 @@ noted so far, five brackets of them; the odds need many more. The game also
 marks some gear as never disenchanted, such as enchanter's wands and PvP rank
 rewards; those are left out, but its tables lack most old items, so an odd
 piece may still slip through.
+
+## Gathering
+
+The **Gathering** tab, or `/tw gather`, is where gathering pays now: each zone and
+way of gathering (herbalism, mining, skinning, fishing), priced at your auction
+house today. Trading is quick between other things; gathering takes your time, so
+the list goes by the hour.
+
+| Column   | What it means                                                                      |
+| -------- | ---------------------------------------------------------------------------------- |
+| Zone     | The zone                                                                           |
+| Way      | Herbalism, Mining, Skinning or Fishing                                             |
+| Level    | The zone's levels, as the game's map gives them                                    |
+| Skill    | The skill its best node asks; for fishing, its waters'                             |
+| Per node | What a node (a cast, a skinning) gives, after the cut                              |
+| Per hour | An estimate: a lap of the zone's route (below), every node up taken once a lap     |
+| vs Usual | Its loot now against its usual price: above 0, a mat is squeezed and pays more today |
+| Yours    | An hour of your own loops there, at today's prices                                |
+| Best     | The two items it gives most of in gold                                             |
+
+**My level & skill**, ticked to begin with, keeps to zones your level has reached,
+the ways you have the profession for, and the nodes your skill can gather; untick it
+to see them all. Under **Options**, the way of gathering.
+
+The route is the zone's twenty richest spots, by what each gives in five minutes,
+in the shortest round from the richest. The map beside the list draws it, and the
+arrows over the map flip through the five best rows. Click a row to show it there
+and to set the game's waypoint on its richest spot. A lap is ridden at a classic
+mount's speed from level 40 (on foot before), with 4 seconds a herb and 9 a vein
+(it is mined three times), and lasts no less than the five minutes a node takes to
+come back. A node slower than that, as Black Lotus's hour, counts once a respawn,
+and its tooltip says so. Skinning counts a creature each 40 seconds, fishing a cast
+each 15, with no route: any water or creature of the zone.
+
+**Start loop** at the bottom notes what you gather until you click **Stop loop**:
+each node's, skinning's and catch's loot, where you stood and when. Nothing is noted
+without a loop running. A vein looted again where you stand is one visit. Your
+loops make the **Yours** column, and a node seen ten times is priced by what it
+gave, Scarce materials and seeds with it; until then those are not counted.
+Forever's Legacy perks are read from the game: **Luremaster** adds its extra fish
+to a cast (a quarter a rank, with a lure on) and **Bountiful Harvest** shows in
+the bottom line, its Scarce materials counted only by what your loops see. A
+Fishing Rack or Hut up is named in a fishing row's tooltip; its Bloated fish are
+not counted.
+
+What it does not do: where things are is the classic world, from cmangos'
+classic-db: Forever's own zones (Riverglades, Hyjal, Zephras Isle) are not in it,
+and nodes it moved are where they were. The nodes up at once are that database's,
+with nobody else gathering, so the hour is what an empty world gives. Whether the
+spells, loot and map position it reads in the game work as the client's code
+says is not yet seen.
 
 ## Power-up
 

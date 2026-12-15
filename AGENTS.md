@@ -288,6 +288,21 @@ agent needs that those do not say.
   band, never rows of the database, and the credit in `THIRD-PARTY-NOTICES.md`. The dump is
   read as text by `sql_rows`, never loaded into a database. An item it lacks shows its item
   level's band, grey. Whether Forever's world matches classic's is unverified.
+- **The Gathering tab's world is classic-db's, and its hour an empty world's, unseen in Forever**
+  (`gathering_of` in `build_sources.py`, `Gathering.lua`). A node spawn's zone is the one its
+  pool's description names (fuzzily: "Stranglehorn Vale"), else the nearest named spawn's within
+  300 yards, else the zone map rectangle whose middle is nearest; nodes up at once follow the
+  pools' limits and members' chances (`pool_gameobject`, `pool_gameobject_template`, `pool_pool`).
+  Kalimdor's veins are mostly unpooled, so all count up; Black Lotus too, at an hour's respawn.
+  Forever's own zones (Riverglades, Hyjal, Zephras Isle) are missing. Scarce materials and seeds
+  are counted only from loops (a node seen 10 times is priced by what it gave); their base chance
+  is published nowhere, and Bountiful Harvest raises that chance, not a node's yield. Luremaster
+  (trait node 110293, Legacy tree 1187, read by `C_Traits`) adds 25% a rank of a cast's catch. A
+  loop ties a loot to the gathering cast sent (`UNIT_SPELLCAST_SENT`, spells known by the game's
+  names of 2366, 2575, 8613, 7620) within 15 seconds, or to `IsFishingLoot`: the client has no
+  `GetLootSourceInfo`. The map is drawn from `C_Map.GetMapArtLayerTextures` as the world map lays
+  its tiles. All of it checked against the client's interface code and the stub only. The user
+  chose (2026-12-14) that loops run only when started by hand.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -306,7 +321,7 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
 `tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
 `tests/test_auction.lua`, `tests/test_minimap.lua`, `tests/test_advance.lua`,
-`tests/test_leveling.lua` and `tests/test_tools.lua` are
+`tests/test_leveling.lua`, `tests/test_gathering.lua` and `tests/test_tools.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

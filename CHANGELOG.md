@@ -5,6 +5,12 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering**, a new tab (`/tw gather`): where herbs, ore, skins and fish pay best by the
+  hour at today's prices, with a vs-usual column for what is squeezed now. Its map draws a
+  route through the zone's richest spots; the arrows flip through the five best, and a click
+  on a row sets your waypoint there. **My level & skill** keeps to what your character can
+  gather. **Start loop** notes what you gather until you stop it, for your own gold an hour
+  and for the Scarce materials your nodes really give. Luremaster's extra fish count.
 - **New installs** start with settings that suit trading better: prices at the lowest buyout,
   what a buyer pays now, in place of the market value; the minimap button shown; Blackwater
   keeping to items that sell at least once a day; Speculation listing any reagent crafters can

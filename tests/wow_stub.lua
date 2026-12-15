@@ -89,6 +89,9 @@ function methods:GetEffectiveScale() return self.scale or 1 end
 function methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 function methods:CreateTexture() return NewWidget("Texture", self) end
 function methods:CreateFontString() return NewWidget("FontString", self) end
+function methods:CreateLine() return NewWidget("Line", self) end
+function methods:SetStartPoint(_, _, x, y) self.start = { x, y } end
+function methods:SetEndPoint(_, _, x, y) self.finish = { x, y } end
 function methods:GetFontString()
 	self.fontString = self.fontString or NewWidget("FontString", self)
 	return self.fontString
@@ -759,6 +762,39 @@ end
 Stub.known = {}
 G.C_TradeSkillUI = { GetRecipeInfo = function(spell) return { learned = Stub.known[spell] == true } end }
 G.C_SpellBook = { IsSpellKnown = function() return false end }
+-- The world map: Stub.playerMap is the zone the character is in, Stub.playerPosition its
+-- { x, y } there; Stub.mapLevels[zone] = { min, max }; Stub.mapArt[zone] = { layer, textures }.
+-- A waypoint set lands in Stub.waypoint.
+Stub.mapLevels, Stub.mapArt, Stub.playerPosition = {}, {}, { 0.5, 0.5 }
+G.C_Map = {
+	GetBestMapForUnit = function() return Stub.playerMap end,
+	GetPlayerMapPosition = function()
+		local x, y = Stub.playerPosition[1], Stub.playerPosition[2]
+		return { GetXY = function() return x, y end }
+	end,
+	GetMapLevels = function(zone)
+		local levels = Stub.mapLevels[zone]
+		if levels then return levels[1], levels[2], 0, 0 end
+	end,
+	GetMapInfo = function(zone) return { mapID = zone, name = "Zone Z" .. zone } end,
+	GetMapArtLayers = function(zone) return Stub.mapArt[zone] and { Stub.mapArt[zone].layer } end,
+	GetMapArtLayerTextures = function(zone) return Stub.mapArt[zone] and Stub.mapArt[zone].textures end,
+	CanSetUserWaypointOnMap = function() return true end,
+	SetUserWaypoint = function(point) Stub.waypoint = point return true end,
+}
+G.UiMapPoint = { CreateFromCoordinates = function(zone, x, y) return { uiMapID = zone, x = x, y = y } end }
+G.C_SuperTrack = { SetSuperTrackedUserWaypoint = function(tracked) Stub.superTracked = tracked end }
+-- Whether the loot window is a catch: Stub.fishing.
+function G.IsFishingLoot() return Stub.fishing == true end
+-- Legacy perks: Stub.legacyRanks[trait node] is its rank, in the professions tree (1187).
+Stub.legacyRanks = {}
+G.C_Traits = {
+	GetConfigIDByTreeID = function(tree) return tree == 1187 and 77 or nil end,
+	GetNodeInfo = function(_, node) return { currentRank = Stub.legacyRanks[node] or 0 } end,
+}
+-- Auras on the character: Stub.auras[spell] = true.
+Stub.auras = {}
+G.C_UnitAuras = { GetPlayerAuraBySpellID = function(spell) return Stub.auras[spell] and { spellId = spell } or nil end }
 -- Spell names by number: Stub.spellNames.
 Stub.spellNames = { [13262] = "Disenchant" }
 G.C_Spell = { GetSpellName = function(spellID) return Stub.spellNames[spellID] end }

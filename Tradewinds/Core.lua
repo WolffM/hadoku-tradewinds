@@ -35,6 +35,7 @@ local OPTION_DEFAULTS = {
 	blackwaterTab = true,
 	speculationTab = true,
 	disenchantTab = true,
+	gatheringTab = true,
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Power-up tab, likewise, or by /tw gear, /tw consumables or /tw powerup
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
@@ -98,6 +99,11 @@ local ADVANCE_DEFAULTS = {
 	recoupAuction = false, -- count what the crafts bring back sold at auction,
 	recoupDisenchant = false, -- disenchanted,
 	recoupVendor = false, -- or sold to a vendor
+}
+
+-- The Gathering tab's own.
+local GATHERING_DEFAULTS = {
+	fit = true, -- only zones the character's level reaches, and what its skills gather
 }
 
 local HOLDINGS_DEFAULTS = {
@@ -492,6 +498,12 @@ local function InitSavedVariables()
 		db.options.advance.learnedDefault = true
 	end
 	db.options.hiddenAdvanceColumns = db.options.hiddenAdvanceColumns or {}
+	-- The Gathering tab: which way, whether to keep to the character, its hidden columns, and
+	-- the loops gathered while one was started.
+	db.options.gathering = FillDefaults(db.options.gathering or {}, GATHERING_DEFAULTS)
+	db.options.hiddenGatheringColumns = db.options.hiddenGatheringColumns or {}
+	db.gathering = db.gathering or {}
+	db.gathering.loops = db.gathering.loops or {}
 	-- The Power-up tab: for whom, at what level, what to show, and each page's hidden columns.
 	-- Its pages were once a view of one: the tabs at its top choose them now.
 	db.options.twink = FillDefaults(db.options.twink or {}, TWINK_DEFAULTS)
@@ -634,6 +646,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "advance" or wanted == "level" then
 		ns.UI:OpenAdvance()
+		return
+	end
+	if wanted == "gather" or wanted == "gathering" then
+		ns.UI:OpenGathering()
 		return
 	end
 	if wanted == "de" or wanted == "disenchant" then

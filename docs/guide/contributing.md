@@ -67,6 +67,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
 | `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |
 | `Tradewinds/Disenchant.lua` | The Disenchant page: what disenchanting gives by quality and item level, against price |
+| `Tradewinds/Gathering.lua`  | The Gathering page: zones by gold a node and an hour, the route on the zone's map, loops of what was gathered |
 | `Tradewinds/Twink.lua`      | The Power-up tab's row of filters, and its Gear page: gear a class can wear under a level cap, scored from the game's stats |
 | `Tradewinds/Consumables.lua` | The Power-up tab's Consumables page: the stats each consumable adds, weighted for the role, per gold |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
