@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Gathering**: click the map to put the waypoint on the stop nearest your click (a row's
+  click still takes its richest); the stop it is on shows white, and a row that can take
+  no waypoint says why.
+
 ## v3.6.0
 
 - **Selling** finds what is up for gear: it asked the house under the wrong key, and stayed on

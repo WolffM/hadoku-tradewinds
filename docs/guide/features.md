@@ -874,7 +874,8 @@ no longer than 1,000 yards, so a route is one loop of spots near each other. The
 map beside the list draws it, the whole map shown whether you have explored it or
 not, and the arrows over the map flip through the five best rows. Each row has its
 zone's Explore achievement icon. Click a row to show it there
-and to set the game's waypoint on its richest spot. A lap is ridden at a classic
+and to set the game's waypoint on its richest spot; click the map to move the
+waypoint to the stop nearest your click, drawn white. A lap is ridden at a classic
 mount's speed from level 40 (on foot before), with 4 seconds a herb and 9 a vein
 (it is mined three times), and lasts no less than the five minutes a node takes to
 come back. A node slower than that, as Black Lotus's hour, counts once a respawn,

@@ -196,6 +196,12 @@ box.rows[3].scripts.OnClick(box.rows[3], "LeftButton")
 eq(title.text, "3/3  Zone Z1433 · Herbalism", "the herbs on the map")
 eq(("%d %.1f %.1f %s"):format(Stub.waypoint.uiMapID, Stub.waypoint.x, Stub.waypoint.y, tostring(Stub.superTracked)),
 	"1433 0.1 0.1 true", "the waypoint on the richest corner, tracked")
+-- A click on the map moves the waypoint to the stop of the route nearest it: of the two
+-- shown, at 100,100 and 900,100, a click at 880,300 is by the second.
+Gathering:PinNear(880, 300)
+eq(("%.1f %.1f"):format(Stub.waypoint.x, Stub.waypoint.y), "0.9 0.1", "a click on the map: the waypoint on the nearest stop")
+box.rows[3].scripts.OnClick(box.rows[3], "LeftButton")
+eq(("%.1f %.1f"):format(Stub.waypoint.x, Stub.waypoint.y), "0.1 0.1", "the row again: back on the richest")
 local tiles, lines = 0, 0
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "Texture" and type(frame.texture) == "number" then tiles = tiles + 1 end

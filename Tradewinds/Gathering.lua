@@ -756,6 +756,8 @@ local function DrawTiles(zone)
 end
 
 -- A line or a dot of the route, kept to be drawn again.
+local pinned
+
 local function Mark(index, shape)
 	local mark = mapMarks[index]
 	if not mark or mark.shape ~= shape then
@@ -797,8 +799,13 @@ local function DrawRoute(route)
 	for _, stop in ipairs(route or {}) do
 		count = count + 1
 		local dot = Mark(count, "dot")
-		dot:SetColorTexture(0.2, 1, 0.2, 1)
 		local size = math.min(10, 4 + stop.n * 2)
+		if stop == pinned then
+			dot:SetColorTexture(1, 1, 1, 1) -- where the waypoint is
+			size = size + 4
+		else
+			dot:SetColorTexture(0.2, 1, 0.2, 1)
+		end
 		dot:SetSize(size, size)
 		local x, y = MapPoint(stop)
 		dot:ClearAllPoints()
@@ -836,23 +843,44 @@ function Gathering:ShowOnMap(entry)
 	end
 end
 
--- The richest spot of a row's route, as the game's waypoint.
-function Gathering:Pin(entry)
-	local best
-	for _, stop in ipairs(entry.route or {}) do
-		if not best or stop.value > best.value then
-			best = stop
+-- The game's waypoint on a stop of a row's route: the one given, else its richest. Says why when
+-- it cannot.
+function Gathering:Pin(entry, stop)
+	for _, other in ipairs(not stop and entry.route or {}) do
+		if not stop or other.value > stop.value then
+			stop = other
 		end
 	end
-	if not best or not (C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(entry.zone)) then
+	if not stop then
+		ns.Print(("no waypoint: %s has no route."):format(entry.kindLabel))
 		return false
 	end
-	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(entry.zone, best.x / 1000, best.y / 1000))
+	if not (C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(entry.zone)) then
+		ns.Print(("no waypoint: the game takes none in %s."):format(entry.name))
+		return false
+	end
+	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(entry.zone, stop.x / 1000, stop.y / 1000))
 	if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
 		C_SuperTrack.SetSuperTrackedUserWaypoint(true)
 	end
-	ns.Print(("waypoint: %s %.1f, %.1f."):format(entry.name, best.x / 10, best.y / 10))
+	pinned = stop
+	if entry == shown and mapFrame then
+		DrawRoute(entry.route)
+	end
+	ns.Print(("waypoint: %s %.1f, %.1f."):format(entry.name, stop.x / 10, stop.y / 10))
 	return true
+end
+
+-- A click on the map, at x and y per mille of it: the waypoint on the stop of the route nearest.
+function Gathering:PinNear(x, y)
+	local nearest, least
+	for _, stop in ipairs(shown and shown.route or {}) do
+		local apart = ((stop.x - x) * MAP_WIDTH) ^ 2 + ((stop.y - y) * MAP_HEIGHT) ^ 2
+		if not least or apart < least then
+			nearest, least = stop, apart
+		end
+	end
+	return nearest ~= nil and self:Pin(shown, nearest)
 end
 
 local function Flip(step)
@@ -932,7 +960,7 @@ local function ShowTooltip(row, entry)
 		local _, place = Yours(entry.zone, entry.kind, ns.ActiveHouseKey())
 		Line(("Your loops: %d visits, %d min"):format(place.visits, math.floor(place.seconds / 60)))
 	end
-	GameTooltip_AddInstructionLine(GameTooltip, "Click: show on the map and set a waypoint.")
+	GameTooltip_AddInstructionLine(GameTooltip, "Click: show on the map, waypoint on its richest spot. Click the map for another stop.")
 	GameTooltip:Show()
 end
 
@@ -1017,6 +1045,12 @@ local function Build(frame)
 	mapFrame:SetSize(MAP_WIDTH, MAP_HEIGHT)
 	mapFrame:SetPoint("TOP", mapInset, "TOP", 0, -32)
 	mapFrame:SetClipsChildren(true)
+	mapFrame:EnableMouse(true)
+	mapFrame:SetScript("OnMouseUp", function(self)
+		local x, y = GetCursorPosition()
+		local scale = self:GetEffectiveScale()
+		Gathering:PinNear((x / scale - self:GetLeft()) / self:GetWidth() * 1000, (self:GetTop() - y / scale) / self:GetHeight() * 1000)
+	end)
 	mapNote = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	mapNote:SetPoint("TOP", mapFrame, "BOTTOM", 0, -8)
 	mapNote:SetWidth(MAP_WIDTH)
