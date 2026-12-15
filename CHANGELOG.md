@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.6.0
 
 - **Selling** finds what is up for gear: it asked the house under the wrong key, and stayed on
   "Searching...". Shopping and Selling also ask for an item's auctions by buyout, as the game's
