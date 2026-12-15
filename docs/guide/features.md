@@ -70,6 +70,12 @@ Right-click it to put its reagents on the shopping list (see
 [Shopping and Selling](#shopping-and-selling)); right-click a reagent in the
 breakdown for that reagent alone, as many as one craft takes, or the recipe item for it.
 
+Some goods are made by using an item on another, not by a recipe: a Chef's Knife on a Raw
+Winter Squid or a Raw Summer Bass makes Seasonal Fish Steaks. These are rows too, under the
+profession the item asks (Fishing, at the skill the knife needs), one for each thing it can
+be used on, with the knife where a recipe item would be. **Learned only** keeps them while
+the knife is in your bags or bank. One fish for one steak is a guess until seen in the game.
+
 **Options**, at the top right, chooses:
 
 - the sale price: lowest buyout (what a buyer pays now, where it starts), market

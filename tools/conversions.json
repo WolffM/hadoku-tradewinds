@@ -1,0 +1,4 @@
+{
+  "_about": "Goods made by using an item on another, as a Chef's Knife makes Seasonal Fish Steaks of a Raw Winter Squid: the item used -> what it makes, how many of the other one use takes and how many it gives. The game files hold the spell, what it can be used on and the skill it asks, and name what it gives only by a treasure number the server reads; build_sources.py stops when that number changes. One for one is a guess, unseen in the game.",
+  "273636": {"name": "Chef's Knife", "makes": 273295, "uses": 1, "count": 1, "treasure": 144774}
+}

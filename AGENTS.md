@@ -281,6 +281,15 @@ agent needs that those do not say.
   `learnAt` given. What crafts bring back (`Advance.Recoup`) counts the auction house
   for at most a week of the house's sold per day (`SALE_DAYS`), searching again with
   how many each recipe makes.
+- **A conversion is a recipe whose recipe item is the item used, its yield a guess.**
+  `conversions_of` in `build_sources.py` writes one row per item a use spell's salvage effect
+  (295, `ItemSalvageLoot`) takes, under the profession and skill the item asks: a Chef's Knife
+  (Fishing 275, "Prepare Fish") on a Raw Winter Squid or a Raw Summer Bass. The game names
+  what it gives only by a treasure the server reads, so the product and one for one are
+  `tools/conversions.json`'s, by hand (the user named the steaks, 2026-12-15), and the build
+  stops when the treasure changes. Crates and writs use the same effect, so only items in
+  that file are read. The spell names no row (`RecipeOfSpell`): History notes no such craft,
+  and Trades sees the fish and the steaks apart. Unseen in the game.
 - **A recipe's tools are the game's `SpellTotems`, and the plan buys each once.**
   `build_sources.py` writes, per recipe, the items serving each tool it needs: an item
   of the same `TotemCategory` type whose mask covers the one asked for, as the client

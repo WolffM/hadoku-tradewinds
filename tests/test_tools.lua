@@ -27,6 +27,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 	if name == "Recipes.lua" then
 		Tradewinds_Recipes.professions.engineering = "Engineering"
 		Tradewinds_Recipes.professions.blacksmithing = "Blacksmithing"
+		Tradewinds_Recipes.professions.fishing = "Fishing"
 		local recipes, items = Tradewinds_Recipes.recipes, Tradewinds_Recipes.items
 		recipes[#recipes + 1] = { "Bolt B", "engineering", 820, 1, { { 800, 1 } }, 9201, nil, 40, 60, nil }
 		recipes[#recipes + 1] = { "Goggles G", "engineering", 821, 1, { { 801, 1 } }, 9202, nil, 40, 60, nil }
@@ -46,10 +47,16 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		Tradewinds_Sources.learnAt = Tradewinds_Sources.learnAt or {}
 		Tradewinds_Sources.learnAt[9204], Tradewinds_Sources.learnAt[9205] = 40, 60
 		Tradewinds_Sources.tools = { [9202] = { { 810, 811 } }, [9204] = { { 810, 811 } }, [9205] = { { 812 } } }
+		Tradewinds_Sources.conversions = {
+			{ "Steaks (Squid)", "fishing", 832, 1, { { 830, 1 } }, 9210, 275, nil, nil, { 833 } },
+			{ "Steaks (Bass)", "fishing", 832, 1, { { 831, 1 } }, 9210, 275, nil, nil, { 833 } },
+			{ "Stew", "cooking", 834, 1, { { 830, 1 } }, 9211, 1, nil, nil, { 833 } },
+		}
 	end
 end)
 local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
 house.data = house.data .. ";800:10:10:10:500:100;801:2:2:2:500:100;810:100:100:100:5:1;811:500:500:500:5:1"
+	.. ";830:30:30:30:50:10;832:100:100:100:5:1;833:500:500:500:2:1"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 local Advance, Market, options = ns.Advance, ns.Market, ns.db.options
@@ -113,6 +120,32 @@ options.advance.holdingsOwnOnly = false
 steps = Plan(60, 70)
 eq(("%s %s %d"):format(Steps(steps), Tool(steps[1].tools[1]), steps[1].toolCost), "60-70 Widget W 812 nil nil 0",
 	"an unpriced tool: in the step, costing nothing")
+
+-- A conversion: a Chef's Knife (833, 5s at auction, asks Fishing 275) used on a Squid (830,
+-- 30c) or a Bass (831, none listed) makes a Steak (832, 1s). Both are one spell, 9210. The
+-- Stew is Cooking's, which the price file has no recipes of.
+local fishing = Market:ProfessionRecipes("fishing")
+eq(#fishing .. " " .. fishing[1].name .. ", " .. fishing[2].name, "2 Steaks (Squid), Steaks (Bass)",
+	"a conversion is a recipe of the profession its item asks")
+eq(#Market:ProfessionRecipes("cooking"), 0, "but not of a profession the price file lacks")
+eq(Market:RecipeOfSpell(9210), nil, "its spell names no recipe: one cast, either fish")
+-- Sale 100c, the cut 5%, the Squid 30c: 100 - 5 - 30 = 65c.
+local squid = Market:Evaluate(fishing[1])
+eq(("%d %d %d %d"):format(squid.skill, squid.cost, squid.cut, squid.profit), "275 30 5 65",
+	"priced as a recipe, at the skill the item asks")
+eq(tostring(Market:Evaluate(fishing[2]).profit), "nil", "the fish none lists: no profit")
+local knife = Market:RecipeItem(fishing[1])
+eq(("%d %d %s"):format(knife.item, knife.price, knife.source), "833 500 auction", "the item used is its recipe item")
+local function Learned()
+	options.knownOnly = true
+	local list = Market:List("fishing", { search = "" })
+	options.knownOnly = false
+	return #list
+end
+eq(Learned(), 0, "not learned without the item")
+ns.db.holdings.characters[KYTHE].bags[833] = 1
+eq(Learned(), 1, "learned with it in the bags: the one that has a price")
+eq(#Advance:Candidates("fishing", options.advance), 0, "it gives no skill: none of Advance's")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

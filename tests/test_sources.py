@@ -166,6 +166,49 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"Expert Ingots: the game's Stock Crate counts are \[20\]"):
             build_sources.crates_of(fills, names, links, effects, spell_effects)
 
+    def test_conversions(self):
+        # Knife 700 (asks Fishing, 356, at 275) casts spell 7100, whose salvage 9 takes a
+        # Squid (710) or a Bass (711) and gives treasure 44. Its other use, 7101, is no
+        # salvage, and salvage 8 is another spell's. Hammer 701's takes one item.
+        names = {700: "Chef's Knife", 710: "Raw Winter Squid", 711: "Raw Summer Bass", 720: "Fish Steaks",
+                 701: "Hammer", 712: "Ore", 721: "Dust"}
+        sparse = [{"ID": "700", "RequiredSkill": "356", "RequiredSkillRank": "275"},
+                  {"ID": "701", "RequiredSkill": "186", "RequiredSkillRank": "1"}]
+        links = [{"ItemID": "700", "ItemEffectID": "1"}, {"ItemID": "700", "ItemEffectID": "2"},
+                 {"ItemID": "701", "ItemEffectID": "3"}]
+        effects = [{"ID": "1", "SpellID": "7100"}, {"ID": "2", "SpellID": "7101"}, {"ID": "3", "SpellID": "7102"}]
+        spell_effects = [
+            {"SpellID": "7100", "Effect": "359", "EffectMiscValue_0": "5"},
+            {"SpellID": "7100", "Effect": "295", "EffectMiscValue_0": "9"},
+            {"SpellID": "7101", "Effect": "6", "EffectMiscValue_0": "0"},
+            {"SpellID": "7102", "Effect": "295", "EffectMiscValue_0": "10"},
+            {"SpellID": "7103", "Effect": "295", "EffectMiscValue_0": "8"},
+        ]
+        loot = [{"SalvagedItemID": "711", "ItemSalvageID": "9", "ResultingTreasureID": "44"},
+                {"SalvagedItemID": "710", "ItemSalvageID": "9", "ResultingTreasureID": "44"},
+                {"SalvagedItemID": "712", "ItemSalvageID": "8", "ResultingTreasureID": "45"},
+                {"SalvagedItemID": "712", "ItemSalvageID": "10", "ResultingTreasureID": "46"}]
+        made = {"_about": "notes", "700": {"name": "Chef's Knife", "makes": 720, "uses": 1, "count": 1, "treasure": 44},
+                "701": {"name": "Hammer", "makes": 721, "uses": 5, "count": 2, "treasure": 46}}
+        rows = build_sources.conversions_of(made, names, sparse, links, effects, spell_effects, loot)
+        self.assertEqual(rows, [
+            ["Fish Steaks (Raw Winter Squid)", "fishing", 720, 1, [[710, 1]], 7100, 275, 700],
+            ["Fish Steaks (Raw Summer Bass)", "fishing", 720, 1, [[711, 1]], 7100, 275, 700],
+            ["Dust", "mining", 721, 2, [[712, 5]], 7102, 1, 701],
+        ])
+        text = build_sources.render({}, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"}, 1_800_000_000,
+                                    conversions=rows)
+        self.assertIn('conversions = {\n  {"Fish Steaks (Raw Winter Squid)","fishing",720,1,{{710,1}},7100,275,'
+                      'nil,nil,{700}},\n', text)
+        # A treasure the list was not written for: what the item gives may have changed.
+        made["700"]["treasure"] = 43
+        with self.assertRaisesRegex(ValueError, r"Chef's Knife: the game's treasures are \[44\]"):
+            build_sources.conversions_of(made, names, sparse, links, effects, spell_effects, loot)
+        # An item with no such use.
+        with self.assertRaisesRegex(ValueError, "Squid: 0 of its uses"):
+            build_sources.conversions_of({"710": {"name": "Squid", "makes": 720, "uses": 1, "count": 1, "treasure": 44}},
+                                         names, sparse, links, effects, spell_effects, loot)
+
     def test_consumables(self):
         # 600 an elixir, 601 food, 602 a healing potion, 603 a sharpening stone, 604 a scope, 605 an
         # armor kit, 606 a mana oil, 607 a drink, 608 a ray that lowers an enemy's spell damage,

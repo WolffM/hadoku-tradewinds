@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Crafting**: Fishing lists Seasonal Fish Steaks, made by using a Chef's Knife on a Raw
+  Winter Squid or a Raw Summer Bass, with the knife where a recipe item would be. One fish
+  for one steak is a guess: tell us if yours gave more.
 - **Gathering** routes follow the game's own terrain: legs go round mountains and deep
   water instead of through them, and are drawn that way. Nodes in caves and mines (most
   Ghost Mushrooms, many veins) no longer count in a route or its hour; the tooltip says

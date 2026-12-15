@@ -91,7 +91,9 @@ local function CategoryOf(itemID)
 	return OTHER
 end
 
-for index, row in ipairs(data.recipes) do
+-- byItem: a conversion, the use of an item on another (a Chef's Knife on a Raw Winter Squid).
+-- The item stands where a recipe's recipe items do, and the skill is what the item asks.
+local function AddRecipe(row, byItem)
 	local recipe = {
 		name = row[1], profession = row[2], product = row[3], made = row[4], reagents = row[5],
 		spell = row[6], skill = row[7], yellow = row[8], grey = row[9], taughtBy = row[10],
@@ -104,8 +106,10 @@ for index, row in ipairs(data.recipes) do
 	recipe.learnAt = recipe.spell and starters[recipe.spell] or recipe.skill or trainerLearnAt[recipe.spell]
 		or (recipe.yellow and math.max(1, recipe.yellow - LEARN_BELOW_YELLOW))
 	recipe.baseLearnAt = recipe.learnAt -- what the data says, before a trainer seen (ApplyTrainers)
-	recipes[index] = recipe
-	if recipe.spell then
+	recipe.byItem = byItem
+	recipes[#recipes + 1] = recipe
+	-- One spell is the use on every item it takes, so a cast names no conversion.
+	if recipe.spell and not byItem then
 		recipeBySpell[recipe.spell] = recipe
 	end
 	recipesByProduct[recipe.product] = recipesByProduct[recipe.product] or {}
@@ -117,6 +121,16 @@ for index, row in ipairs(data.recipes) do
 	end
 	for _, itemID in ipairs(recipe.taughtBy or {}) do
 		recipeItems[itemID] = true
+	end
+end
+
+for _, row in ipairs(data.recipes) do
+	AddRecipe(row)
+end
+-- Only into a profession the price file has, or the tab would list one with no prices loaded.
+for _, row in ipairs(Tradewinds_Sources and Tradewinds_Sources.conversions or {}) do
+	if data.professions[row[2]] then
+		AddRecipe(row, true)
 	end
 end
 
@@ -765,6 +779,21 @@ function Market:CraftOffer(itemID)
 	return best
 end
 
+-- Whether this character can make a recipe now: it knows it, or for a conversion has the
+-- item used in its bags or bank.
+function Market:IsKnown(recipe)
+	if not recipe.byItem then
+		return ns.IsRecipeKnown(recipe.spell)
+	end
+	local mine = ns.db.holdings.characters[UnitGUID("player")] or {}
+	for _, itemID in ipairs(recipe.taughtBy) do
+		if (mine.bags and mine.bags[itemID] or 0) + (mine.bank and mine.bank[itemID] or 0) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Remembers which of the recipes this character's open profession window lists as learned.
 function Market:NoteKnownRecipes()
 	for _, recipe in ipairs(recipes) do
@@ -975,7 +1004,7 @@ function Market:List(profession, filter)
 			and (not filter.category or recipe.category == filter.category)
 			and (filter.search == "" or recipe.name:lower():find(filter.search, 1, true))
 			and (not filter.maxSkill or (recipe.learnAt or 0) <= filter.maxSkill)
-			and (not options.knownOnly or ns.IsRecipeKnown(recipe.spell))
+			and (not options.knownOnly or self:IsKnown(recipe))
 			and (not source or self:SourceKeys(recipe)[source]) then
 			local entry = self:Evaluate(recipe)
 			entry.yours = up[recipe.product]

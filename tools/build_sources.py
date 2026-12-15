@@ -356,6 +356,7 @@ def lua_value(value):
     return "{" + ",".join(lua_value(item) for item in value) + "}"
 
 
+CONVERSIONS = Path(__file__).with_name("conversions.json")
 CRATE_FILLS = Path(__file__).with_name("crate_fills.json")
 CRATE_TIERS = ("Apprentice", "Journeyman", "Expert", "Artisan")
 # Crates of what is gathered pay half the Merchant's Favor of those of what is crafted.
@@ -400,6 +401,52 @@ def crates_of(fills, item_names, links, item_effects, spell_effects):
                          "gathered": kind in GATHERED,
                          "fills": [[item_named(item), count] for item, count in options]}
     return crates
+
+
+SALVAGE_EFFECT = "295"  # SpellEffect.Effect: turns an item into another, by ItemSalvage
+# SkillLine -> the profession's key in the recipes.
+PROFESSION_OF_SKILL = {171: "alchemy", 164: "blacksmithing", 185: "cooking", 333: "enchanting", 202: "engineering",
+                       129: "first-aid", 356: "fishing", 182: "herbalism", 165: "leatherworking", 186: "mining",
+                       393: "skinning", 197: "tailoring"}
+
+
+def conversions_of(made, item_names, sparse, links, item_effects, spell_effects, salvage_loot):
+    """Recipes that are an item's use on another, as rows of the recipes' own: [name, profession,
+    product, made, [[item, count]], spell, skill, the item used]. made: item used -> {"makes",
+    "uses", "count", "treasure"}, as conversions.json has them; item_names: item id -> name;
+    sparse, links, item_effects, spell_effects, salvage_loot: rows of the game's ItemSparse,
+    ItemXItemEffect, ItemEffect, SpellEffect and ItemSalvageLoot. The item's use is a spell
+    with a salvage effect, whose ItemSalvageLoot rows are what it can be used on: one recipe
+    for each, named for it too when there are several. The profession and skill are what the
+    item asks of who uses it. What it gives the game names by a treasure only the server
+    reads: when that is not the one the list was written for, this raises ValueError."""
+    spell_of_effect = {int(row["ID"]): int(row["SpellID"]) for row in item_effects}
+    spells_of_item = {}
+    for row in links:
+        spells_of_item.setdefault(int(row["ItemID"]), set()).add(spell_of_effect.get(int(row["ItemEffectID"])))
+    salvage_of_spell = {int(row["SpellID"]): int(row["EffectMiscValue_0"]) for row in spell_effects
+                        if row["Effect"] == SALVAGE_EFFECT}
+    asks = {int(row["ID"]): (int(row["RequiredSkill"] or 0), int(row["RequiredSkillRank"] or 0)) for row in sparse}
+    rows = []
+    for used, fields in sorted((int(item), fields) for item, fields in made.items() if not item.startswith("_")):
+        name = fields.get("name", used)
+        spells = sorted(spell for spell in spells_of_item.get(used, ()) if spell in salvage_of_spell)
+        if len(spells) != 1:
+            raise ValueError(f"{name}: {len(spells)} of its uses turn an item into another")
+        on = sorted((int(row["SalvagedItemID"]), int(row["ResultingTreasureID"])) for row in salvage_loot
+                    if int(row["ItemSalvageID"]) == salvage_of_spell[spells[0]])
+        treasures = sorted({treasure for _, treasure in on})
+        if treasures != [fields["treasure"]]:
+            raise ValueError(f"{name}: the game's treasures are {treasures}, conversions.json says "
+                             f"{fields['treasure']}")
+        skill, rank = asks.get(used, (0, 0))
+        if skill not in PROFESSION_OF_SKILL:
+            raise ValueError(f"{name}: asks no profession's skill")
+        for item, _ in on:
+            label = item_names[fields["makes"]] + (f" ({item_names[item]})" if len(on) > 1 else "")
+            rows.append([label, PROFESSION_OF_SKILL[skill], fields["makes"], fields["count"],
+                         [[item, fields["uses"]]], spells[0], rank, used])
+    return rows
 
 
 NO_DISENCHANT = 0x8000  # Flags_0 of ItemSparse
@@ -998,7 +1045,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
 
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
            no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None,
-           gathering=None):
+           gathering=None, conversions=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -1028,6 +1075,11 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += [f"  [{spell}]={lua_value(needs)}," for spell, needs in sorted((tools or {}).items())]
     out += ["},", "-- Recipes with a cooldown: spell -> seconds, from the game's tables.", "cooldowns = {"]
     out += [f"  [{spell}]={seconds}," for spell, seconds in sorted((cooldowns or {}).items())]
+    out += ["},", "-- Recipes that are an item's use on another, from the game's tables and tools/conversions.json:",
+            "-- as a recipe of the price file's, the item used where the recipe items are.", "conversions = {"]
+    out += [f"  {{{lua_value(name)},{lua_value(profession)},{product},{count},{lua_value(reagents)},{spell},{skill},"
+            f"nil,nil,{{{used}}}}}," for name, profession, product, count, reagents, spell, skill, used
+            in conversions or []]
     out += ["},", "-- Craftsman's Writs: writ item -> the item and count its quest asks for, the quest, the",
             "-- customer (an NPC), where they are, and the tier.", "writs = {"]
     out += [f"  [{writ}]={lua_value(fields)}," for writ, fields in sorted((writs or {}).items())]
@@ -1075,7 +1127,10 @@ def main():
     now = time.time()
     cache_dir = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tradewinds"
     recipes = update_prices.fetch_recipes(cache_dir, now, False)["recipes"]
+    made = json.loads(CONVERSIONS.read_text(encoding="utf-8"))
+    # An item whose use is a recipe comes from somewhere too, as one that teaches a recipe.
     item_ids = {item for recipe in recipes for item in recipe.get("taught_by") or []}
+    item_ids |= {int(item) for item in made if not item.startswith("_")}
 
     database, commit = fetch_database(cache_dir)
     names, builds = fetch_names(cache_dir)
@@ -1101,6 +1156,12 @@ def main():
                        wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
                        wago_table(cache_dir, "ItemEffect", builds["forever"]),
                        wago_table(cache_dir, "SpellEffect", builds["forever"]))
+    conversions = conversions_of(made, item_names,
+                                 wago_table(cache_dir, "ItemSparse", builds["forever"]),
+                                 wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
+                                 wago_table(cache_dir, "ItemEffect", builds["forever"]),
+                                 wago_table(cache_dir, "SpellEffect", builds["forever"]),
+                                 wago_table(cache_dir, "ItemSalvageLoot", builds["forever"]))
     no_disenchant = no_disenchant_of(wago_table(cache_dir, "Item", builds["forever"]),
                                    wago_table(cache_dir, "ItemSparse", builds["forever"]),
                                    wago_table(cache_dir, "ItemDisenchantLoot", builds["forever"]))
@@ -1131,7 +1192,8 @@ def main():
                              wago_table(cache_dir, "Achievement", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
-                                      no_disenchant, starters, tools, consumables, found, found_commit, gathering))
+                                      no_disenchant, starters, tools, consumables, found, found_commit, gathering,
+                                      conversions))
 
     kinds = {}
     for sources in items.values():
@@ -1142,6 +1204,7 @@ def main():
           f"{len(starters)} of them come with the profession; "
           f"{len(stations)} of {len(recipes)} recipes need a station, {len(tools)} a tool, "
           f"{len(cooldowns)} have a cooldown; "
+          f"{len(conversions)} recipes that are an item's use; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted, "
           f"{len(consumables)} consumables' effects, where {len(found)} of {len(reagents)} reagents are found, "
