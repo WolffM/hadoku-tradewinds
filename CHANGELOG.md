@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Shopping and Selling** ask for gear's auctions the way the game's own Buy tab does, by
+  buyout: asked by price, gear could stay on "Searching...". A name search no longer waits
+  without end for the server either.
 - **Gathering**: the map shows the whole zone, explored or not; routes keep to one loop of
   spots near each other and no longer cross mountains or sea; each zone has its icon; and
   My level & skill keeps to zones your level is for (Winterspring no longer shows at 44).

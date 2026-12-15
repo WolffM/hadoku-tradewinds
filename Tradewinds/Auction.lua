@@ -223,6 +223,46 @@ end)
 local SEARCH_WAIT, SEARCH_TRIES, INFO_WAIT = 10, 3, 5
 local searches = {} -- asker -> { key, commodity, send, read, tries, startedAt, sentAt, answered }
 
+-- The order a search asks for, as the game's own frames ask (g_auctionHouseSortsBySearchContext
+-- in Blizzard_AuctionHouseFrame.lua): a commodity's units and a name's results by price, an
+-- item's auctions by buyout, then bid. Auctionator 358 asks the same of each. Gear asked for
+-- by price stayed "Searching..." in the game on 2026-12-15.
+function Pages.Sorts(commodity)
+	local order = Enum.AuctionHouseSortOrder
+	if commodity == false then
+		return { { sortOrder = order.Buyout, reverseSort = false }, { sortOrder = order.Bid, reverseSort = false } }
+	end
+	return { { sortOrder = order.Price, reverseSort = false } }
+end
+
+-- A short record of what was asked of the house and what came back, in the saved file
+-- (TradewindsDB.searchTrace), so a search that stays unanswered can be traced afterwards.
+local TRACE_KEPT = 80
+function Pages.Trace(text)
+	local trace = ns.db.searchTrace or {}
+	ns.db.searchTrace = trace
+	trace[#trace + 1] = date("%H:%M:%S ") .. text
+	while #trace > TRACE_KEPT do
+		table.remove(trace, 1)
+	end
+end
+
+local function KeyText(key)
+	return ("%d:%d:%d"):format(key.itemID, key.itemLevel or 0, key.itemSuffix or 0)
+end
+
+-- What the house holds for a search, for the trace.
+local function HeldText(search)
+	local key = search.key
+	if search.commodity then
+		return ("has %s full %s units %d"):format(tostring(C_AuctionHouse.HasSearchResults(key)),
+			tostring(C_AuctionHouse.HasFullCommoditySearchResults(key.itemID)),
+			C_AuctionHouse.GetCommoditySearchResultsQuantity(key.itemID))
+	end
+	return ("has %s full %s units %d"):format(tostring(C_AuctionHouse.HasSearchResults(key)),
+		tostring(C_AuctionHouse.HasFullItemSearchResults(key)), C_AuctionHouse.GetItemSearchResultsQuantity(key))
+end
+
 local function SameKey(a, b)
 	return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix
 		and a.battlePetSpeciesID == b.battlePetSpeciesID
@@ -244,11 +284,15 @@ end
 local SendSearch
 
 local function Answer(search)
+	if not search.answered then
+		Pages.Trace(("%s answered: %s"):format(KeyText(search.key), HeldText(search)))
+	end
 	search.answered = true
 	search.read(search.key)
 end
 
 local function GiveUp(asker, search)
+	Pages.Trace(("%s %s given up after %d sent, %ds"):format(asker, KeyText(search.key), search.tries, time() - search.startedAt))
 	searches[asker] = nil
 	search.read(nil)
 end
@@ -276,6 +320,10 @@ function SendSearch(asker)
 			return
 		end
 		-- AUCTION_HOUSE_THROTTLED_SYSTEM_READY or ITEM_KEY_ITEM_INFO_RECEIVED sends it, or failing those a second.
+		if not search.traced then
+			search.traced = true
+			Pages.Trace(("%s %s waits: %s"):format(asker, KeyText(search.key), noInfo and "no item key info" or "server not ready"))
+		end
 		if not search.waiting then
 			search.waiting = true
 			C_Timer.After(1, function()
@@ -294,7 +342,9 @@ function SendSearch(asker)
 		search.commodity = search.knownCommodity
 	end
 	search.tries, search.sentAt = search.tries + 1, time()
-	search.send(search.key)
+	Pages.Trace(("%s %s sent, try %d, %s%s"):format(asker, KeyText(search.key), search.tries,
+		search.commodity and "commodity" or "item", info and "" or ", no item key info"))
+	search.send(search.key, search.commodity)
 	local sentAt = search.sentAt
 	local function Check()
 		if searches[asker] ~= search or search.answered or search.sentAt ~= sentAt then
@@ -305,6 +355,7 @@ function SendSearch(asker)
 		elseif Loaded(search) then
 			Answer(search) -- answered under a key the event did not name
 		else
+			Pages.Trace(("%s no answer in %ds: %s"):format(KeyText(search.key), SEARCH_WAIT, HeldText(search)))
 			Again(asker, search)
 		end
 	end
@@ -312,7 +363,7 @@ function SendSearch(asker)
 end
 
 -- Asks what is up for an item key for `asker` (a page's name), in place of what it asked
--- before: send(key) sends the search; read(key) reads the answer, and every update to it
+-- before: send(key, commodity) sends the search; read(key) reads the answer, and every update to it
 -- after, read(nil) when none came. commodity, when the asker knows it (true or false), lets
 -- the search go without the game's item key info.
 function Pages:Search(asker, key, send, read, commodity)
@@ -341,11 +392,16 @@ searchEvents:SetScript("OnEvent", function(_, event, arg1)
 				search.waiting = false
 				SendSearch(asker)
 			end
+		elseif search.sentAt and not search.answered and event == "ITEM_SEARCH_RESULTS_UPDATED" and not search.commodity
+			and arg1.itemID == search.key.itemID and not SameKey(arg1, search.key) then
+			-- The item's, under another key: the wait's end reads it if the house holds the one asked.
+			Pages.Trace(("%s answered as %s"):format(KeyText(search.key), KeyText(arg1)))
 		elseif search.sentAt and search.commodity == (event == "COMMODITY_SEARCH_RESULTS_UPDATED")
 			and (search.commodity and arg1 == search.key.itemID or not search.commodity and SameKey(arg1, search.key)) then
 			if search.answered or Loaded(search) then
 				Answer(search)
 			else
+				Pages.Trace(("%s answer with nothing loaded: %s"):format(KeyText(search.key), HeldText(search)))
 				Again(asker, search)
 			end
 		end

@@ -227,6 +227,14 @@ agent needs that those do not say.
   Selling, which knows from the bags whether it is a commodity, sends after 5 seconds without
   it, as the game's sell frame (`QueryItem`) never waits, and no search lasts past 30 seconds.
   That the game withholds the key's info for an item none has up is a guess, unseen.
+  On 2026-12-15 the user saw Shopping say "Searching..." for good on rare gear the game's own
+  Buy tab found. Not reproduced: no path in the code waits past 30 seconds, and the game's log
+  had no error from these files. Found against the client: every search asked by price, which
+  the game asks only of names and commodities; an item's auctions it asks by buyout, then bid
+  (`g_auctionHouseSortsBySearchContext`), as Auctionator does. Now `Pages.Sorts`. That this was
+  the cause is unverified. `TradewindsDB.searchTrace` keeps the last 80 steps of what was asked
+  and what the house held: read it in the saved file when a search stays unanswered, and drop
+  the trace once gear is seen found. A name waiting for the server now tries each second, too.
 - **Nothing of a player's runs in the background unless asked.** Players do not want
   a process running all day (the user, 2026-12-11). Both installers fetch once and
   leave nothing scheduled; fetching on its own is opt-in (`--auto` on Linux, the

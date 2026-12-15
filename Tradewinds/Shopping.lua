@@ -32,10 +32,6 @@ local found  -- what a name searched for found, shown on the left in place of th
 local browse -- the name asked of the house: { text, entry, sentAt, waiting }
 local chosen -- the row chosen on the left: { row, itemKey, commodity, lots, searching, none, state, quote, next, bidOn }
 
-local function Sorts()
-	return { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
-end
-
 local function Status(text)
 	statusText:SetText(text or "")
 end
@@ -282,8 +278,8 @@ end
 local function SearchChosen()
 	local this = chosen
 	this.lots, this.searching, this.none = {}, true, nil
-	Pages:Search(Pages.SHOPPING, this.itemKey, function(key)
-		C_AuctionHouse.SendSearchQuery(key, Sorts(), false)
+	Pages:Search(Pages.SHOPPING, this.itemKey, function(key, commodity)
+		C_AuctionHouse.SendSearchQuery(key, Pages.Sorts(commodity), false)
 	end, function(key)
 		if chosen ~= this then
 			return
@@ -409,6 +405,7 @@ local function Answered(results)
 	if not results then
 		Status("No answer from the auction house.")
 	end
+	Pages.Trace(("name \"%s\": %s"):format(asked.text, results and ("%d found, %d wanted"):format(#results, #matches) or "no answer"))
 	local entry = asked.entry
 	if entry and not (chosen and chosen.row == entry) then
 		return -- another row was chosen since
@@ -438,15 +435,30 @@ local function Answered(results)
 	end
 end
 
--- Asks the house for a name, once the server takes messages.
+-- Asks the house for a name, once the server takes messages: no longer than three waits for
+-- an answer, so none says it is searching for ever.
 function SendBrowse()
+	local this = browse
 	if not C_AuctionHouse.IsThrottledMessageSystemReady() then
-		browse.waiting = true -- AUCTION_HOUSE_THROTTLED_SYSTEM_READY sends it
+		if time() - browse.startedAt >= ANSWER_WAIT * 3 then
+			Pages.Trace(("name \"%s\": the server never took it"):format(browse.text))
+			Answered(nil)
+			return
+		end
+		-- AUCTION_HOUSE_THROTTLED_SYSTEM_READY sends it, or failing that a second.
+		if not browse.waiting then
+			browse.waiting = true
+			C_Timer.After(1, function()
+				if browse == this and browse.waiting then
+					browse.waiting = false
+					SendBrowse()
+				end
+			end)
+		end
 		return
 	end
 	browse.waiting, browse.sentAt = false, time()
-	C_AuctionHouse.SendBrowseQuery({ searchString = browse.text, sorts = Sorts(), filters = {}, itemClassFilters = {} })
-	local this = browse
+	C_AuctionHouse.SendBrowseQuery({ searchString = browse.text, sorts = Pages.Sorts(), filters = {}, itemClassFilters = {} })
 	local function Check()
 		if browse ~= this or not browse.sentAt then
 			return
@@ -461,7 +473,7 @@ function SendBrowse()
 end
 
 local function Browse(text, entry)
-	browse = { text = text, entry = entry }
+	browse = { text = text, entry = entry, startedAt = time() }
 	SendBrowse()
 end
 
@@ -888,6 +900,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
 			Answered(nil)
 		end
 	elseif browse and browse.waiting and event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
+		browse.waiting = false
 		SendBrowse()
 	end
 	if not chosen or not chosen.itemKey then

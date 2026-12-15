@@ -168,6 +168,7 @@ Stub.browseResults = {
 }
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 eq(LastSent(), "search 100", "its listings asked for")
+eq(Stub.sortOrders, "0", "a commodity's by price, as the game's buy frame asks")
 Stub.commodityResults[100] = { { 10, 150 }, { 5, 160, true }, { 30, 200 } }
 Stub.commodityTotal[100] = 45
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
@@ -254,6 +255,14 @@ eq(LastSent(), "search 100", "the server takes no message yet: it waits")
 Stub.throttled = false
 Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
 eq(LastSent(), "browse Oil O", "and goes once it does")
+-- The event that says the server is ready may never come: the name is tried each second.
+Click(entryBox.rows[1])
+Stub.throttled = true
+Stub.sent = {}
+Click(entryBox.rows[2])
+Stub.throttled = false
+Stub.RunTimers()
+eq(LastSent(), "browse Oil O", "without the server's word that it is ready, it is tried again a second later")
 Stub.browseResults = { { itemKey = Key(104), minPrice = 3000, totalQuantity = 3, containsOwnerItem = false } }
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 eq(Says("None up now.") and not buyButton:IsEnabled(), true, "nothing of it: none up, nothing to buy")
@@ -304,6 +313,9 @@ eq(LastSent(), "browse Recipe: Elixir E", "the server takes no message yet: its 
 Stub.throttled = false
 Stub.Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
 eq(LastSent(), "search 555", "and are asked for once it does")
+-- An item's auctions by buyout (4), then bid (3), as the game's buy frame and Auctionator ask:
+-- gear asked for by price (0) stayed "Searching..." in the game.
+eq(Stub.sortOrders, "4 3", "an item's auctions are asked for by buyout, then bid")
 -- The house ignores the search: after ten seconds it is asked again. An answer with nothing
 -- loaded and more to come is asked again too; after three tries the page gives up.
 Stub.unloaded[555] = true
@@ -320,6 +332,11 @@ Stub.sent = {}
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 eq(tostring(LastSent()) .. " " .. tostring(Says("No answer from the auction house.")) .. " " .. tostring(Says("None up now.")),
 	"nil true true", "and no more: it says so")
+-- The saved file keeps what was asked and what came back, to trace a search by.
+local trace = table.concat(ns.db.searchTrace, "\n"):gsub("%d%d:%d%d:%d%d ", "")
+eq(trace:find("shopping 555:0:0 sent, try 1, item", 1, true) ~= nil, true, "the trace: what was sent")
+eq(trace:find("555:0:0 answer with nothing loaded: has true full false units 0", 1, true) ~= nil, true, "what the house held")
+eq(trace:find("shopping 555:0:0 given up after 3 sent", 1, true) ~= nil, true, "and that it gave up")
 Stub.partial[555] = nil
 Click(entryBox.rows[1])
 Stub.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
@@ -570,6 +587,7 @@ Stub.isEquipment[555] = true
 Stub.Fire("BAG_UPDATE_DELAYED")
 Click(bagBox.rows[1])
 eq(LastSent() .. " " .. tostring(Stub.separateOwnerItems), "sell 555 false", "gear goes by the sell search, yours not apart")
+eq(Stub.sortOrders, "4 3", "by buyout, then bid")
 Stub.isEquipment[555] = nil
 Click(bagBox.rows[1])
 Stub.itemResults[555] = { { 1, 1, 5000 }, { 2, 1, 4000, true }, { 3, 1, nil } }

@@ -318,9 +318,9 @@ end
 -- price. The sell search for a commodity found none up for Bruiseweed in the game.
 local function Search(item)
 	local itemKey = C_AuctionHouse.GetItemKeyFromItem(item.location)
-	local sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
 	searching, unanswered = true, false
-	Pages:Search(Pages.SELLING, itemKey, function(key)
+	Pages:Search(Pages.SELLING, itemKey, function(key, isCommodity)
+		local sorts = Pages.Sorts(isCommodity)
 		-- Without the item key's info, gear by what the item is.
 		local info = C_AuctionHouse.GetItemKeyInfo(key)
 		local equipment

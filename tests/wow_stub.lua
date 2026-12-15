@@ -583,13 +583,21 @@ function AuctionHouse.GetItemKeyInfo(key)
 end
 function AuctionHouse.IsThrottledMessageSystemReady() return Stub.throttled ~= true end
 function AuctionHouse.SendBrowseQuery(query) Sent("browse", query.searchString) end
--- Stub.separateOwnerItems is what the last search asked: yours one auction a row, or not.
-function AuctionHouse.SendSearchQuery(key, _, separateOwnerItems)
+-- Stub.separateOwnerItems is what the last search asked: yours one auction a row, or not;
+-- Stub.sortOrders the orders it asked for, "4 3" for buyout then bid.
+local function Orders(sorts)
+	local orders = {}
+	for index, sort in ipairs(sorts) do orders[index] = sort.sortOrder end
+	Stub.sortOrders = table.concat(orders, " ")
+end
+function AuctionHouse.SendSearchQuery(key, sorts, separateOwnerItems)
 	Stub.separateOwnerItems = separateOwnerItems
+	Orders(sorts)
 	Sent("search", key.itemID)
 end
-function AuctionHouse.SendSellSearchQuery(key, _, separateOwnerItems)
+function AuctionHouse.SendSellSearchQuery(key, sorts, separateOwnerItems)
 	Stub.separateOwnerItems = separateOwnerItems
+	Orders(sorts)
 	Sent("sell", key.itemID)
 end
 function AuctionHouse.GetNumItemSearchResults(key) return #(Stub.itemResults[key.itemID] or {}) end
