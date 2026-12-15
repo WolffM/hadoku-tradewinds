@@ -8,6 +8,8 @@ What changed for players, newest first. The full guide is at
 - **Gathering**: click the map to put the waypoint on the stop nearest your click (a row's
   click still takes its richest); the stop it is on shows white, and a row that can take
   no waypoint says why.
+- **Gathering**'s **Yours** is what your loops gathered there, not a rate: the tooltip has
+  the items, the minutes and the gold an hour.
 
 ## v3.6.0
 

@@ -163,8 +163,9 @@ eq(herb.perNode, (513 * 4 + 199.5) / 4.5, "a Patch at the 513 ten visits gave")
 eq(herb.seenNodes, 1, "one node priced by what loops saw")
 -- Yours: the first loop's half hour goes a third to each of its herb, vein and catch; the
 -- second's 15 minutes to herbs. Herbs: 30 Herb A (5130) in 1500 seconds.
-eq(herb.yours, 30 * 171 / 1500 * 3600, "your herbs: 12,312 an hour")
-eq(Place(List(false), "ore").yours, 3 * 85.5 / 600 * 3600, "your ore: 256.5 in 10 minutes")
+eq(herb.yours .. " " .. herb.yoursHour, 30 * 171 .. " " .. 30 * 171 / 1500 * 3600, "your herbs: 5,130 gathered, 12,312 an hour")
+local ore = Place(List(false), "ore")
+eq(ore.yours .. " " .. ore.yoursHour, 3 * 85.5 .. " " .. 3 * 85.5 / 600 * 3600, "your ore: 256.5 in 10 minutes, 1,539 an hour")
 Gathering:Stop()
 
 ------------------------------------------------------------------------

@@ -603,19 +603,21 @@ end
 -- Gold an hour of what loops gathered in a zone that way, at today's prices.
 local function Yours(zone, kind, houseKey)
 	local place = Seen().places[zone .. ":" .. kind]
-	if not place or place.seconds < 60 then
+	if not place then
 		return nil
 	end
 	local loot = {}
 	for item, units in pairs(place.loot) do
 		loot[#loot + 1] = { item, units }
 	end
-	return LootValue(loot, houseKey) / place.seconds * 3600, place
+	local total = LootValue(loot, houseKey)
+	return total, place.seconds >= 60 and total / place.seconds * 3600 or nil, place
 end
 
 -- Every zone and way of gathering that passes the filter, priced in the active house:
 -- { zone, name, kind, kindLabel, low, high (its levels), perNode, perHour, vsUsual, skill,
--- nodes, top (names of its best items), items (item -> value of a node), route, yours }.
+-- nodes, top (names of its best items), items (item -> value of a node), route, yours (what loops
+-- gathered there), yoursHour }.
 -- filter: kind (nil for any), fit (only what the character's level and skills allow),
 -- search (lower case, may be "").
 function Gathering:List(filter)
@@ -657,7 +659,7 @@ function Gathering:List(filter)
 							names[index] = Market:ItemName(ranked[index].item) or ("item " .. ranked[index].item)
 						end
 						entry.top = table.concat(names, ", ")
-						entry.yours = Yours(zone, kind, houseKey)
+						entry.yours, entry.yoursHour = Yours(zone, kind, houseKey)
 						if filter.search == "" or entry.name:lower():find(filter.search, 1, true)
 							or entry.top:lower():find(filter.search, 1, true) then
 							entries[#entries + 1] = entry
@@ -910,7 +912,7 @@ local COLUMNS = {
 	{ key = "perHour", label = "Per hour", width = 60,
 		tip = "Estimate: a lap of the route (5 min at least), 4s a herb, 9s a vein, 40s a skin, 15s a cast." },
 	{ key = "vsUsual", label = "vs Usual", width = 56, tip = "Its loot now against usual. Above 0: squeezed." },
-	{ key = "yours", label = "Yours", width = 56, tip = "An hour of your loops here, at today's prices." },
+	{ key = "yours", label = "Yours", width = 56, tip = "What your loops gathered here, at today's prices." },
 }
 
 local function FillRow(cells, entry)
@@ -957,8 +959,20 @@ local function ShowTooltip(row, entry)
 				harvest and (" (Bountiful Harvest %d/5)"):format(harvest) or ""))
 	end
 	if entry.yours then
-		local _, place = Yours(entry.zone, entry.kind, ns.ActiveHouseKey())
-		Line(("Your loops: %d visits, %d min"):format(place.visits, math.floor(place.seconds / 60)))
+		local total, hour, place = Yours(entry.zone, entry.kind, ns.ActiveHouseKey())
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		Line(("Your loops: %s from %d visits in %d min%s"):format(Money(total), place.visits, math.floor(place.seconds / 60),
+			hour and (", %s an hour"):format(Money(hour)) or ""))
+		local got = {}
+		for item, units in pairs(place.loot) do
+			got[#got + 1] = { item = item, units = units }
+		end
+		table.sort(got, function(a, b)
+			return a.units > b.units or (a.units == b.units and a.item < b.item)
+		end)
+		for index = 1, math.min(6, #got) do
+			Line(("%d %s"):format(got[index].units, Market:ItemName(got[index].item) or ("item " .. got[index].item)))
+		end
 	end
 	GameTooltip_AddInstructionLine(GameTooltip, "Click: show on the map, waypoint on its richest spot. Click the map for another stop.")
 	GameTooltip:Show()
