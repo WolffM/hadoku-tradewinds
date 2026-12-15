@@ -253,13 +253,13 @@ local function Needs(steps)
 	return need
 end
 
--- Splits the steps where the held mats stop covering them, so each part is all bought or
--- (for each reagent) all held: walking a step point by point, a part ends where a reagent
--- held runs out. Each part gets crafts, held (item -> whole units of the account's it uses,
--- first parts first, for its crafts rounded up), each (reagents of a craft: what is held at
--- its price in held, the rest at what buying it costs) and cost; the recipe item is bought
--- in the first part. A step without a candidate stays as it is.
-local function Split(steps, held)
+-- Puts the held mats on the steps, first steps first: walking a step point by point, each
+-- point takes what is left of a reagent held before buying it. A step stays one line, its
+-- mats part held and part bought. Each gets crafts, held (item -> whole units of the
+-- account's it uses, for its crafts rounded up), each (reagents of a craft: what is held at
+-- its price in held, the rest at what buying it costs) and cost. A step without a candidate
+-- stays as it is.
+local function Share(steps, held)
 	local left, whole = {}, {}
 	for item, mine in pairs(held) do
 		left[item], whole[item] = mine.units, mine.units
@@ -270,28 +270,19 @@ local function Split(steps, held)
 		if not candidate then
 			parts[#parts + 1] = step
 		else
-			local recipe, part, learn, tools = candidate.recipe, nil, step.learn, step.tools or {}
+			local recipe = candidate.recipe
+			local part = { from = step.from, to = step.to, candidate = candidate, crafts = 0, used = {},
+				learn = step.learn, tools = step.tools or {} }
+			parts[#parts + 1] = part
 			for skill = step.from, step.to - 1 do
 				local crafts = 1 / Chance(recipe, skill)
-				local covered, used = {}, {}
+				part.crafts = part.crafts + crafts
 				for _, reagent in ipairs(recipe.reagents) do
 					local item, need = reagent[1], reagent[2] * crafts
 					if (left[item] or 0) > 0 then
-						covered[#covered + 1] = left[item] >= need - 1e-9 and item or nil
-						used[item] = math.min(left[item], need)
-						left[item] = left[item] - used[item]
+						local used = math.min(left[item], need)
+						part.used[item], left[item] = (part.used[item] or 0) + used, left[item] - used
 					end
-				end
-				local key = table.concat(covered, ",")
-				if not part or part.key ~= key then
-					part = { from = skill, to = skill + 1, candidate = candidate, key = key, crafts = 0, used = {},
-						learn = learn, tools = tools }
-					learn, tools = 0, {}
-					parts[#parts + 1] = part
-				end
-				part.to, part.crafts = skill + 1, part.crafts + crafts
-				for item, units in pairs(used) do
-					part.used[item] = (part.used[item] or 0) + units
 				end
 			end
 		end
@@ -319,7 +310,7 @@ local function Split(steps, held)
 				part.toolCost = part.toolCost + (tool.price or 0)
 			end
 			part.cost = part.each * part.crafts + part.learn + part.toolCost
-			part.key, part.used = nil, nil
+			part.used = nil
 		end
 	end
 	return parts
@@ -475,8 +466,8 @@ end
 -- account's own reagents count at what selling them would net: using one costs the sale
 -- it forgoes, so a recipe takes it only where that beats selling it. Where the plan needs
 -- more than is held, the rest is bought: the reagent then costs the average of the two, and
--- the search runs again until that settles. The steps are then split where the held mats
--- run out (Split): each part's held says what of it is the account's.
+-- the search runs again until that settles. The held mats then go on the steps (Share):
+-- each step's held says what of it is the account's.
 function Advance:Way(profession, from, to, options, held)
 	local priced, planned = {}, {}
 	for item, mine in pairs(held or {}) do
@@ -513,7 +504,7 @@ function Advance:Way(profession, from, to, options, held)
 			break
 		end
 	end
-	return held and Split(steps, held) or steps
+	return held and Share(steps, held) or steps
 end
 
 -- Rows for the page: each step with what the columns show, and a running total.
@@ -728,7 +719,7 @@ local COLUMNS = {
 	{ key = "vsUsual", label = "vs usual", width = 56,
 		tip = "Reagents now against their usual prices. Red: a dear time to level on this." },
 	{ key = "yours", label = "Yours", width = 44,
-		tip = "Your own mats this step uses (Use holdings). A step splits where they run out." },
+		tip = "Your own mats this step uses (Use holdings)." },
 	{ key = "learn", label = "Learn", width = 52, tip = "The recipe or trainer's fee, and any tool to get." },
 	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe and tools." },
 	{ key = "total", label = "Total", width = 64, tip = "Running total." },

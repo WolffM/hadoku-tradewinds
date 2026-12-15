@@ -166,9 +166,9 @@ at what selling it would net: its auction price after the cut, or what a vendor
 pays where nobody lists it. So the plan uses one only where crafting with it
 beats selling it and buying the way another recipe needs; a mat nobody buys
 costs next to nothing and can open a recipe up. Past what you hold, the rest is
-bought, and the step splits where your mats run out: "100-107 Bolt of Silk Cloth"
-on your Silk Cloth, then "107-116" bought. Each part is priced as it is: your mats
-at what they would sell for, the rest at what buying it costs. Point at a step for
+bought, within the same step: "100-116 Bolt of Silk Cloth" on your Silk Cloth, then
+bought once it runs out, prices your mats at what they would sell for and the rest
+at what buying it costs. Point at a step for
 how many of each reagent are yours and where they are; the shopping list leaves
 those out, and the bottom line says how many of your mats the plan uses.
 **Your mats**, beside Use holdings and only while it is ticked, lists them all with where to fetch each: "60 x
