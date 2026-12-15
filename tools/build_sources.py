@@ -695,6 +695,9 @@ CONTINENTS = (0, 1)  # Eastern Kingdoms and Kalimdor: the world maps zones are d
 CELL = 25            # per mille of a zone's map: the cells nodes are summed in, about 80 yards
 RESPAWN = 300        # seconds: most nodes are up again this long after they are taken
 NEIGHBOUR = 300      # yards: a node with no zone of its own takes that of the nearest within this
+WALK_GRID = 50       # cells across and down a zone's map in which where one can go is marked
+CRITTER = 8          # creature type: rabbits and the like, at level 1 everywhere
+CONTINENT_MAPS = {0: "Eastern Kingdoms", 1: "Kalimdor"}
 
 
 def skin_skill(level):
@@ -756,11 +759,96 @@ class Zones:
         return round(y1 - y0), round(x1 - x0)
 
 
-def gathering_of(dump, ui_maps, assignments, areas, locks):
+def walk_grids(dump, zones, ui_maps):
+    """Where in each zone one can go, by what stands there: creature and object spawns and
+    the paths creatures walk, on a grid of WALK_GRID cells across and down its map, a cell's
+    neighbours filled too so a stray gap does not part a valley. Mountains and sea stay empty.
+    One row of hexadecimal digits a grid row, a bit a cell, the first cell the highest bit."""
+    on_map, spawned = {}, {}
+    points = []
+    for r in sql_rows(dump, "creature"):
+        place = int(r["map"])
+        on_map[r["guid"]] = place
+        spawned.setdefault(r["id"], place)
+        points.append((place, float(r["position_x"]), float(r["position_y"])))
+    for r in sql_rows(dump, "gameobject"):
+        points.append((int(r["map"]), float(r["position_x"]), float(r["position_y"])))
+    for r in sql_rows(dump, "creature_movement"):
+        if r["Id"] in on_map:
+            points.append((on_map[r["Id"]], float(r["PositionX"]), float(r["PositionY"])))
+    for r in sql_rows(dump, "creature_movement_template"):
+        if r["Entry"] in spawned:
+            points.append((spawned[r["Entry"]], float(r["PositionX"]), float(r["PositionY"])))
+    grids = {}
+    for zone in ui_maps:
+        place = zones.rects[zone][0]
+        filled = set()
+        for where, x, y in points:
+            if where == place:
+                mx, my = zones.map_point(zone, x, y)
+                if 0 <= mx < 1000 and 0 <= my < 1000:
+                    filled.add((mx * WALK_GRID // 1000, my * WALK_GRID // 1000))
+        grown = {(cx + dx, cy + dy) for cx, cy in filled for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        digits = (WALK_GRID + 3) // 4
+        rows = []
+        for cy in range(WALK_GRID):
+            bits = 0
+            for cx in range(digits * 4):
+                bits = bits * 2 + (1 if (cx, cy) in grown and cx < WALK_GRID else 0)
+            rows.append(f"{bits:0{digits}x}")
+        grids[zone] = "".join(rows)
+    return grids
+
+
+def zone_levels(dump, near):
+    """The levels of each zone's foes: the 10th and 90th percentile of the creatures that
+    drop loot there, critters and those with a service (vendors, guards' masters) left out."""
+    foes = {int(r["Entry"]): (int(r["MinLevel"]) + int(r["MaxLevel"])) // 2
+            for r in sql_rows(dump, "creature_template")
+            if int(r["LootId"]) and int(r["CreatureType"]) != CRITTER and not int(r["NpcFlags"])}
+    levels = {}
+    for r in sql_rows(dump, "creature"):
+        level = foes.get(int(r["id"]))
+        if level and int(r["map"]) in CONTINENTS:
+            zone = near(int(r["map"]), float(r["position_x"]), float(r["position_y"]))
+            if zone:
+                levels.setdefault(zone, []).append(level)
+    out = {}
+    for zone, found in levels.items():
+        found.sort()
+        out[zone] = [found[len(found) // 10], found[len(found) * 9 // 10]]
+    return out
+
+
+def map_overlays(art_of_map, overlays, tiles):
+    """Every overlay a zone's map has, explored or not, as the game's WorldMapOverlay tables
+    give them: [[offset x, offset y, width, height, file ids row by row]]."""
+    files = {}
+    for r in tiles:
+        if int(r["LayerIndex"]) == 0:
+            files.setdefault(int(r["WorldMapOverlayID"]), []).append(
+                (int(r["RowIndex"]), int(r["ColIndex"]), int(r["FileDataID"])))
+    by_art = {}
+    for r in overlays:
+        overlay = int(r["ID"])
+        if overlay in files:
+            by_art.setdefault(int(r["UiMapArtID"]), []).append([
+                int(r["OffsetX"]), int(r["OffsetY"]), int(r["TextureWidth"]), int(r["TextureHeight"]),
+                [file for _, _, file in sorted(files[overlay])]])
+    out = {}
+    for ui_map, art in art_of_map.items():
+        if art in by_art:
+            out[ui_map] = sorted(by_art[art])
+    return out
+
+
+def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievements=()):
     """Where herbs, ore, fish and skins are, from the classic world database: {
       nodes = {name: {kind, skill, loot = [[item, units a visit]], respawn (seconds, when not 300)}},
       places = {ui map: {size = [w, h], herb|ore = {node name: "x,y,n;..."},
-                fish = {skill, loot}, skin = [[skill, spawns, loot]]}} }.
+                fish = {skill, loot}, skin = [[skill, spawns, loot]], levels = [low, high],
+                walk = the walk grid, icon = its Explore achievement's file id,
+                overlays = [[x, y, w, h, files]]}} }.
     A node's spawns count by how many of its pool are up at once, in cells of its zone's map
     (x, y the cell's middle per mille, n nodes up there a hundredfold). A vein mined three
     times counts three loots. Fish are a cast's catch; skins one creature's."""
@@ -916,8 +1004,27 @@ def gathering_of(dump, ui_maps, assignments, areas, locks):
         middle = sorted(times)[len(times) // 2]
         if middle != RESPAWN:
             nodes[name]["respawn"] = middle
+    # Each zone's foes' levels, where one can go, its icon and its map's overlays.
+    levels = zone_levels(dump, near)
+    walks = walk_grids(dump, zones, places)
+    icons = {}
+    for r in achievements:
+        title = r["Title_lang"]
+        if title.startswith("Explore "):
+            icons[re.sub(r"[^a-z]", "", title[len("Explore "):].lower())] = int(r["IconFileID"])
+    overlays = map_overlays(*art) if art else {}
     for zone, place in places.items():
         place["size"] = list(zones.size(zone))
+        place["walk"] = walks[zone]
+        if zone in levels:
+            place["levels"] = levels[zone]
+        key = re.sub(r"[^a-z]", "", zones.names[zone].lower())
+        continent = re.sub(r"[^a-z]", "", CONTINENT_MAPS[zones.rects[zone][0]].lower())
+        icon = icons.get(key) or icons.get(continent)
+        if icon:
+            place["icon"] = icon
+        if zone in overlays:
+            place["overlays"] = overlays[zone]
     return {"nodes": dict(sorted(nodes.items())), "places": dict(sorted(places.items()))}
 
 
@@ -1042,7 +1149,12 @@ def main():
     gathering = gathering_of(dump, wago_table(cache_dir, "UiMap", builds["forever"]),
                              wago_table(cache_dir, "UiMapAssignment", builds["forever"]),
                              wago_table(cache_dir, "AreaTable", builds["forever"]),
-                             wago_table(cache_dir, "Lock", builds["forever"]))
+                             wago_table(cache_dir, "Lock", builds["forever"]),
+                             ({int(r["UiMapID"]): int(r["UiMapArtID"])
+                               for r in wago_table(cache_dir, "UiMapXMapArt", builds["forever"])},
+                              wago_table(cache_dir, "WorldMapOverlay", builds["forever"]),
+                              wago_table(cache_dir, "WorldMapOverlayTile", builds["forever"])),
+                             wago_table(cache_dir, "Achievement", builds["forever"]))
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
                                       no_disenchant, starters, tools, consumables, found, found_commit, gathering))

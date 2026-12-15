@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering**: the map shows the whole zone, explored or not; routes keep to one loop of
+  spots near each other and no longer cross mountains or sea; each zone has its icon; and
+  My level & skill keeps to zones your level is for (Winterspring no longer shows at 44).
 - **Disenchant line in item tooltips**, off until you switch it on under Options > AddOns:
   gear shows what disenchanting it gives, right under its Auction price, and how much more
   or less that is than selling it. With Auctionator it replaces Auctionator's own Disenchant line.

@@ -40,6 +40,11 @@ local RUN, RIDE, RIDE_LEVEL = 7, 11.2, 40
 local RESPAWN = 300
 -- The stops of a route at most: the richest cells of the zone.
 local MAX_STOPS = 20
+-- The richest spots a route is grown from.
+local CANDIDATES = 40
+-- Yards a leg of a route goes at most, about 90 seconds riding: a route is one loop of
+-- spots near each other, not a dash across the zone for a single node.
+local MAX_LEG = 1000
 -- The five best rows the map flips through.
 local CAROUSEL = 5
 -- A node (or a zone's fishing) is priced by what loops saw once they saw it this often.
@@ -76,16 +81,6 @@ end
 -- The skill the character has in a way of gathering, or nil without the profession.
 local function Skill(kind)
 	return ns.ProfessionSkill(KINDS[kind].profession)
-end
-
--- The levels a zone is for, from the game's map table: min, max.
-local function ZoneLevels(zone)
-	if C_Map.GetMapLevels then
-		local low, high = C_Map.GetMapLevels(zone)
-		if low and low > 0 then
-			return low, high
-		end
-	end
 end
 
 local function ZoneName(zone)
@@ -326,42 +321,135 @@ local function TourLength(stops, size)
 	return length
 end
 
--- A closed route through the stops: nearest first from the richest, then bettered by
--- turning round any stretch that shortens it (2-opt). Returns the stops in order.
-function Gathering.Route(stops, size)
-	if #stops < 3 then
-		return stops
+-- Where one can go in a zone: Sources.lua's grid of WALK cells across and down its map,
+-- marked where anything stands in the classic world, a row of hex digits a grid row.
+local WALK = 50
+local walkGrids = {}
+local function WalkGrid(text)
+	if not text then
+		return nil
 	end
-	local left, route = {}, { stops[1] }
-	for index = 2, #stops do
-		left[#left + 1] = stops[index]
-	end
-	while #left > 0 do
-		local here, best, bestAt = route[#route], nil, nil
-		for index, stop in ipairs(left) do
-			local distance = Distance(here, stop, size)
-			if not best or distance < best then
-				best, bestAt = distance, index
+	local grid = walkGrids[text]
+	if not grid then
+		grid = {}
+		local digits = math.ceil(WALK / 4)
+		for row = 0, WALK - 1 do
+			for column = 0, WALK - 1 do
+				local digit = tonumber(text:sub(row * digits + math.floor(column / 4) + 1, row * digits + math.floor(column / 4) + 1), 16) or 0
+				grid[row * WALK + column] = math.floor(digit / 2 ^ (3 - column % 4)) % 2 == 1
 			end
 		end
-		route[#route + 1] = table.remove(left, bestAt)
+		walkGrids[text] = grid
 	end
-	local better = true
-	while better do
-		better = false
-		for i = 1, #route - 2 do
-			for j = i + 2, #route - (i == 1 and 1 or 0) do
-				local a, b, c, d = route[i], route[i + 1], route[j], route[j % #route + 1]
-				if Distance(a, c, size) + Distance(b, d, size) < Distance(a, b, size) + Distance(c, d, size) - 1e-6 then
-					for k = 0, math.floor((j - i - 1) / 2) do
-						route[i + 1 + k], route[j - k] = route[j - k], route[i + 1 + k]
+	return grid
+end
+
+-- Whether the straight way between two spots goes only where one can go, looked at every
+-- half a cell; with no grid, it does.
+local function Clear(grid, a, b)
+	if not grid then
+		return true
+	end
+	local steps = math.ceil(math.max(math.abs(b.x - a.x), math.abs(b.y - a.y)) * WALK / 1000 * 2) + 1
+	for step = 0, steps do
+		local x, y = a.x + (b.x - a.x) * step / steps, a.y + (b.y - a.y) * step / steps
+		local column = math.min(WALK - 1, math.max(0, math.floor(x * WALK / 1000)))
+		local row = math.min(WALK - 1, math.max(0, math.floor(y * WALK / 1000)))
+		if not grid[row * WALK + column] then
+			return false
+		end
+	end
+	return true
+end
+
+-- What a lap of a route gives an hour: each stop's nodes as often as a lap goes round, or,
+-- slower to come back, once a respawn. A lap is never shorter than the five minutes a node
+-- takes to come back.
+local function LapOf(length, nodes, kind)
+	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
+	return math.max(RESPAWN, length / speed + nodes * KINDS[kind].visit)
+end
+local function HourOf(stops, lap)
+	local perHour = 0
+	for _, stop in ipairs(stops) do
+		for _, part in ipairs(stop.parts) do
+			perHour = perHour + part.value * 3600 / math.max(lap, part.respawn)
+		end
+	end
+	return perHour
+end
+
+local routes = {}
+
+-- A closed route through a zone's spots, grown from the richest: each step adds the spot,
+-- at the place in the loop, that most raises what an hour gives, its two new legs only
+-- where one can go and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. stops are the
+-- candidates, richest first, each { x, y, n, parts }. Returns the stops in order.
+function Gathering.Route(stops, size, kind, grid)
+	if not stops[1] then
+		return {}
+	end
+	local count = #stops
+	local distance, clear = {}, {}
+	for i = 1, count do
+		distance[i], clear[i] = {}, {}
+		for j = 1, count do
+			if j < i then
+				distance[i][j], clear[i][j] = distance[j][i], clear[j][i]
+			else
+				distance[i][j] = Distance(stops[i], stops[j], size)
+				clear[i][j] = i == j or (distance[i][j] <= MAX_LEG and Clear(grid, stops[i], stops[j]))
+			end
+		end
+	end
+	-- A stop's nodes, those back within five minutes apart from the slower.
+	local fast, slow = {}, {}
+	for index, stop in ipairs(stops) do
+		fast[index], slow[index] = 0, 0
+		for _, part in ipairs(stop.parts) do
+			if part.respawn > RESPAWN then
+				slow[index] = slow[index] + part.value * 3600 / part.respawn
+			else
+				fast[index] = fast[index] + part.value
+			end
+		end
+	end
+	local function Hour(length, nodes, fastValue, slowHour)
+		return fastValue * 3600 / LapOf(length, nodes, kind) + slowHour
+	end
+	local route, used = { 1 }, { [1] = true }
+	local length, nodes, fastValue, slowHour = 0, stops[1].n, fast[1], slow[1]
+	local hour = Hour(length, nodes, fastValue, slowHour)
+	while #route < MAX_STOPS do
+		local best, bestAt, bestPlace, bestLength
+		for candidate = 2, count do
+			if not used[candidate] then
+				for place = 1, #route do
+					local a, b = route[place], route[place % #route + 1]
+					if clear[a][candidate] and clear[candidate][b] then
+						local added = distance[a][candidate] + distance[candidate][b] - (#route > 1 and distance[a][b] or 0)
+						local gain = Hour(length + added, nodes + stops[candidate].n, fastValue + fast[candidate],
+							slowHour + slow[candidate])
+						if not best or gain > best then
+							best, bestAt, bestPlace, bestLength = gain, candidate, place, length + added
+						end
 					end
-					better = true
 				end
 			end
 		end
+		if not best or best <= hour then
+			break
+		end
+		table.insert(route, bestPlace + 1, bestAt)
+		used[bestAt] = true
+		length, hour = bestLength, best
+		nodes, fastValue, slowHour = nodes + stops[bestAt].n, fastValue + fast[bestAt], slowHour + slow[bestAt]
 	end
-	return route
+	local ordered = {}
+	for index, at in ipairs(route) do
+		ordered[index] = stops[at]
+	end
+	return ordered
 end
 
 ------------------------------------------------------------------------
@@ -375,7 +463,7 @@ end
 
 -- One zone's herbs or ore: { perNode, perHour, vsUsual, nodes (up at once), skill, items,
 -- route (stops in order, each { x, y, n, value }), length, lap, seenNodes }; nil if none can.
-local function NodePlace(zone, kind, spots, size, options, houseKey)
+local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 	local skill = Skill(kind)
 	local value, up, usualWeighted, usualTotal, items, bestSkill, bestValue, seenNodes = 0, 0, 0, 0, {}, nil, 0, 0
 	local byCell, slow = {}, {}
@@ -428,24 +516,27 @@ local function NodePlace(zone, kind, spots, size, options, houseKey)
 		end
 		return a.x < b.x or (a.x == b.x and a.y < b.y)
 	end)
-	for index = #stops, MAX_STOPS + 1, -1 do
+	for index = #stops, CANDIDATES + 1, -1 do
 		stops[index] = nil
 	end
-	local route = Gathering.Route(stops, size)
-	local length = TourLength(route, size)
+	-- Kept while the spots and what they give stay the same: a route takes a while to grow.
+	local parts = { zone, kind, UnitLevel("player") >= RIDE_LEVEL and "ride" or "run" }
+	for _, stop in ipairs(stops) do
+		parts[#parts + 1] = ("%d,%d,%d"):format(stop.x, stop.y, stop.weight)
+	end
+	local key = table.concat(parts, ";")
+	local route = routes[key]
+	if not route then
+		route = Gathering.Route(stops, size, kind, WalkGrid(walk))
+		routes[key] = route
+	end
+	local length = #route > 1 and TourLength(route, size) or 0
 	local lapNodes = 0
 	for _, stop in ipairs(route) do
 		lapNodes = lapNodes + stop.n
 	end
-	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
-	local lap = math.max(RESPAWN, length / speed + lapNodes * KINDS[kind].visit)
-	-- Each lap takes what is up; a node slower to come back than a lap gives once a respawn.
-	local perHour = 0
-	for _, stop in ipairs(route) do
-		for _, part in ipairs(stop.parts) do
-			perHour = perHour + part.value * 3600 / math.max(lap, part.respawn)
-		end
-	end
+	local lap = LapOf(length, lapNodes, kind)
+	local perHour = HourOf(route, lap)
 	return {
 		perNode = value / up, perHour = perHour, nodes = up, skill = bestSkill,
 		vsUsual = usualTotal > 0 and usualWeighted / usualTotal or nil, items = items, route = route,
@@ -527,7 +618,9 @@ function Gathering:List(filter)
 	local level = UnitLevel("player")
 	local entries = {}
 	for zone, place in pairs(PLACES) do
-		local low, high = ZoneLevels(zone)
+		-- The levels of the zone's foes in the classic world: the game's own map table gives
+		-- Forever's wide ranges (Winterspring from far below 54).
+		local low, high = place.levels and place.levels[1], place.levels and place.levels[2]
 		if not filter.fit or not low or low <= level then
 			for _, kind in ipairs(KIND_ORDER) do
 				local got = place[kind]
@@ -538,12 +631,12 @@ function Gathering:List(filter)
 					elseif kind == "skin" then
 						entry = SkinPlace(zone, got, filter, houseKey)
 					else
-						entry = NodePlace(zone, kind, got, place.size, filter, houseKey)
+						entry = NodePlace(zone, kind, got, place.size, place.walk, filter, houseKey)
 					end
 					if entry then
 						entry.zone, entry.kind, entry.kindLabel = zone, kind, KINDS[kind].label
 						entry.name, entry.low, entry.high = ZoneName(zone), low, high
-						entry.size = place.size
+						entry.size, entry.icon = place.size, place.icon
 						local names, ranked = {}, {}
 						for item, worth in pairs(entry.items) do
 							ranked[#ranked + 1] = { item = item, worth = worth }
@@ -593,12 +686,63 @@ local function DrawTiles(zone)
 			local index = (row - 1) * columns + column
 			local tile = mapTiles[index] or mapFrame:CreateTexture(nil, "BACKGROUND")
 			mapTiles[index] = tile
+			tile:SetDrawLayer("BACKGROUND", 0)
 			tile:SetTexture(textures[index])
+			tile:SetTexCoord(0, 1, 0, 1)
 			tile:SetSize(layer.tileWidth * scale, layer.tileHeight * scale)
 			tile:ClearAllPoints()
 			tile:SetPoint("TOPLEFT", mapFrame, "TOPLEFT", (column - 1) * layer.tileWidth * scale,
 				-(row - 1) * layer.tileHeight * scale)
 			tile:Show()
+		end
+	end
+	-- Every overlay of the map, explored or not, laid as the world map lays explored ones
+	-- (MapExplorationDataProvider.lua): tiles of the layer's tile size, the last of a row or
+	-- column cut to what is left, from a file of the next power of two.
+	local place = PLACES[zone]
+	local count = rows * columns
+	for _, overlay in ipairs(place and place.overlays or {}) do
+		local x, y, width, height, files = overlay[1], overlay[2], overlay[3], overlay[4], overlay[5]
+		local wide, tall = math.ceil(width / layer.tileWidth), math.ceil(height / layer.tileHeight)
+		for j = 1, tall do
+			local pixelHeight, fileHeight = layer.tileHeight, layer.tileHeight
+			if j == tall then
+				pixelHeight = height % layer.tileHeight
+				if pixelHeight == 0 then
+					pixelHeight = layer.tileHeight
+				end
+				fileHeight = 16
+				while fileHeight < pixelHeight do
+					fileHeight = fileHeight * 2
+				end
+			end
+			for k = 1, wide do
+				local pixelWidth, fileWidth = layer.tileWidth, layer.tileWidth
+				if k == wide then
+					pixelWidth = width % layer.tileWidth
+					if pixelWidth == 0 then
+						pixelWidth = layer.tileWidth
+					end
+					fileWidth = 16
+					while fileWidth < pixelWidth do
+						fileWidth = fileWidth * 2
+					end
+				end
+				local file = files[(j - 1) * wide + k]
+				if file then
+					count = count + 1
+					local tile = mapTiles[count] or mapFrame:CreateTexture(nil, "BACKGROUND")
+					mapTiles[count] = tile
+					tile:SetDrawLayer("BACKGROUND", 1)
+					tile:SetTexture(file)
+					tile:SetTexCoord(0, pixelWidth / fileWidth, 0, pixelHeight / fileHeight)
+					tile:SetSize(pixelWidth * scale, pixelHeight * scale)
+					tile:ClearAllPoints()
+					tile:SetPoint("TOPLEFT", mapFrame, "TOPLEFT", (x + layer.tileWidth * (k - 1)) * scale,
+						-(y + layer.tileHeight * (j - 1)) * scale)
+					tile:Show()
+				end
+			end
 		end
 	end
 end
@@ -904,6 +1048,9 @@ local function Build(frame)
 		end,
 		item = function()
 			return nil
+		end,
+		icon = function(entry)
+			return entry.icon
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,

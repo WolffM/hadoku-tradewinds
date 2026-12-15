@@ -851,7 +851,7 @@ the list goes by the hour.
 | -------- | ---------------------------------------------------------------------------------- |
 | Zone     | The zone                                                                           |
 | Way      | Herbalism, Mining, Skinning or Fishing                                             |
-| Level    | The zone's levels, as the game's map gives them                                    |
+| Level    | The levels of the zone's foes in the classic world                                 |
 | Skill    | The skill its best node asks; for fishing, its waters'                             |
 | Per node | What a node (a cast, a skinning) gives, after the cut                              |
 | Per hour | An estimate: a lap of the zone's route (below), every node up taken once a lap     |
@@ -859,13 +859,19 @@ the list goes by the hour.
 | Yours    | An hour of your own loops there, at today's prices                                |
 | Best     | The two items it gives most of in gold                                             |
 
-**My level & skill**, ticked to begin with, keeps to zones your level has reached,
+**My level & skill**, ticked to begin with, keeps to zones your level has reached
+(the lowest level of their foes),
 the ways you have the profession for, and the nodes your skill can gather; untick it
 to see them all. Under **Options**, the way of gathering.
 
-The route is the zone's twenty richest spots, by what each gives in five minutes,
-in the shortest round from the richest. The map beside the list draws it, and the
-arrows over the map flip through the five best rows. Click a row to show it there
+The route is grown from the zone's richest spot: each step adds the spot, at the
+place in the loop, that most raises what an hour gives, and it stops when none
+does, or at twenty. A leg goes only where something of the classic world stands
+(creatures, the paths they walk, objects), so not over mountains or sea, and is
+no longer than 1,000 yards, so a route is one loop of spots near each other. The
+map beside the list draws it, the whole map shown whether you have explored it or
+not, and the arrows over the map flip through the five best rows. Each row has its
+zone's Explore achievement icon. Click a row to show it there
 and to set the game's waypoint on its richest spot. A lap is ridden at a classic
 mount's speed from level 40 (on foot before), with 4 seconds a herb and 9 a vein
 (it is mined three times), and lasts no less than the five minutes a node takes to

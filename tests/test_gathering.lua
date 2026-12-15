@@ -22,7 +22,6 @@ end
 local ns = Stub.LoadAddon(addonDir, dataDir)
 -- Herb A usually goes for 200 in the Alliance house.
 Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "100:200:14:0"
-Stub.mapLevels[1433] = { 20, 30 }
 Stub.spellNames[2366], Stub.spellNames[2575] = "Herbalism", "Mining"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
@@ -54,19 +53,24 @@ eq(herb.skill, 1, "the best node, the Patches, asks skill 1")
 -- Herb A now 171 against its usual 190, the only item with a usual price: 10% under.
 eq(herb.vsUsual, -0.1, "its loot 10% under usual")
 eq(herb.top, "Herb A, Oil O", "Herb A first, then Oil O")
--- The route: the corners at (300, 200), (2700, 200), (2700, 1800), (300, 1800) yards and the
--- middle at (1500, 1000). The shortest round goes about the edge and through the middle
--- between two corners 2400 apart: 1600 + 1600 + 2400 + 2 x sqrt(1200^2 + 800^2) = 8484.44.
+-- The route: the zone is 1200 by 800 yards; the corners A (120, 80), B (1080, 80), C (1080,
+-- 720), D (120, 720) yards and the middle E (600, 400), half a Bloom. The zone's grid marks
+-- ground nowhere between A and D, down the west edge, and no leg is over 1000 yards, so none
+-- goes corner to corner (1153.8). Level 60 rides 11.2 yards a second; a lap is 5 minutes at
+-- least. Grown from A, the richest and westmost: B there and back, 1920 yards, a lap of 300 s,
+-- 684 x 12 = 8208 an hour; E, 6498. Then E between A and B, 576.9 x 2 - 960 = 193.8 more:
+-- 883.5 a lap of 300 s, 10,602. Then C between E and B, 640 more: 1225.5, 14,706. Then D
+-- between E and C, 960 more: 3713.8 yards, 331.6 s riding and 4.5 nodes at 4 s: 349.6 s for
+-- 1567.5, 16,141.
 local route = {}
 for index, stop in ipairs(herb.route) do route[index] = stop.x .. "," .. stop.y end
-eq(table.concat(route, " "), "100,100 100,900 500,500 900,900 900,100",
-	"from the richest, westmost corner: down, through the middle, round")
-local length = 5600 + 2 * math.sqrt(1200 ^ 2 + 800 ^ 2)
-eq(herb.length, length, "8484.44 yards a lap")
--- Level 60 rides at 11.2 yards a second, and gathers 4.5 nodes at 4 seconds each.
+eq(table.concat(route, " "), "100,100 500,500 100,900 900,900 900,100",
+	"from the richest, westmost corner, through the middle and round; not up the west edge")
+local length = 960 + 640 + 960 + 2 * math.sqrt(480 ^ 2 + 320 ^ 2)
+eq(herb.length, length, "3713.8 yards a lap")
 local lap = length / 11.2 + 18
-eq(herb.lap, lap, "757.5 seconds riding and 18 gathering")
-eq(herb.perHour, 1567.5 / lap * 3600, "an hour: 4.64 laps of 1567.5")
+eq(herb.lap, lap, "331.6 seconds riding and 18 gathering")
+eq(herb.perHour, 1567.5 / lap * 3600, "an hour: 10.3 laps of 1567.5")
 -- Two Copper Veins at one spot, 3 x 85.5 each: a lap of 18 seconds waits for the five
 -- minutes a node takes to come back.
 local ore = Place(entries, "ore")
@@ -95,9 +99,10 @@ Stub.professionRank = { [182] = 150, [393] = 150, [356] = 1 }
 entries = List(true)
 eq(Place(entries, "ore"), nil, "no Mining, no ore")
 herb = Place(entries, "herb")
--- The Bloom asks 200: four Patches alone, round the edge, 8000 yards and 16 seconds.
+-- The Bloom asks 200: the four Patches alone. From A only B can be reached; C and D only
+-- from each other and B, and from neither A nor B's leg back: A and B, 684 a lap of 300 s.
 eq(herb.perNode .. " " .. herb.nodes, "342 4", "herbs: the Patches only")
-eq(herb.perHour, 1368 / (8000 / 11.2 + 16) * 3600, "an hour of the four corners")
+eq(herb.perHour .. " " .. #herb.route, "8208 2", "an hour of two corners, there and back")
 eq(Place(entries, "skin").perNode, 1900, "skinning 150: the creatures at 100 only")
 eq(Place(entries, "fish") ~= nil, true, "fishing 1 reaches the zone's waters")
 -- A zone for levels 20 to 30 is beyond a level 10.
@@ -177,7 +182,7 @@ end
 local kinds = {}
 for index, entry in ipairs(box.provider.list) do kinds[index] = entry.kind end
 -- My level & skill is ticked to begin with: no ore. By the hour: skinning; fishing, 20,520;
--- herbs, the four Patches at 513 round the edge, 2052 a lap of 730.29 seconds: 10,115.5.
+-- herbs, two Patches at 513, 1026 a lap of 300 seconds: 12,312.
 eq(table.concat(kinds, " "), "skin fish herb", "the rows by their hour")
 eq(box.rows[1].cells[2].text .. " " .. box.rows[1].cells[3].text, "Skinning 20-30", "the way and the zone's levels")
 local title
@@ -196,7 +201,15 @@ for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "Texture" and type(frame.texture) == "number" then tiles = tiles + 1 end
 	if frame.kind == "Line" and frame.shown then lines = lines + 1 end
 end
-eq(tiles .. " " .. lines, "12 4", "the zone's 12 map tiles; a line round the four corners")
+-- 12 tiles of the map, two of its overlay (300 wide: 256, then 44 of a 64 file), and the
+-- three rows' icons; the herbs' route there and back, a line each way.
+eq(tiles .. " " .. lines, "17 2", "the zone's map tiles and overlay; the line between two corners")
+local overlay
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "Texture" and frame.texture == 92 then overlay = frame end
+end
+eq(("%.4f %.4f"):format(overlay.texCoord[2], overlay.texCoord[4]), "0.6875 0.7812", "the overlay's last tile cut: 44 of 64, 200 of 256")
+eq(box.rows[1].Icon.texture, 12345, "a zone's row shows its Explore achievement's icon")
 -- The arrows flip through the best rows.
 local forward
 for _, frame in ipairs(Stub.frames) do

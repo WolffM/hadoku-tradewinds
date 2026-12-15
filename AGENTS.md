@@ -306,7 +306,14 @@ agent needs that those do not say.
   loop ties a loot to the gathering cast sent (`UNIT_SPELLCAST_SENT`, spells known by the game's
   names of 2366, 2575, 8613, 7620) within 15 seconds, or to `IsFishingLoot`: the client has no
   `GetLootSourceInfo`. The map is drawn from `C_Map.GetMapArtLayerTextures` as the world map lays
-  its tiles. All of it checked against the client's interface code and the stub only. The user
+  its tiles, with every overlay of the game's `WorldMapOverlay` tables over them, explored or
+  not, as `MapExplorationDataProvider.lua` lays them. A zone's levels are its loot-dropping
+  foes' (10th to 90th percentile): `C_Map.GetMapLevels` gave Winterspring to a level 44 in
+  the game on 2026-12-14. A route's legs go only over cells of the walk grid (anything of
+  classic-db standing there, a cell around it filled) and are no longer than 1,000 yards: the
+  user saw legs over mountains and across zones. The grid is a guess at the ground, unseen
+  against it. Row icons are the zone's "Explore" achievement's, which Forever's table has.
+  All of it checked against the client's interface code and the stub only. The user
   chose (2026-12-14) that loops run only when started by hand.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment

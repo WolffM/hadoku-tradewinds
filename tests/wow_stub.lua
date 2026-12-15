@@ -69,6 +69,7 @@ function methods:ClearAllPoints() self.points = {} end
 function methods:GetID() return self.id or 0 end
 function methods:SetText(text) self.text = text end
 function methods:SetTexture(texture) self.texture = texture end
+function methods:SetTexCoord(left, right, top, bottom) self.texCoord = { left, right, top, bottom } end
 function methods:GetText() return self.text or "" end
 function methods:SetChecked(checked) self.checked = checked and true or false end
 function methods:GetChecked() return self.checked == true end
@@ -763,18 +764,14 @@ Stub.known = {}
 G.C_TradeSkillUI = { GetRecipeInfo = function(spell) return { learned = Stub.known[spell] == true } end }
 G.C_SpellBook = { IsSpellKnown = function() return false end }
 -- The world map: Stub.playerMap is the zone the character is in, Stub.playerPosition its
--- { x, y } there; Stub.mapLevels[zone] = { min, max }; Stub.mapArt[zone] = { layer, textures }.
+-- { x, y } there; Stub.mapArt[zone] = { layer, textures }.
 -- A waypoint set lands in Stub.waypoint.
-Stub.mapLevels, Stub.mapArt, Stub.playerPosition = {}, {}, { 0.5, 0.5 }
+Stub.mapArt, Stub.playerPosition = {}, { 0.5, 0.5 }
 G.C_Map = {
 	GetBestMapForUnit = function() return Stub.playerMap end,
 	GetPlayerMapPosition = function()
 		local x, y = Stub.playerPosition[1], Stub.playerPosition[2]
 		return { GetXY = function() return x, y end }
-	end,
-	GetMapLevels = function(zone)
-		local levels = Stub.mapLevels[zone]
-		if levels then return levels[1], levels[2], 0, 0 end
 	end,
 	GetMapInfo = function(zone) return { mapID = zone, name = "Zone Z" .. zone } end,
 	GetMapArtLayers = function(zone) return Stub.mapArt[zone] and { Stub.mapArt[zone].layer } end,

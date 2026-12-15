@@ -30,7 +30,9 @@ nodes = {
   ["Copper Vein"]={kind="ore",skill=1,loot={{105,3}}},
 },
 places = {
-  [1433]={size={3000,2000},herb={["Herb Patch"]="100,100,100;900,100,100;900,900,100;100,900,100",["Rare Bloom"]="500,500,50"},ore={["Copper Vein"]="500,100,200"},fish={skill=1,loot={{105,1}}},skin={{100,4,{{108,1}}},{300,2,{{102,1}}}}},
+  [1433]={size={1200,800},herb={["Herb Patch"]="100,100,100;900,100,100;900,900,100;100,900,100",["Rare Bloom"]="500,500,50"},ore={["Copper Vein"]="500,100,200"},fish={skill=1,loot={{105,1}}},skin={{100,4,{{108,1}}},{300,2,{{102,1}}}},
+    levels={20,30},icon=12345,overlays={{300,200,300,200,{91,92}}},
+    walk="ffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffc001fffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffcffffffffffffc"},
 },
 },
 }
