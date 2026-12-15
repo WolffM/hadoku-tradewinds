@@ -70,7 +70,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Gathering.lua`  | The Gathering page: zones by gold a node and an hour, the route on the zone's map, loops of what was gathered |
 | `Tradewinds/Twink.lua`      | The Power-up tab's row of filters, and its Gear page: gear a class can wear under a level cap, scored from the game's stats |
 | `Tradewinds/Consumables.lua` | The Power-up tab's Consumables page: the stats each consumable adds, weighted for the role, per gold |
-| `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) in item tooltips; the Buy Now warning                  |
+| `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) and, switched on, the Disenchant line in item tooltips; the Buy Now warning |
 | `Tradewinds/Scan.lua`       | The full scan: every auction of the open house at once, priced as the scans do, into what was seen |
 | `Tradewinds/Auction.lua`    | The Shopping, Selling and Cancelling tabs at the auction house, without Auctionator: their tabs and the page over the game's |
 | `Tradewinds/Shopping.lua`   | The Shopping page: lists, searched one item at a time, and buying from the listings |

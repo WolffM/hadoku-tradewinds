@@ -214,7 +214,8 @@ eq(table.concat(shownSwitches, " / "), "Show the Holdings tab true / Show the Hi
 	.. "Show the Blackwater tab true / Show the Speculation tab true / Show the Disenchant tab true / "
 	.. "Show the Gathering tab true / Show the Writs & Crates tab false / Show the Power-up tab true / "
 	.. "Profession leveling: the Advance page, and leveling apart in History true / "
-	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button true",
+	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button true"
+	.. " / Show what disenchanting gives in item tooltips false",
 	"each switch, ticked as the setting is")
 inWindow[8]:SetChecked(true)
 inWindow[8].scripts.OnClick(inWindow[8])

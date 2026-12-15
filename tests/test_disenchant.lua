@@ -21,7 +21,7 @@ end
 -- Gear: name, quality, class (2 weapon, 4 armor), subclass, item level.
 -- 700 armor and 701 weapon, uncommon, 38; 702 rare 58; 703 epic 45; 704 uncommon armor the
 -- game forbids; 705 common armor; 706 an epic under 40. 707 is in no data: the game tells.
-local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
+local function WithGear(name)
 	if name == "Recipes.lua" then
 		local items = Tradewinds_Recipes.items
 		items[700] = { "Chain Vest", 2, 4, 3, 38 }
@@ -45,7 +45,8 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 	elseif name == "Sources.lua" then
 		Tradewinds_Sources.noDisenchant = { [704] = true }
 	end
-end)
+end
+local ns = Stub.LoadAddon(addonDir, dataDir, WithGear)
 -- id:market:lowest:median:listed:sold per day. Vision Dust usually goes for 8c, under today's
 -- 10c. Small Radiant Shard has none listed, only a price of the past.
 local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
@@ -154,6 +155,48 @@ eq(Find(held, 700).gain .. " " .. Find(held, 702).gain .. " " .. Find(held, 707)
 options.duration = 0
 Stub.sellPrice[700], Stub.sellPrice[702], Stub.sellPrice[11137], Stub.sellPrice[11135] = nil, nil, nil, nil
 
+-- The item tooltip ----------------------------------------------------------------------
+-- What disenchanting gives, against selling one in the Alliance house after the 5% cut, or to
+-- a vendor if it pays more. Off until switched on.
+local function ItemTooltip(itemID)
+	GameTooltip:SetOwner(UIParent)
+	GameTooltip:SetItemByID(itemID)
+	return table.concat(Stub.tooltip, " / ")
+end
+eq(options.disenchantTooltip, false, "the Disenchant line starts off")
+eq(ItemTooltip(700), "Auction 0g 12s 0c", "switched off: the auction price only")
+local switch
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") == "disenchantTooltip" then switch = frame end
+end
+eq(switch.Text.text, "Show what disenchanting gives in item tooltips", "a switch for it under Options > AddOns")
+switch:SetChecked(true)
+switch.scripts.OnClick(switch)
+eq(options.disenchantTooltip, true, "which switches it on")
+-- 700 gives 1615 and sells for 1140 after the cut: 475 more. 702 gives 9927.5, 99s 28c rounded,
+-- and sells at home for 8550 after the cut: 1377.5 more, 13s 78c (Blackwater's better sale
+-- is the Disenchant tab's). 707 has no auction price: its 47.5 against a vendor's 30, 17.5 more.
+eq(ItemTooltip(700), "Auction 0g 12s 0c / Disenchant 0g 16s 15c  +0g 4s 75c",
+	"under the Auction line: what disenchanting gives, and how much more than selling")
+eq(ItemTooltip(702), "Auction 0g 90s 0c / Disenchant 0g 99s 28c  +0g 13s 78c", "rare: against a sale at home")
+eq(ItemTooltip(707), "Disenchant 0g 0s 48c  +0g 0s 18c", "listed nowhere: against what a vendor pays")
+-- 708 gives what 700 does and the Alliance house lists none: nothing to compare until a
+-- vendor pays 20s for it, 1615 - 2000 = -385. (The game keeps a vendor price for the session.)
+eq(ItemTooltip(708), "Disenchant 0g 16s 15c", "no sale to compare with: the value alone")
+Stub.sellPrice[708] = 2000
+eq(ItemTooltip(708), "Disenchant 0g 16s 15c  -0g 3s 85c", "worth less disenchanted: red")
+eq(ItemTooltip(705), "Auction 0g 0s 10c", "common gear: no Disenchant line")
+eq(ItemTooltip(704), "Auction 0g 0s 10c", "nor gear the game never disenchants")
+eq(ItemTooltip(11137), "Auction 0g 10s 0c  +25%", "nor what is not gear")
+options.itemTooltip = false
+eq(ItemTooltip(700), "Disenchant 0g 16s 15c  +0g 4s 75c", "with prices in tooltips off, the Disenchant line still shows")
+options.itemTooltip = true
+GameTooltip:SetOwner(UIParent)
+ns.UI.ShowItemTooltip(UIParent, 700)
+eq(table.concat(Stub.tooltip, " / "), "", "Tradewinds' own window adds neither")
+options.disenchantTooltip = false
+eq(ItemTooltip(700), "Auction 0g 12s 0c", "and switched off again, it is gone")
+
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("de")
 eq(TradewindsFrame.selectedTab, 6, "/tw de opens the sixth tab")
@@ -193,6 +236,35 @@ local function Shown(pattern)
 end
 eq(Shown("Reading 1 items from the game...") ~= nil, true, "an empty list while items load says so")
 eq(Shown("|   Reading 1 items") ~= nil, true, "and the bottom line counts them")
+
+-- With Auctionator ----------------------------------------------------------------------
+-- After a /reload with Auctionator loaded: the Disenchant line goes under Auctionator's
+-- Auction line, which shows Tradewinds' price, and stands in for Auctionator's own.
+ns = Stub.LoadAddon(addonDir, dataDir, function(name)
+	WithGear(name)
+	if name == "Prices.lua" then
+		local reloaded = Tradewinds_Prices.houses["us-rppvp-alliance"]
+		reloaded.data, reloaded.past, reloaded.usual = house.data, house.past, house.usual
+	end
+end)
+Stub.UseAuctionator(true)
+Stub.auctionatorPrices[700], Stub.auctionatorDisenchant[700], Stub.auctionatorDisenchant[705] = 999, 1234, 55
+Stub.Fire("ADDON_LOADED", "Tradewinds")
+Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1
+ns.db.options.disenchantTooltip = true
+eq(ItemTooltip(700), "Auction 0g 12s 0c / Disenchant 0g 16s 15c  +0g 4s 75c", "right under Auctionator's Auction line")
+Stub.auctionatorEnchantTooltips = true
+eq(ItemTooltip(700), "Auction 0g 12s 0c / Disenchant 0g 16s 15c  +0g 4s 75c", "and Auctionator's own Disenchant line gives way")
+eq(ItemTooltip(705), "Auction 0g 0s 10c / Disenchant Auctionator 55", "but stays where Tradewinds has none")
+ns.db.options.disenchantTooltip = false
+eq(ItemTooltip(700), "Auction 0g 12s 0c / Disenchant Auctionator 1234", "and when Tradewinds' is switched off")
+Stub.auctionatorEnchantTooltips = false
+ns.db.options.disenchantTooltip = true
+Stub.auctionatorTooltips = false
+eq(ItemTooltip(700), "Auction 0g 12s 0c / Disenchant 0g 16s 15c  +0g 4s 75c",
+	"with Auctionator's auction line off, both lines are Tradewinds' own")
+Stub.auctionatorTooltips = true
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

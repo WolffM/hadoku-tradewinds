@@ -138,6 +138,11 @@ agent needs that those do not say.
   deposit match about 230 sales and 300 listings the history noted by 2026-12-10
   (the game's own `CalculateItemDeposit` and invoice `cut`). The 2-hour deposit
   and Blackwater's rates are unseen: nothing has been listed there.
+- **The item tooltip's Disenchant line is opt-in** (`disenchantTooltip`, off by default; the
+  user asked for it on 2026-12-14). Its sum is the Disenchant tab's (`Disenchant:Versus`),
+  against a sale in the faction house or to a vendor. With Auctionator it goes inside the
+  swapped `AddAuctionTip`, right under the Auction line, and a swapped `AddDisenchantTip`
+  drops Auctionator's own where Tradewinds has one. Unseen in the game.
 - **Disenchant results are the classic table; only its odds are untested.** The
   brackets are the game's (`ItemDisenchantLoot`; `build_sources.py` stops when
   they change); the materials and odds in `Disenchant.lua` are warcraft.wiki.gg's

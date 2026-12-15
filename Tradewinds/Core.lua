@@ -27,6 +27,7 @@ local OPTION_DEFAULTS = {
 	auctionHouse = "auto",  -- auto (this character's faction), alliance, horde, neutral
 	itemTooltip = true,     -- an item's usual price and what crafting it costs, in its tooltip
 	buyWarning = true,      -- warn in the auction house before buying far above either
+	disenchantTooltip = false, -- what disenchanting gives, against selling, in item tooltips
 	-- Each tab under the window but Settings, switched off under Options > AddOns or the Settings
 	-- tab; asked for by name, it comes back.
 	holdingsTab = true,

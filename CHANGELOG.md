@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Disenchant line in item tooltips**, off until you switch it on under Options > AddOns:
+  gear shows what disenchanting it gives, right under its Auction price, and how much more
+  or less that is than selling it. With Auctionator it replaces Auctionator's own Disenchant line.
 - **Trades** has a **Price** column: what a unit sold for, what it is listed at, or today's
   price for what you hold.
 - A lost deposit is no longer charged whole to the next sale. Each sale takes the share its

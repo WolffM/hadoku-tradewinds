@@ -3,7 +3,7 @@ summary: >-
   A World of Warcraft: Forever addon for deciding which trades are worth
   making, whether crafting, carrying goods from Blackwater, selling from the
   bank, speculating or disenchanting, judging what they earned, and shopping
-  for gear and consumables. An updater fetches live prices.
+  for gear and consumables. An updater fetches prices.
 features:
   - name: Crafting profits and levelling
     summary: 'Every recipe of a profession with its reagent cost, sale price, deposit, profit and margin, and the vendor, reputation, drop or quest that teaches it; and the cheapest way to raise the profession at today''s prices.'
@@ -18,10 +18,10 @@ features:
     summary: 'Each sale set against what it cost you, whether crafted, carried from Blackwater or kept in the bank, with profit, margin and timing.'
     anchor: auction-history
   - name: Item tooltips and the auction house
-    summary: "Every item's auction price against its usual one in its tooltip, a full scan of the auction house you are at, a warning before buying a stack far above the usual price or your own craft cost, and, without Auctionator, Shopping, Selling and Cancelling tabs of its own."
+    summary: "Prices in item tooltips against their usual, and optionally what disenchanting gives; a full scan of the auction house you are at; a warning before overpaying; and, without Auctionator, Shopping, Selling and Cancelling tabs."
     anchor: item-tooltips-and-the-auction-house
   - name: Speculation and gathering
-    summary: "Cheap reagents of dear goods, how far their price could rise and how much is used; and where herbs, ore, skins and fish pay best by the hour today, with a route through the zone's richest spots drawn on its map."
+    summary: "Cheap reagents of dear goods, how far their price could rise and how much is used; and where herbs, ore, skins and fish pay best by the hour today, with a route through the zone's richest spots."
     anchor: speculation
   - name: "Craftsman's Writs and Waylaid Crates"
     summary: "Each writ's price beside the price of the item that fills it, and what that comes to for each thousand reputation; the cheapest fill of each Waylaid Crate for its Merchant's Favor."

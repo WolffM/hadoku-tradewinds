@@ -187,6 +187,28 @@ local function SaleIn(houseKey, neutral, key)
 	return price * (1 - Market:CutIn(neutral))
 end
 
+-- What disenchanting one of an item gives in the character's own house, and what selling it
+-- brings instead: there after the cut, as SaleIn, or a vendor if it pays more (nil when
+-- neither does). nil when it cannot be disenchanted, or none of what it gives has a price.
+-- For the item tooltip.
+function Disenchant:Versus(itemID)
+	local homeKey = ns.home and ns.HouseKey(ns.home.faction)
+	if not homeKey or not Market:HouseListings(homeKey) then
+		return nil
+	end
+	local outcomes = self:Of(itemID)
+	local value = outcomes and self:Value(homeKey, outcomes)
+	if not value or value <= 0 then
+		return nil
+	end
+	local sale = SaleIn(homeKey, false, itemID)
+	local vendor = ns.GetVendorSellPrice(itemID)
+	if vendor and vendor > 0 and (not sale or vendor > sale) then
+		sale = vendor
+	end
+	return value, sale
+end
+
 -- Gear that can be disenchanted, that passes the filter: listed in the character's house or
 -- at Blackwater (source "buy"), or held by the account's characters ("held"). Each has a
 -- price in both houses: to buy, or for what is held, what one sells for there; the better

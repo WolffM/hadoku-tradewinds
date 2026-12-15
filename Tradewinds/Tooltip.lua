@@ -223,13 +223,36 @@ local function PriceText(itemID, price, count)
 	return W.Money(price * (count or 1)) .. (usual and usual > 0 and "  " .. VersusUsual((price - usual) / usual) or "")
 end
 
+-- "1g 20s  +35s": what disenchanting one gives in the character's own house, and how much
+-- more (green) or less (red) that is than selling it there or to a vendor. nil unless
+-- switched on, outside Tradewinds' window (the Disenchant tab's rows say more), for what
+-- can be disenchanted into something with a price.
+local function DisenchantText(itemID)
+	if not ns.db.options.disenchantTooltip or ns.UI.inWindow then
+		return nil
+	end
+	local value, sale = ns.Disenchant:Versus(itemID)
+	if not value then
+		return nil
+	end
+	local gain = sale and value - sale
+	return W.Money(value) .. (gain and "  " .. (gain >= 0 and GREEN_FONT_COLOR:WrapTextInColorCode("+" .. W.Money(gain))
+		or RED_FONT_COLOR:WrapTextInColorCode("-" .. W.Money(gain))) or "")
+end
+
+local function AddLine(tooltip, label, text)
+	tooltip:AddDoubleLine(NORMAL_FONT_COLOR:WrapTextInColorCode(label), HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(text))
+end
+
 ------------------------------------------------------------------------
 -- Auctionator's "Auction" line
 ------------------------------------------------------------------------
 -- Where Auctionator shows auction prices in tooltips, its line shows Tradewinds' newer price
 -- instead, and Tradewinds adds none of its own. Auctionator draws that line through
 -- Auctionator.Tooltip.AddAuctionTip, looked up in its table each time, so swapping that one
--- function is enough. What Tradewinds cannot price keeps Auctionator's own line.
+-- function is enough. What Tradewinds cannot price keeps Auctionator's own line. The
+-- Disenchant line, when switched on, goes right under it, and stands in for Auctionator's
+-- own (AddDisenchantTip, swapped the same way) wherever Tradewinds gives one.
 local tookOver = false
 
 local function AuctionatorShowsPrices()
@@ -246,30 +269,51 @@ local function TakeOverAuctionatorLine()
 		local _, _, itemID = TooltipUtil.GetDisplayedItem(tooltipFrame)
 		local price = not cannotAuction and itemID and ns.db.options.itemTooltip and Tooltip:Latest(itemID)
 		if not price or not AuctionatorShowsPrices() then
-			return original(tooltipFrame, auctionPrice, countString, cannotAuction)
+			original(tooltipFrame, auctionPrice, countString, cannotAuction)
+		else
+			-- With shift, Auctionator prices the whole stack: " x20" after its label.
+			local count = tonumber((countString or ""):match(" x(%d+)")) or 1
+			tooltipFrame:AddDoubleLine(Auctionator.Locales.Apply("AUCTION") .. (countString or ""),
+				HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(PriceText(itemID, price, count)))
 		end
-		-- With shift, Auctionator prices the whole stack: " x20" after its label.
-		local count = tonumber((countString or ""):match(" x(%d+)")) or 1
-		tooltipFrame:AddDoubleLine(Auctionator.Locales.Apply("AUCTION") .. (countString or ""),
-			HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(PriceText(itemID, price, count)))
+		local disenchant = itemID and AuctionatorShowsPrices() and DisenchantText(itemID)
+		if disenchant then
+			tooltipFrame:AddDoubleLine("Disenchant", HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(disenchant))
+		end
+	end
+	local originalDisenchant = tip.AddDisenchantTip
+	if originalDisenchant then
+		tip.AddDisenchantTip = function(tooltipFrame, ...)
+			local _, _, itemID = TooltipUtil.GetDisplayedItem(tooltipFrame)
+			if not (itemID and DisenchantText(itemID)) then
+				return originalDisenchant(tooltipFrame, ...)
+			end
+		end
 	end
 	tookOver = true
 end
 
--- Lines for an item: its auction price, the newer of the scan's and what was seen, against
--- its usual one, unless Tradewinds' own window shows the tooltip or Auctionator's line
--- shows it. Or nothing to add.
+-- Lines for an item, unless Tradewinds' own window shows the tooltip or Auctionator's line
+-- shows them: its auction price, the newer of the scan's and what was seen, against its
+-- usual one; then, when switched on, what disenchanting it gives. Or nothing to add.
 function Tooltip:ItemLines(itemID, inWindow)
 	local lines = {}
-	local price = not inWindow and not AuctionatorShowsPrices() and self:Latest(itemID)
+	if inWindow or AuctionatorShowsPrices() then
+		return lines
+	end
+	local price = ns.db.options.itemTooltip and self:Latest(itemID)
 	if price then
 		lines[#lines + 1] = { "Auction", PriceText(itemID, price) }
+	end
+	local disenchant = DisenchantText(itemID)
+	if disenchant then
+		lines[#lines + 1] = { "Disenchant", disenchant }
 	end
 	return lines
 end
 
 local function AddItemLines(tooltip, data)
-	if not ns.db or not ns.db.options.itemTooltip or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
+	if not ns.db or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
 		return
 	end
 	local itemID = data and data.id
@@ -277,7 +321,7 @@ local function AddItemLines(tooltip, data)
 		return
 	end
 	for _, line in ipairs(Tooltip:ItemLines(itemID, ns.UI.inWindow)) do
-		tooltip:AddDoubleLine(NORMAL_FONT_COLOR:WrapTextInColorCode(line[1]), HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(line[2]))
+		AddLine(tooltip, line[1], line[2])
 	end
 end
 

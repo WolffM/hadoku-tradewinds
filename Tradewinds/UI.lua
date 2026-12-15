@@ -888,6 +888,7 @@ local function BuildOptionsMenu(_, root)
 	root:CreateDivider()
 	root:CreateTitle("Outside this window")
 	Checkbox("Prices in item tooltips", "itemTooltip")
+	Checkbox("Disenchant value in item tooltips", "disenchantTooltip")
 	Checkbox("Warn before overpaying", "buyWarning")
 
 	root:CreateDivider()
@@ -1580,6 +1581,9 @@ local function BuildSettings(panel, withOpen)
 	end)
 	Switch("minimapButton", "Show a minimap button", function(shown)
 		ns.MinimapButton:SetShown(shown)
+	end)
+	Switch("disenchantTooltip", "Show what disenchanting gives in item tooltips", function(shown)
+		ns.db.options.disenchantTooltip = shown
 	end)
 	return switches
 end

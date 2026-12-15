@@ -814,8 +814,10 @@ local function ShoppingString(term)
 	return query .. ";;;;;;;;;;;#;;" .. tostring(term.quantity ~= 0 and term.quantity or "")
 end
 -- With withTooltips, its tooltips too: Stub.auctionatorTooltips switches its auction line,
--- which shows Stub.auctionatorPrices[item id], times Stub.auctionatorCount with shift.
+-- which shows Stub.auctionatorPrices[item id], times Stub.auctionatorCount with shift;
+-- Stub.auctionatorEnchantTooltips its disenchant line, Stub.auctionatorDisenchant[item id].
 Stub.auctionatorTooltips, Stub.auctionatorPrices = true, {}
+Stub.auctionatorEnchantTooltips, Stub.auctionatorDisenchant = false, {}
 function Stub.UseAuctionator(withTooltips)
 	local Auctionator
 	Auctionator = { API = { v1 = {
@@ -835,13 +837,20 @@ function Stub.UseAuctionator(withTooltips)
 			Stub.auctionatorSearch = searched
 		end,
 	} },
-		Config = { Options = { AUCTION_TOOLTIPS = "auction_tooltips" },
-			Get = function(option) return option == "auction_tooltips" and Stub.auctionatorTooltips end },
+		Config = { Options = { AUCTION_TOOLTIPS = "auction_tooltips", ENCHANT_TOOLTIPS = "enchant_tooltips" },
+			Get = function(option)
+				if option == "enchant_tooltips" then return Stub.auctionatorEnchantTooltips end
+				return option == "auction_tooltips" and Stub.auctionatorTooltips
+			end },
 		Locales = { Apply = function(key) return key == "AUCTION" and "Auction" or key end },
 		Tooltip = {
 			AddAuctionTip = function(tooltipFrame, auctionPrice, countString, cannotAuction)
 				if cannotAuction or not Stub.auctionatorTooltips then return end
 				tooltipFrame:AddDoubleLine("Auction" .. countString, auctionPrice and ("Auctionator " .. auctionPrice) or "Unknown")
+			end,
+			AddDisenchantTip = function(tooltipFrame, disenchantPrice, countString)
+				if not Stub.auctionatorEnchantTooltips or not disenchantPrice then return end
+				tooltipFrame:AddDoubleLine("Disenchant" .. countString, "Auctionator " .. disenchantPrice)
 			end,
 		},
 	}
@@ -850,6 +859,7 @@ function Stub.UseAuctionator(withTooltips)
 		G.TooltipDataProcessor.AddTooltipPostCall(0, function(tooltip, data)
 			local count, price = Stub.auctionatorCount, Stub.auctionatorPrices[data.id]
 			Auctionator.Tooltip.AddAuctionTip(tooltip, price and price * (count or 1), count and (" x" .. count) or "", false)
+			Auctionator.Tooltip.AddDisenchantTip(tooltip, Stub.auctionatorDisenchant[data.id], count and (" x" .. count) or "")
 		end)
 	end
 	rawset(_G, "Auctionator", Auctionator)

@@ -692,6 +692,16 @@ takes over Auctionator's own "Auction" line, so only one shows; items Tradewinds
 has no price for keep Auctionator's. Without it, or with that line switched off
 in Auctionator, Tradewinds adds an "Auction" line of its own, which its window leaves out.
 
+**Disenchant line.** Switch it on under Options > AddOns ("Show what disenchanting
+gives in item tooltips") or the crafting tab's Options. Gear that can be
+disenchanted then gets a "Disenchant" line right under "Auction": what disenchanting
+one gives, "1g 20s +35s", counted as the [Disenchant](#disenchanting) tab counts
+it. The second amount is how much more (green) or less (red) that is than selling
+it in your faction's house after the cut, or to a vendor if one pays more; it is
+left out when neither has a price. Blackwater's sale is the Disenchant tab's.
+With Auctionator, the line stands in for Auctionator's own Disenchant line
+wherever Tradewinds can price one. It is off until switched on.
+
 What you see at the auction house is noted as you search, and every tab prices
 with it, not only tooltips. A commodity search lists every unit, so its price is
 worked out as the scans do: the average of the cheapest 15% of units. A browse
@@ -815,6 +825,9 @@ what one brings. Under **Options**: the buy price, only gear with a gain, and
 only what your character's Enchanting can disenchant. The bottom line shows
 that skill. Right-click a row of gear to buy and it goes on the
 shopping list.
+
+Item tooltips can carry the same sum, against selling the one you point at: see
+[the Disenchant line](#item-tooltips-and-the-auction-house).
 
 Until the updater has an item's level from a scan, the tab asks the game, and an
 empty list says how many items it is still reading.
