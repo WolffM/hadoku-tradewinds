@@ -15,7 +15,8 @@ What changed for players, newest first. The full guide is at
 - **Gathering**: click the map to put the waypoint on the stop nearest your click (a row's
   click still takes its richest); the stop it is on shows white, and a row that can take
   no waypoint says why.
-- **Gathering**'s **Yours/hour** sits beside Per hour as the same kind of figure; its tooltip
+- **Gathering**'s columns are named shorter (**Gold/h**, **Usual**, **Yours/h**) so the zone's
+  name has room. **Yours/h** sits beside Gold/h as the same kind of figure; its tooltip
   has what your loops gathered there, its gold and the minutes.
 
 ## v3.6.0

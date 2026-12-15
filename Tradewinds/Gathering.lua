@@ -27,10 +27,10 @@ local CELL = 25 -- per mille of a zone's map, as Sources.lua sums the nodes
 -- The ways of gathering: the profession, the spells whose casts gather (any rank; the game's
 -- names of the first, as the client names them), and how long one visit takes, in seconds.
 local KINDS = {
-	herb = { label = "Herbalism", profession = "herbalism", spells = { 2366, 2368, 3570, 11993 }, visit = 4 },
-	ore = { label = "Mining", profession = "mining", spells = { 2575, 2576, 3564, 10248 }, visit = 9 },
-	skin = { label = "Skinning", profession = "skinning", spells = { 8613, 8617, 8618, 10768 }, visit = 40 },
-	fish = { label = "Fishing", profession = "fishing", spells = { 7620, 7731, 7732, 18248 }, visit = 15 },
+	herb = { label = "Herbalism", short = "Herbs", profession = "herbalism", spells = { 2366, 2368, 3570, 11993 }, visit = 4 },
+	ore = { label = "Mining", short = "Ore", profession = "mining", spells = { 2575, 2576, 3564, 10248 }, visit = 9 },
+	skin = { label = "Skinning", short = "Skins", profession = "skinning", spells = { 8613, 8617, 8618, 10768 }, visit = 40 },
+	fish = { label = "Fishing", short = "Fish", profession = "fishing", spells = { 7620, 7731, 7732, 18248 }, visit = 15 },
 }
 local KIND_ORDER = { "herb", "ore", "skin", "fish" }
 -- Yards a second, on foot and on a classic mount (60% faster, from level 40).
@@ -1049,17 +1049,17 @@ local search = ""
 
 local COLUMNS = {
 	{ key = "name", label = "Zone", width = 110, left = true },
-	{ key = "kindLabel", label = "Way", width = 62 },
-	{ key = "low", label = "Level", width = 46, tip = "The zone's levels." },
-	{ key = "perHour", label = "Per hour", width = 60,
+	{ key = "kindLabel", label = "Way", width = 40 },
+	{ key = "low", label = "Level", width = 42, tip = "The zone's levels." },
+	{ key = "perHour", label = "Gold/h", width = 50,
 		tip = "Estimate: a lap of the route (5 min at least), 4s a herb, 9s a vein, 40s a skin, 15s a cast." },
-	{ key = "vsUsual", label = "vs Usual", width = 56, tip = "Its loot now against usual. Above 0: squeezed." },
-	{ key = "yours", label = "Yours/hour", width = 64, tip = "An hour of your loops here, at today's prices." },
+	{ key = "vsUsual", label = "Usual", width = 46, tip = "Its loot now against usual. Above 0: squeezed." },
+	{ key = "yours", label = "Yours/h", width = 50, tip = "An hour of your loops here, at today's prices." },
 }
 
 local function FillRow(cells, entry)
 	cells[1]:SetText(entry.name)
-	cells[2]:SetText(entry.kindLabel)
+	cells[2]:SetText(KINDS[entry.kind].short)
 	cells[3]:SetText(entry.low and (entry.low == entry.high and tostring(entry.low) or ("%d-%d"):format(entry.low, entry.high)) or DASH)
 	cells[4]:SetText(ShortMoney(entry.perHour))
 	cells[5]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual) or DASH)
@@ -1232,7 +1232,7 @@ local function Build(frame)
 	end)
 	loopButton:SetScript("OnEnter", function(self)
 		W.ShowTip(self, "Loop", "While a loop runs, what each node, skinning or catch gives is noted, with where."
-			.. " Yours/hour, and a node's price once seen 10 times, come from it.")
+			.. " Yours/h, and a node's price once seen 10 times, come from it.")
 	end)
 	loopButton:SetScript("OnLeave", GameTooltip_Hide)
 	UpdateLoopButton()

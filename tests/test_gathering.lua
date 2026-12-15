@@ -193,7 +193,7 @@ for index, entry in ipairs(box.provider.list) do kinds[index] = entry.kind end
 -- My level & skill is ticked to begin with: no ore. By the hour: skinning; fishing, 20,520;
 -- herbs, two Patches at 513, 1026 a lap of 300 seconds: 12,312.
 eq(table.concat(kinds, " "), "skin fish herb", "the rows by their hour")
-eq(box.rows[1].cells[2].text .. " " .. box.rows[1].cells[3].text, "Skinning 20-30", "the way and the zone's levels")
+eq(box.rows[1].cells[2].text .. " " .. box.rows[1].cells[3].text, "Skins 20-30", "the way and the zone's levels")
 local title
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("Zone Z1433 · ", 1, true) then title = frame end
