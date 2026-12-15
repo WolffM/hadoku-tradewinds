@@ -53,24 +53,32 @@ eq(herb.skill, 1, "the best node, the Patches, asks skill 1")
 -- Herb A now 171 against its usual 190, the only item with a usual price: 10% under.
 eq(herb.vsUsual, -0.1, "its loot 10% under usual")
 eq(herb.top, "Herb A, Oil O", "Herb A first, then Oil O")
--- The route: the zone is 1200 by 800 yards; the corners A (120, 80), B (1080, 80), C (1080,
--- 720), D (120, 720) yards and the middle E (600, 400), half a Bloom. The zone's grid marks
--- ground nowhere between A and D, down the west edge, and no leg is over 1000 yards, so none
--- goes corner to corner (1153.8). Level 60 rides 11.2 yards a second; a lap is 5 minutes at
--- least. Grown from A, the richest and westmost: B there and back, 1920 yards, a lap of 300 s,
--- 684 x 12 = 8208 an hour; E, 6498. Then E between A and B, 576.9 x 2 - 960 = 193.8 more:
--- 883.5 a lap of 300 s, 10,602. Then C between E and B, 640 more: 1225.5, 14,706. Then D
--- between E and C, 960 more: 3713.8 yards, 331.6 s riding and 4.5 nodes at 4 s: 349.6 s for
--- 1567.5, 16,141.
+-- The route: the zone is 1200 by 800 yards, its grid's cells 20 yards a side, a step aslant
+-- 28.28. The corners A (cell 6 across, 4 down), B (54, 4), C (54, 36), D (6, 36) and the
+-- middle E (30, 20), half a Bloom. The ground is open but for a ridge under row 20 from the
+-- west edge to column 25. Over the ground A-B and C-D are 48 cells, 960 yards; B-C 32, 640;
+-- E to each corner 16 aslant and 8 straight, 612.5. A-D goes round the ridge's end: 16 aslant
+-- and 4 straight, one down, 15 aslant and 5 back, 1076.8, past the 1000 a leg may be, as corner
+-- to corner is (1225.1). Level 60 rides 11.2 yards a second; a lap is 5 minutes at least.
+-- Grown from A, the richest, westmost and northmost. B there and back: 1920 yards, a lap of
+-- 300 s, 684 x 12 = 8208 an hour, its 342 for 175.4 s of its own; E gives 199.5 for 111.4 s,
+-- less. Then E between A and B, 612.5 x 2 - 960 = 265.1 more: 883.5 a lap, 10,602. Then C
+-- between E and B, 640 more: 1225.5, 14,706. Then D between E and C, 960 more: 3785.1 yards,
+-- 338 s riding and 4.5 nodes at 4 s: 356 s for 1567.5, 15,853.
 local route = {}
 for index, stop in ipairs(herb.route) do route[index] = stop.x .. "," .. stop.y end
 eq(table.concat(route, " "), "100,100 500,500 100,900 900,900 900,100",
-	"from the richest, westmost corner, through the middle and round; not up the west edge")
-local length = 960 + 640 + 960 + 2 * math.sqrt(480 ^ 2 + 320 ^ 2)
-eq(herb.length, length, "3713.8 yards a lap")
+	"from the richest, westmost corner, through the middle and round; not over the ridge")
+local length = 960 + 640 + 960 + 2 * (16 * math.sqrt(800) + 160)
+eq(("%.3f"):format(herb.length), ("%.3f"):format(length), "3785.1 yards a lap")
+-- Round the ridge's end from (6, 16) to (6, 24): 4 aslant and 16 straight to (26, 20), one
+-- down, 3 aslant and 17 back: 878 yards, a way with turns in it.
+local yards, way = Gathering.Way(Tradewinds_Sources.gathering.places[1433].walk, { 1200, 800 }, { x = 100, y = 410 }, { x = 100, y = 610 })
+eq(("%.2f %s"):format(yards, tostring(#way > 2)), ("%.2f true"):format(7 * math.sqrt(800) + 34 * 20), "round the ridge's end: 878 yards")
+length = herb.length
 local lap = length / 11.2 + 18
-eq(herb.lap, lap, "331.6 seconds riding and 18 gathering")
-eq(herb.perHour, 1567.5 / lap * 3600, "an hour: 10.3 laps of 1567.5")
+eq(herb.lap, lap, "338 seconds riding and 18 gathering")
+eq(herb.perHour, 1567.5 / lap * 3600, "an hour: 10.1 laps of 1567.5")
 -- Two Copper Veins at one spot, 3 x 85.5 each: a lap of 18 seconds waits for the five
 -- minutes a node takes to come back.
 local ore = Place(entries, "ore")

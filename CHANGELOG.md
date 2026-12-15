@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering** routes follow the game's own terrain: legs go round mountains and deep
+  water instead of through them, and are drawn that way. Nodes in caves and mines (most
+  Ghost Mushrooms, many veins) no longer count in a route or its hour; the tooltip says
+  how many a zone has.
 - **Gathering**: click the map to put the waypoint on the stop nearest your click (a row's
   click still takes its richest); the stop it is on shows white, and a row that can take
   no waypoint says why.

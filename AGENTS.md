@@ -322,10 +322,15 @@ agent needs that those do not say.
   its tiles, with every overlay of the game's `WorldMapOverlay` tables over them, explored or
   not, as `MapExplorationDataProvider.lua` lays them. A zone's levels are its loot-dropping
   foes' (10th to 90th percentile): `C_Map.GetMapLevels` gave Winterspring to a level 44 in
-  the game on 2026-12-14. A route's legs go only over cells of the walk grid (anything of
-  classic-db standing there, a cell around it filled) and are no longer than 1,000 yards: the
-  user saw legs over mountains and across zones. The grid is a guess at the ground, unseen
-  against it. While a lap is under the respawn a stop is free, so the nearest-paying is added
+  the game on 2026-12-14. A route's legs are walked over a 60 x 40 grid of the zone made from the game's own terrain
+  (`tools/terrain.py`: heights and water of the ADTs, read from a local install through CascLib;
+  two cells join where the slope is under 50 degrees and the water under 3 yards) and are no
+  longer than 1,000 yards. A spawn more than 4 yards under the ground is in a cave and left out:
+  on 2026-12-15 the user ran Desolace's top route and found its Ghost Mushrooms underground, and
+  legs over mountains (a grid of where classic-db had anything standing, before). Classic-db's
+  surface herbs sit within 0.1 yards of Forever's ground. Bridges, buildings and tunnels are not
+  ground. namigator reads MPQ only, not this client. Only the grid and the cave counts ship,
+  never heights. While a lap is under the respawn a stop is free, so the nearest-paying is added
   first: the user saw Swamp of Sorrows' route cross the zone for two nodes (2026-12-15). Row icons are the zone's "Explore" achievement's, which Forever's table has.
   All of it checked against the client's interface code and the stub only. The user
   chose (2026-12-14) that loops run only when started by hand.

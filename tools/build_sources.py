@@ -695,7 +695,7 @@ CONTINENTS = (0, 1)  # Eastern Kingdoms and Kalimdor: the world maps zones are d
 CELL = 25            # per mille of a zone's map: the cells nodes are summed in, about 80 yards
 RESPAWN = 300        # seconds: most nodes are up again this long after they are taken
 NEIGHBOUR = 300      # yards: a node with no zone of its own takes that of the nearest within this
-WALK_GRID = 50       # cells across and down a zone's map in which where one can go is marked
+WALK = (60, 40)      # cells across and down a zone's map in which where one can go is marked
 CRITTER = 8          # creature type: rabbits and the like, at level 1 everywhere
 CONTINENT_MAPS = {0: "Eastern Kingdoms", 1: "Kalimdor"}
 
@@ -759,47 +759,6 @@ class Zones:
         return round(y1 - y0), round(x1 - x0)
 
 
-def walk_grids(dump, zones, ui_maps):
-    """Where in each zone one can go, by what stands there: creature and object spawns and
-    the paths creatures walk, on a grid of WALK_GRID cells across and down its map, a cell's
-    neighbours filled too so a stray gap does not part a valley. Mountains and sea stay empty.
-    One row of hexadecimal digits a grid row, a bit a cell, the first cell the highest bit."""
-    on_map, spawned = {}, {}
-    points = []
-    for r in sql_rows(dump, "creature"):
-        place = int(r["map"])
-        on_map[r["guid"]] = place
-        spawned.setdefault(r["id"], place)
-        points.append((place, float(r["position_x"]), float(r["position_y"])))
-    for r in sql_rows(dump, "gameobject"):
-        points.append((int(r["map"]), float(r["position_x"]), float(r["position_y"])))
-    for r in sql_rows(dump, "creature_movement"):
-        if r["Id"] in on_map:
-            points.append((on_map[r["Id"]], float(r["PositionX"]), float(r["PositionY"])))
-    for r in sql_rows(dump, "creature_movement_template"):
-        if r["Entry"] in spawned:
-            points.append((spawned[r["Entry"]], float(r["PositionX"]), float(r["PositionY"])))
-    grids = {}
-    for zone in ui_maps:
-        place = zones.rects[zone][0]
-        filled = set()
-        for where, x, y in points:
-            if where == place:
-                mx, my = zones.map_point(zone, x, y)
-                if 0 <= mx < 1000 and 0 <= my < 1000:
-                    filled.add((mx * WALK_GRID // 1000, my * WALK_GRID // 1000))
-        grown = {(cx + dx, cy + dy) for cx, cy in filled for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-        digits = (WALK_GRID + 3) // 4
-        rows = []
-        for cy in range(WALK_GRID):
-            bits = 0
-            for cx in range(digits * 4):
-                bits = bits * 2 + (1 if (cx, cy) in grown and cx < WALK_GRID else 0)
-            rows.append(f"{bits:0{digits}x}")
-        grids[zone] = "".join(rows)
-    return grids
-
-
 def zone_levels(dump, near):
     """The levels of each zone's foes: the 10th and 90th percentile of the creatures that
     drop loot there, critters and those with a service (vendors, guards' masters) left out."""
@@ -842,13 +801,16 @@ def map_overlays(art_of_map, overlays, tiles):
     return out
 
 
-def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievements=()):
+def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, achievements=()):
     """Where herbs, ore, fish and skins are, from the classic world database: {
       nodes = {name: {kind, skill, loot = [[item, units a visit]], respawn (seconds, when not 300)}},
       places = {ui map: {size = [w, h], herb|ore = {node name: "x,y,n;..."},
                 fish = {skill, loot}, skin = [[skill, spawns, loot]], levels = [low, high],
-                walk = the walk grid, icon = its Explore achievement's file id,
-                overlays = [[x, y, w, h, files]]}} }.
+                caves = {herb|ore: nodes up under the ground, a hundredfold},
+                walk = where one can go (terrain.walk_grid), icon = its Explore achievement's
+                file id, overlays = [[x, y, w, h, files]]}} }.
+    terrains is the game's ground by continent (terrain.Terrain): a node under it is in a
+    cave, counted in caves and left out of the cells.
     A node's spawns count by how many of its pool are up at once, in cells of its zone's map
     (x, y the cell's middle per mille, n nodes up there a hundredfold). A vein mined three
     times counts three loots. Fish are a cast's catch; skins one creature's."""
@@ -920,6 +882,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievement
             continue
         respawns.setdefault(name, []).append(int(r["spawntimesecsmin"] or RESPAWN))
         x, y, guid = float(r["position_x"]), float(r["position_y"]), int(r["guid"])
+        cave = terrains[place].in_cave(x, y, float(r["position_z"]))
         up, texts = 1.0, []
         pooled = member.get(guid) or by_template.get(int(r["id"]))
         if pooled:
@@ -930,7 +893,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievement
                 up *= share_up(parent[0], parent[1])
             texts = [text, pool_text.get(pool), pool_text.get(parent and parent[0])]
         zone = zones.named(texts, place, x, y)
-        spawns.append([name, place, x, y, up, zone])
+        spawns.append([name, place, x, y, up, zone, cave])
         if zone:
             labelled.setdefault((place, int(x // NEIGHBOUR), int(y // NEIGHBOUR)), []).append((x, y, zone))
 
@@ -944,10 +907,13 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievement
                         best = (d, zone)
         return best[1] if best else zones.nearest_middle(place, x, y)
 
-    places, cells = {}, {}
-    for name, place, x, y, up, zone in spawns:
+    places, cells, caves = {}, {}, {}
+    for name, place, x, y, up, zone, cave in spawns:
         zone = zone or near(place, x, y)
         if not zone:
+            continue
+        if cave:
+            caves[(zone, nodes[name]["kind"])] = caves.get((zone, nodes[name]["kind"]), 0) + up
             continue
         mx, my = zones.map_point(zone, x, y)
         key = (zone, nodes[name]["kind"], name, mx // CELL, my // CELL)
@@ -1006,7 +972,6 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievement
             nodes[name]["respawn"] = middle
     # Each zone's foes' levels, where one can go, its icon and its map's overlays.
     levels = zone_levels(dump, near)
-    walks = walk_grids(dump, zones, places)
     icons = {}
     for r in achievements:
         title = r["Title_lang"]
@@ -1015,7 +980,10 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, art=None, achievement
     overlays = map_overlays(*art) if art else {}
     for zone, place in places.items():
         place["size"] = list(zones.size(zone))
-        place["walk"] = walks[zone]
+        place["walk"] = terrains[zones.rects[zone][0]].walk_grid(zones.rects[zone][1:], *WALK)
+        for kind in ("herb", "ore"):
+            if caves.get((zone, kind), 0) >= 0.005:
+                place.setdefault("caves", {})[kind] = round(caves[(zone, kind)] * 100)
         if zone in levels:
             place["levels"] = levels[zone]
         key = re.sub(r"[^a-z]", "", zones.names[zone].lower())
@@ -1146,10 +1114,16 @@ def main():
     dump, found_commit = fetch_classic_db(cache_dir)
     reagents = {item for recipe in recipes for item, _count in recipe["reagents"]}
     found = found_levels(dump, reagents)
+    terrain_dir = cache_dir / "terrain" / builds["forever"]
+    if not (terrain_dir / "map0.npz").exists():
+        sys.exit(f"no terrain in {terrain_dir}: build tools/casc_extract.cpp and run "
+                 "tools/terrain.py <game folder> <extractor> (see its top)")
+    import terrain
     gathering = gathering_of(dump, wago_table(cache_dir, "UiMap", builds["forever"]),
                              wago_table(cache_dir, "UiMapAssignment", builds["forever"]),
                              wago_table(cache_dir, "AreaTable", builds["forever"]),
                              wago_table(cache_dir, "Lock", builds["forever"]),
+                             {place: terrain.Terrain(terrain_dir / f"map{place}.npz") for place in CONTINENTS},
                              ({int(r["UiMapID"]): int(r["UiMapArtID"])
                                for r in wago_table(cache_dir, "UiMapXMapArt", builds["forever"])},
                               wago_table(cache_dir, "WorldMapOverlay", builds["forever"]),

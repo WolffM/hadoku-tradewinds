@@ -868,9 +868,11 @@ The route is grown from the zone's richest spot: each step adds the spot, at the
 place in the loop, that most raises what an hour gives, and it stops when none
 does, or at thirty. While a lap is shorter than the five minutes a node takes to
 come back, a further stop costs nothing, so the near ones are taken before a
-richer one far off. A leg goes only where something of the classic world stands
-(creatures, the paths they walk, objects), so not over mountains or sea, and is
-no longer than 1,000 yards, so a route is one loop of spots near each other. The
+richer one far off. A leg follows the ground of the game's own terrain: not up a slope too steep to
+walk nor through water deep enough to swim, and no longer than 1,000 yards of
+riding, so a route is one loop of spots near each other, drawn bending round
+what is in the way. A node under the ground, in a cave or a mine, is left out of
+the route and the hour; the row's tooltip says how many there are. The
 map beside the list draws it, the whole map shown whether you have explored it or
 not, and the arrows over the map flip through the five best rows. Each row has its
 zone's Explore achievement icon. Click a row to show it there
@@ -897,7 +899,9 @@ not counted.
 What it does not do: where things are is the classic world, from cmangos'
 classic-db: Forever's own zones (Riverglades, Hyjal, Zephras Isle) are not in it,
 and nodes it moved are where they were. The nodes up at once are that database's,
-with nobody else gathering, so the hour is what an empty world gives. Whether the
+with nobody else gathering, so the hour is what an empty world gives, and the
+richest herbs are the ones others are after too. The ground knows slopes and
+water but no bridge, building or tunnel, so a way over one is not found. Whether the
 spells, loot and map position it reads in the game work as the client's code
 says is not yet seen.
 

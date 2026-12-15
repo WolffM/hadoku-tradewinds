@@ -313,53 +313,191 @@ local function Distance(a, b, size)
 	return math.sqrt(dx * dx + dy * dy)
 end
 
-local function TourLength(stops, size)
-	local length = 0
-	for index = 1, #stops do
-		length = length + Distance(stops[index], stops[index % #stops + 1], size)
-	end
-	return length
-end
-
--- Where one can go in a zone: Sources.lua's grid of WALK cells across and down its map,
--- marked where anything stands in the classic world, a row of hex digits a grid row.
-local WALK = 50
-local walkGrids = {}
-local function WalkGrid(text)
+-- Where one can go in a zone: Sources.lua's grid of WALK_ACROSS x WALK_DOWN cells over its map,
+-- made from the game's own terrain, a hex digit a cell: 1 when its ground joins the cell's east
+-- of it, 2 the cell's south of it. A step aslant needs both ways round its corner. Each cell's
+-- neighbours with the yards to them, read once.
+local WALK_ACROSS, WALK_DOWN = 60, 40
+local grounds = {}
+local function Ground(text, size)
 	if not text then
 		return nil
 	end
-	local grid = walkGrids[text]
-	if not grid then
-		grid = {}
-		local digits = math.ceil(WALK / 4)
-		for row = 0, WALK - 1 do
-			for column = 0, WALK - 1 do
-				local digit = tonumber(text:sub(row * digits + math.floor(column / 4) + 1, row * digits + math.floor(column / 4) + 1), 16) or 0
-				grid[row * WALK + column] = math.floor(digit / 2 ^ (3 - column % 4)) % 2 == 1
+	local ground = grounds[text]
+	if ground then
+		return ground
+	end
+	local east, south = {}, {}
+	for cell = 1, WALK_ACROSS * WALK_DOWN do
+		local digit = tonumber(text:sub(cell, cell), 16) or 0
+		east[cell], south[cell] = digit % 2 == 1, digit >= 2
+	end
+	local wide, tall = size[1] / WALK_ACROSS, size[2] / WALK_DOWN
+	local aslant = math.sqrt(wide * wide + tall * tall)
+	local near = {}
+	for cell = 1, WALK_ACROSS * WALK_DOWN do
+		local column, row = (cell - 1) % WALK_ACROSS, math.floor((cell - 1) / WALK_ACROSS)
+		local list = {}
+		local function Add(joined, other, cost)
+			if joined then
+				list[#list + 1], list[#list + 2] = other, cost
 			end
 		end
-		walkGrids[text] = grid
+		local toEast, toWest = column < WALK_ACROSS - 1 and east[cell], column > 0 and east[cell - 1]
+		local toSouth, toNorth = row < WALK_DOWN - 1 and south[cell], row > 0 and south[cell - WALK_ACROSS]
+		Add(toEast, cell + 1, wide)
+		Add(toWest, cell - 1, wide)
+		Add(toSouth, cell + WALK_ACROSS, tall)
+		Add(toNorth, cell - WALK_ACROSS, tall)
+		Add(toEast and toSouth and south[cell + 1] and east[cell + WALK_ACROSS], cell + WALK_ACROSS + 1, aslant)
+		Add(toWest and toSouth and south[cell - 1] and east[cell + WALK_ACROSS - 1], cell + WALK_ACROSS - 1, aslant)
+		Add(toEast and toNorth and south[cell - WALK_ACROSS + 1] and east[cell - WALK_ACROSS], cell - WALK_ACROSS + 1, aslant)
+		Add(toWest and toNorth and south[cell - WALK_ACROSS - 1] and east[cell - WALK_ACROSS - 1], cell - WALK_ACROSS - 1, aslant)
+		near[cell] = list
 	end
-	return grid
+	ground = { near = near, reach = {} }
+	grounds[text] = ground
+	return ground
 end
 
--- Whether the straight way between two spots goes only where one can go, looked at every
--- half a cell; with no grid, it does.
-local function Clear(grid, a, b)
-	if not grid then
-		return true
+local function CellOf(stop)
+	return math.floor(math.min(999, stop.y) * WALK_DOWN / 1000) * WALK_ACROSS
+		+ math.floor(math.min(999, stop.x) * WALK_ACROSS / 1000) + 1
+end
+
+-- The yards over the ground from a cell to every cell within MAX_LEG of it, and the cell each
+-- is come to from: { yards = { [cell] = yards }, from = { [cell] = cell } }, kept.
+local function Reach(ground, start)
+	local reach = ground.reach[start]
+	if reach then
+		return reach
 	end
-	local steps = math.ceil(math.max(math.abs(b.x - a.x), math.abs(b.y - a.y)) * WALK / 1000 * 2) + 1
-	for step = 0, steps do
-		local x, y = a.x + (b.x - a.x) * step / steps, a.y + (b.y - a.y) * step / steps
-		local column = math.min(WALK - 1, math.max(0, math.floor(x * WALK / 1000)))
-		local row = math.min(WALK - 1, math.max(0, math.floor(y * WALK / 1000)))
-		if not grid[row * WALK + column] then
-			return false
+	local yards, from, done = { [start] = 0 }, {}, {}
+	local heapCost, heapCell, size = { 0 }, { start }, 1
+	while size > 0 do
+		local cost, cell = heapCost[1], heapCell[1]
+		local lastCost, lastCell = heapCost[size], heapCell[size]
+		size = size - 1
+		local at = 1
+		while true do
+			local child = at * 2
+			if child > size then
+				break
+			end
+			if child < size and heapCost[child + 1] < heapCost[child] then
+				child = child + 1
+			end
+			if heapCost[child] >= lastCost then
+				break
+			end
+			heapCost[at], heapCell[at] = heapCost[child], heapCell[child]
+			at = child
+		end
+		heapCost[at], heapCell[at] = lastCost, lastCell
+		if not done[cell] then
+			done[cell] = true
+			local list = ground.near[cell]
+			for index = 1, #list, 2 do
+				local other, further = list[index], cost + list[index + 1]
+				if further <= MAX_LEG and further < (yards[other] or math.huge) then
+					yards[other], from[other] = further, cell
+					size = size + 1
+					at = size
+					while at > 1 and heapCost[math.floor(at / 2)] > further do
+						local parent = math.floor(at / 2)
+						heapCost[at], heapCell[at] = heapCost[parent], heapCell[parent]
+						at = parent
+					end
+					heapCost[at], heapCell[at] = further, other
+				end
+			end
+		end
+	end
+	reach = { yards = yards, from = from }
+	ground.reach[start] = reach
+	return reach
+end
+
+-- The yards from one spot to another over the ground, nil when there is no way of MAX_LEG or
+-- less; two spots of one cell, and any two with no ground known, are a straight line apart.
+local function Walk(ground, size, a, b)
+	local cellA, cellB = CellOf(a), CellOf(b)
+	if not ground or cellA == cellB then
+		local straight = Distance(a, b, size)
+		return straight <= MAX_LEG and straight or nil
+	end
+	return Reach(ground, cellA).yards[cellB]
+end
+
+-- Whether the straight line between two cells' middles keeps to ground: each cell it comes to
+-- joined to the one before.
+local function Sight(ground, cellA, cellB)
+	local columnA, rowA = (cellA - 1) % WALK_ACROSS, math.floor((cellA - 1) / WALK_ACROSS)
+	local columnB, rowB = (cellB - 1) % WALK_ACROSS, math.floor((cellB - 1) / WALK_ACROSS)
+	local steps = 2 * math.max(math.abs(columnB - columnA), math.abs(rowB - rowA))
+	local last = cellA
+	for step = 1, steps do
+		local cell = math.floor(rowA + (rowB - rowA) * step / steps + 0.5) * WALK_ACROSS
+			+ math.floor(columnA + (columnB - columnA) * step / steps + 0.5) + 1
+		if cell ~= last then
+			local joined, list = false, ground.near[last]
+			for index = 1, #list, 2 do
+				joined = joined or list[index] == cell
+			end
+			if not joined then
+				return false
+			end
+			last = cell
 		end
 	end
 	return true
+end
+
+-- The way from one spot to another as points of the map, per mille: the spots themselves, and
+-- between them the middles of the cells where the way must turn, each the farthest the one
+-- before has a clear line to.
+local function Path(ground, a, b)
+	local points = { { x = a.x, y = a.y } }
+	local cellA, cellB = CellOf(a), CellOf(b)
+	if ground and cellA ~= cellB then
+		local reach = Reach(ground, cellA)
+		local cells, cell = { cellB }, reach.from[cellB]
+		while cell do
+			table.insert(cells, 1, cell)
+			cell = reach.from[cell]
+		end
+		local at = 1
+		while at < #cells do
+			local far = at + 1
+			for index = #cells, at + 2, -1 do
+				if Sight(ground, cells[at], cells[index]) then
+					far = index
+					break
+				end
+			end
+			at = far
+			if at < #cells then
+				points[#points + 1] = { x = ((cells[at] - 1) % WALK_ACROSS + 0.5) * 1000 / WALK_ACROSS,
+					y = (math.floor((cells[at] - 1) / WALK_ACROSS) + 0.5) * 1000 / WALK_DOWN }
+			end
+		end
+	end
+	points[#points + 1] = { x = b.x, y = b.y }
+	return points
+end
+
+-- For the tests: the yards and the way between two spots of a zone's grid.
+function Gathering.Way(walk, size, a, b)
+	local ground = Ground(walk, size)
+	return Walk(ground, size, a, b), Path(ground, a, b)
+end
+
+local function TourLength(stops, size, ground)
+	local length = 0
+	for index = 1, #stops do
+		length = length + (Walk(ground, size, stops[index], stops[index % #stops + 1]) or 0)
+	end
+	return length
 end
 
 -- What a lap of a route gives an hour: each stop's nodes as often as a lap goes round, or,
@@ -383,10 +521,10 @@ local routes = {}
 
 -- A closed route through a zone's spots, grown from the richest: each step adds the spot,
 -- at the place in the loop, that most raises what an hour gives, its two new legs only
--- where one can go and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. While a lap is shorter than the respawn a stop
+-- over the ground (Walk) and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. While a lap is shorter than the respawn a stop
 -- costs nothing, so of those the one whose own time pays best comes first, not the richest far off. stops are the
 -- candidates, richest first, each { x, y, n, parts }. Returns the stops in order.
-function Gathering.Route(stops, size, kind, grid)
+function Gathering.Route(stops, size, kind, ground)
 	if not stops[1] then
 		return {}
 	end
@@ -398,8 +536,8 @@ function Gathering.Route(stops, size, kind, grid)
 			if j < i then
 				distance[i][j], clear[i][j] = distance[j][i], clear[j][i]
 			else
-				distance[i][j] = Distance(stops[i], stops[j], size)
-				clear[i][j] = i == j or (distance[i][j] <= MAX_LEG and Clear(grid, stops[i], stops[j]))
+				local yards = i == j and 0 or Walk(ground, size, stops[i], stops[j])
+				distance[i][j], clear[i][j] = yards or math.huge, yards ~= nil
 			end
 		end
 	end
@@ -527,6 +665,7 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 	for index = #stops, CANDIDATES + 1, -1 do
 		stops[index] = nil
 	end
+	local ground = Ground(walk, size)
 	-- Kept while the spots and what they give stay the same: a route takes a while to grow.
 	local parts = { zone, kind, UnitLevel("player") >= RIDE_LEVEL and "ride" or "run" }
 	for _, stop in ipairs(stops) do
@@ -535,10 +674,10 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 	local key = table.concat(parts, ";")
 	local route = routes[key]
 	if not route then
-		route = Gathering.Route(stops, size, kind, WalkGrid(walk))
+		route = Gathering.Route(stops, size, kind, ground)
 		routes[key] = route
 	end
-	local length = #route > 1 and TourLength(route, size) or 0
+	local length = #route > 1 and TourLength(route, size, ground) or 0
 	local lapNodes = 0
 	for _, stop in ipairs(route) do
 		lapNodes = lapNodes + stop.n
@@ -547,7 +686,7 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 	local perHour = HourOf(route, lap)
 	return {
 		perNode = value / up, perHour = perHour, nodes = up, skill = bestSkill,
-		vsUsual = usualTotal > 0 and usualWeighted / usualTotal or nil, items = items, route = route,
+		vsUsual = usualTotal > 0 and usualWeighted / usualTotal or nil, items = items, route = route, ground = ground,
 		length = length, lap = lap, seenNodes = seenNodes, slow = slow,
 	}
 end
@@ -647,6 +786,7 @@ function Gathering:List(filter)
 						entry.zone, entry.kind, entry.kindLabel = zone, kind, KINDS[kind].label
 						entry.name, entry.low, entry.high = ZoneName(zone), low, high
 						entry.size, entry.icon = place.size, place.icon
+						entry.caves = place.caves and place.caves[kind]
 						local names, ranked = {}, {}
 						for item, worth in pairs(entry.items) do
 							ranked[#ranked + 1] = { item = item, worth = worth }
@@ -778,24 +918,26 @@ local function MapPoint(stop)
 	return stop.x / 1000 * MAP_WIDTH, -stop.y / 1000 * MAP_HEIGHT
 end
 
--- The route on the map: a line from stop to stop, round to the first, and a dot at each,
+-- The route on the map: the way over the ground from stop to stop, round to the first, and a dot at each,
 -- bigger where more nodes are up.
-local function DrawRoute(route)
+local function DrawRoute(entry)
 	for _, mark in ipairs(mapMarks) do
 		mark:Hide()
 	end
-	local count = 0
+	local count, route = 0, entry and entry.route
 	for index, stop in ipairs(route or {}) do
-		local nextStop = route[index % #route + 1]
 		if #route > 1 then
-			count = count + 1
-			local line = Mark(count, "line")
-			line:SetThickness(2)
-			line:SetColorTexture(1, 0.82, 0, 0.9)
-			local x1, y1 = MapPoint(stop)
-			local x2, y2 = MapPoint(nextStop)
-			line:SetStartPoint("TOPLEFT", mapFrame, x1, y1)
-			line:SetEndPoint("TOPLEFT", mapFrame, x2, y2)
+			local points = Path(entry.ground, stop, route[index % #route + 1])
+			for at = 1, #points - 1 do
+				count = count + 1
+				local line = Mark(count, "line")
+				line:SetThickness(2)
+				line:SetColorTexture(1, 0.82, 0, 0.9)
+				local x1, y1 = MapPoint(points[at])
+				local x2, y2 = MapPoint(points[at + 1])
+				line:SetStartPoint("TOPLEFT", mapFrame, x1, y1)
+				line:SetEndPoint("TOPLEFT", mapFrame, x2, y2)
+			end
 		end
 	end
 	for _, stop in ipairs(route or {}) do
@@ -836,7 +978,7 @@ function Gathering:ShowOnMap(entry)
 	end
 	mapTitle:SetText(("%s%s · %s"):format(at and ("%d/%d  "):format(at, #carousel) or "", entry.name, entry.kindLabel))
 	DrawTiles(entry.zone)
-	DrawRoute(entry.route)
+	DrawRoute(entry)
 	if entry.route then
 		mapNote:SetText(("%d stops, %d yards a lap, %d min with gathering"):format(#entry.route, entry.length,
 			math.floor(entry.lap / 60 + 0.5)))
@@ -867,7 +1009,7 @@ function Gathering:Pin(entry, stop)
 	end
 	pinned = stop
 	if entry == shown and mapFrame then
-		DrawRoute(entry.route)
+		DrawRoute(entry)
 	end
 	ns.Print(("waypoint: %s %.1f, %.1f."):format(entry.name, stop.x / 10, stop.y / 10))
 	return true
@@ -942,6 +1084,9 @@ local function ShowTooltip(row, entry)
 		entry.skill and (", skill %d"):format(entry.skill) or ""))
 	if entry.nodes and entry.kind ~= "skin" then
 		Line(("About %.0f nodes up at once (classic world, nobody else gathering)"):format(entry.nodes))
+		if entry.caves then
+			Line(("About %.0f more in caves, not counted"):format(math.max(1, entry.caves / 100)))
+		end
 	end
 	for _, slow in ipairs(entry.slow or {}) do
 		Line(("%s: back %d min after it is taken"):format(slow.name, math.floor(slow.respawn / 60)))
