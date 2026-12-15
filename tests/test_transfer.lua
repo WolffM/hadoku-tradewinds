@@ -34,6 +34,8 @@ Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 local Transfer, options = ns.Transfer, ns.db.options
+-- The sums below are worked on the market value; a new install starts at the lowest buyout.
+options.basis = 1
 
 local function List(filter)
 	local list = Transfer:List({
@@ -113,6 +115,9 @@ eq(List({})[2].profit, 155, "the auction's length changes nothing: its deposit c
 options.duration = 24
 
 -- The page ------------------------------------------------------------------------------
+-- It starts keeping to what sells once a day; the fixture's items sell less, so it is off here.
+eq(options.transfer.sellsDaily, true, "a new install keeps to what sells once a day")
+options.transfer.sellsDaily = false
 SlashCmdList.TRADEWINDS("bw")
 eq(TradewindsFrame.shown, true, "/tw bw opens the window")
 eq(TradewindsFrame.selectedTab, 4, "on the Blackwater tab")
@@ -240,6 +245,7 @@ Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
 TradewindsDB.options.transfer.direction = "any" -- 201 is bought at home, not where the tab starts
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local waiting = reloaded.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })[1]
 eq(waiting.waiting, false, "an item whose vendor price is loading is not waited for")
 eq(waiting.profit, 155, "and its profit is all there")
@@ -279,6 +285,7 @@ TradewindsDB = { options = { transfer = { direction = "away", profitable = true,
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 options = third.db.options
 eq(options.transfer.unlisted, true, "an option that is new to a saved set starts at its default")
 eq(options.transfer.direction, "away", "and leaves the saved ones alone")
@@ -402,6 +409,7 @@ TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local counted = fourth.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })
 fourth.Market:Sort(counted, "total", true)
 local function Counted(entry)

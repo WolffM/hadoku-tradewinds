@@ -5,6 +5,11 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **New installs** start with settings that suit trading better: prices at the lowest buyout,
+  what a buyer pays now, in place of the market value; the minimap button shown; Blackwater
+  keeping to items that sell at least once a day; Speculation listing any reagent crafters can
+  pay more for, not only those with room to double; and Advance crafting with your own mats.
+  Settings you have already chosen stay as they are.
 - **Advance**: the three ways of counting back what crafts make are ticks beside To now,
   **Auction**, **Vendor** and **Disenchant**, in place of Options. **Use holdings**,
   **Your mats** and **Shop all** moved to a row at the bottom, and Your mats waits for Use

@@ -1,4 +1,4 @@
--- The minimap button, under plain Lua 5.1: off until ticked, where it sits on the edge,
+-- The minimap button, under plain Lua 5.1: on until unticked, where it sits on the edge,
 -- dragging it round, its clicks, and /tw minimap; and the entry in the minimap's addon list.
 -- Usage: lua tests/test_minimap.lua <addon dir> <fixture dir>
 local addonDir, dataDir = arg[1], arg[2]
@@ -22,7 +22,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 
-eq(rawget(_G, "TradewindsMinimapButton"), nil, "no button until it is asked for")
+eq(TradewindsMinimapButton.shown, true, "a button from the start")
 
 local switch
 for _, frame in ipairs(Stub.frames) do
@@ -30,7 +30,10 @@ for _, frame in ipairs(Stub.frames) do
 end
 eq(switch.Text.text, "Show a minimap button", "the options page has a switch for it")
 switch.scripts.OnShow(switch)
-eq(switch:GetChecked(), false, "unticked at first")
+eq(switch:GetChecked(), true, "ticked at first")
+switch:SetChecked(false)
+switch.scripts.OnClick(switch)
+eq(tostring(TradewindsMinimapButton.shown) .. " " .. tostring(ns.db.options.minimapButton), "false false", "unticked, it goes")
 
 -- The stub's minimap is 140 across, so the button's centre sits 70 + 5 from the map's.
 -- At 225 degrees, the bottom left: 75 * cos(225) = 75 * sin(225) = -53.033.

@@ -3,7 +3,7 @@
 Type `/tw` in game to open the window, or bind a key to it under the game's key
 bindings, in the AddOns section. Tradewinds also has a page under Options ›
 AddOns with a button that opens it, and the credits for its data. A minimap
-button is there too, off until ticked on that page or until `/tw minimap`, which
+button is there too, on until unticked on that page or until `/tw minimap`, which
 switches it on and off: a click opens or closes the window, a right-click opens
 the Options page, and dragging moves it round the minimap's edge. Tradewinds is
 also in the minimap's list of addons, which opens it the same way, button or
@@ -72,8 +72,8 @@ breakdown for that reagent alone, as many as one craft takes, or the recipe item
 
 **Options**, at the top right, chooses:
 
-- the sale price: market value (the average of the cheapest listings), lowest
-  buyout, or median;
+- the sale price: lowest buyout (what a buyer pays now, where it starts), market
+  value (the average of the cheapest listings), or median;
 - the auction length the Deposit column is worked out for, or no deposit;
 - which auction house: your faction's, or Blackwater.
 
@@ -160,7 +160,7 @@ The bottom line gives the whole way's cost and crafts, and its reagents against
 the same crafts at their usual prices: "+17% vs usual" says this is a dear time
 to level, and waiting may pay. A reagent with no usual price counts at today's.
 
-**Use holdings**, at the bottom left, crafts with the mats your characters in this house
+**Use holdings**, at the bottom left and ticked to begin with, crafts with the mats your characters in this house
 and the account bank hold, as last seen (see [Holdings](#holdings)). Each counts
 at what selling it would net: its auction price after the cut, or what a vendor
 pays where nobody lists it. So the plan uses one only where crafting with it
@@ -233,7 +233,7 @@ sell at Blackwater, the other way round (where it starts), or whichever earns
 more. Options holds
 the price basis and auction length it shares with the crafting tab, a filter
 for trades that make a profit, a filter for items that sell at least once a day
-in the house you would sell in, and this tab's own columns.
+in the house you would sell in (on to begin with), and this tab's own columns.
 
 Postage assumes full stacks: one attachment's postage over the item's stack
 size. It is 30c an attachment until you send mail with goods in it, then what
@@ -577,9 +577,9 @@ crafters of every product that can pay it. Herb A in the tests shows it. Batch
 B's crafters can pay 4s 75c a unit but buy 0.4 a day; Oil O's can pay 1s 4c and
 buy 400. The best price is Oil O's, though Batch B pays four times as much a
 unit. A reagent is listed when its best price is at least twice its usual one
-and still finds at least 10 buyers a day. Untick **Only room to double the
-price** under Options to list any reagent crafters can pay more than its usual
-price for. Reagents a vendor sells never run short, so they are never listed.
+and still finds at least 10 buyers a day, when **Only room to double the
+price** is ticked under Options; as it starts, any reagent crafters can pay more
+than its usual price for is listed. Reagents a vendor sells never run short, so they are never listed.
 Each recipe's own figures are under the list when you click a reagent.
 
 **The wave**, under Options, is the early signal: a reagent whose products are spiking now, at

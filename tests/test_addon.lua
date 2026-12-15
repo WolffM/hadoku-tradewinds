@@ -27,6 +27,10 @@ Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 
 local Market, options = ns.Market, ns.db.options
+-- A new install prices at the lowest buyout, what a buyer pays; the sums below are worked on
+-- the market value, the basis they were written for.
+eq(options.basis, 2, "a new install prices at the lowest buyout")
+options.basis = 1
 local function Entry(name, profession)
 	for _, entry in ipairs(Market:List(profession or "alchemy", { search = "" })) do
 		if entry.name == name then
@@ -161,6 +165,7 @@ local fresh = Stub.LoadAddon(addonDir, dataDir)
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1
 potion = nil
 for _, entry in ipairs(fresh.Market:List("alchemy", { search = "" })) do
 	if entry.name == "Potion P" then potion = entry end
@@ -663,6 +668,7 @@ TradewindsDB, TradewindsFrame = { watch = "100h,103ch" }, nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 eq(TradewindsDB.watch, nil, "the old notice list of the price updater is dropped")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1
 Tradewinds_Toggle()
 local box
 for _, frame in ipairs(Stub.frames) do

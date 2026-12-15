@@ -18,7 +18,7 @@ BINDING_HEADER_TRADEWINDS = "Tradewinds"
 BINDING_NAME_TRADEWINDS_TOGGLE = "Show or hide Tradewinds"
 
 local OPTION_DEFAULTS = {
-	basis = 1,              -- 1 market value, 2 lowest buyout, 3 median listing
+	basis = 2,              -- 1 market value, 2 lowest buyout (what a buyer pays), 3 median listing
 	duration = 24,          -- auction length in hours for the deposit; 0 leaves the deposit out
 	craftReagents = true,   -- cost a reagent as crafted when that is cheaper than buying it
 	hideUnpriced = true,
@@ -38,7 +38,7 @@ local OPTION_DEFAULTS = {
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Power-up tab, likewise, or by /tw gear, /tw consumables or /tw powerup
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
-	minimapButton = false,  -- a button on the minimap's edge, likewise, or by /tw minimap
+	minimapButton = true,   -- a button on the minimap's edge, switched off likewise, or by /tw minimap
 	allWays = false,        -- History's summary keeps a way of trading's row with nothing of it in two weeks
 	minimapAngle = 225,     -- where on the edge, in degrees counterclockwise from its right
 }
@@ -47,7 +47,7 @@ local OPTION_DEFAULTS = {
 local TRANSFER_DEFAULTS = {
 	direction = "away", -- any, home (buy in the character's house) or away (buy at Blackwater)
 	profitable = true,
-	sellsDaily = false, -- only what sells at least once a day in the house it is to be sold in
+	sellsDaily = true,  -- only what sells at least once a day in the house it is to be sold in
 	unlisted = true,    -- also what the house it is to be sold in has none of right now
 }
 
@@ -58,7 +58,7 @@ local SPECULATION_DEFAULTS = {
 	wave = false,       -- only reagents of what is spiking now
 	craftable = false,  -- only what a character of the account knows a recipe for
 	busy = true,        -- only what crafters use 100 or more of a day
-	room = true,        -- only what crafters can pay twice the usual price for; else any rise
+	room = false,       -- only what crafters can pay twice the usual price for; else any rise
 	view = "price",     -- which of the tabs at the top: price, volume or yours
 }
 
@@ -93,7 +93,7 @@ local TWINK_DEFAULTS = {
 local ADVANCE_DEFAULTS = {
 	learnedOnly = false, -- only what the character knows
 	buyRecipes = false,  -- also recipes taught by an item not yet learned, counting the item's price
-	useHoldings = false, -- the account's own reagents, at what selling them would net
+	useHoldings = true,  -- the account's own reagents, at what selling them would net
 	holdingsOwnOnly = false, -- of them, only this character's bags and bank
 	recoupAuction = false, -- count what the crafts bring back sold at auction,
 	recoupDisenchant = false, -- disenchanted,
