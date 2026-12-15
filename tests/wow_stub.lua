@@ -145,7 +145,13 @@ function methods:SetTab(tabID, isUserAction)
 	end
 end
 
-function methods:SetupMenu(generator) self.generator = generator end
+-- As the game's DropdownButton: a menu set up on a button that shows is generated at once.
+function methods:SetupMenu(generator)
+	self.generator = generator
+	if self.shown ~= false then
+		self:GenerateMenu()
+	end
+end
 function methods:GenerateMenu()
 	self.menu = NewMenu()
 	self.generator(self, self.menu)

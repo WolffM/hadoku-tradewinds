@@ -498,6 +498,15 @@ function List:SetEntries(entries, resetScroll)
 	self:UpdateHeaders()
 end
 
+-- A list's "Columns" submenu at the end of a menu; nothing while the list is not yet made. The
+-- game generates a menu when it is set up on a button that shows, which a page does before
+-- its list, and again each time it opens.
+function W.AddColumnsMenu(root, list)
+	if list then
+		list:AddColumnsMenu(root)
+	end
+end
+
 -- A "Columns" submenu with a box for every column but the name, which always shows; with
 -- config.view, only those of the view shown (column.view) and those of every view.
 function List:AddColumnsMenu(root)

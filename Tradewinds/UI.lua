@@ -892,7 +892,7 @@ local function BuildOptionsMenu(_, root)
 	Checkbox("Warn before overpaying", "buyWarning")
 
 	root:CreateDivider()
-	craftList:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, craftList)
 end
 
 local function BuildControls()

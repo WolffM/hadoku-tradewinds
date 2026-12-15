@@ -583,7 +583,7 @@ local function BuildOptionsMenu(_, root)
 			UI:Refresh(true)
 		end)
 	end
-	list:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, list)
 end
 
 -- The recipes the selected item goes into ---------------------------------------------------

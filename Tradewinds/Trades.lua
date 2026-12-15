@@ -944,7 +944,7 @@ function Trades:AddOptions(root)
 		end)
 	end
 	root:CreateDivider()
-	list:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, list)
 end
 
 function Trades:Build(page, inset)

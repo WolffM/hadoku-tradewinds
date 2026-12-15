@@ -465,7 +465,7 @@ local function BuildOptionsMenu(_, root)
 	end
 
 	root:CreateDivider()
-	list:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, list)
 
 	-- A character that was deleted or renamed stays until it is forgotten here. One that
 	-- still plays is back the next time it logs in.

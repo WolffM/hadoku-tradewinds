@@ -703,7 +703,7 @@ local function BuildOptionsMenu(_, root)
 		end)
 	end
 	root:CreateDivider()
-	pages[view].lists[1]:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, pages[view] and pages[view].lists[1])
 end
 
 -- A list of a page, in the page's frame (holder), filling an inset of it.

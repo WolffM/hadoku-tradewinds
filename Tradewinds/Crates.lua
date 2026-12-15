@@ -211,7 +211,7 @@ local function BuildOptionsMenu(_, root)
 		UI:Refresh(true)
 	end)
 	root:CreateDivider()
-	list:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, list)
 end
 
 local function Build(frame)

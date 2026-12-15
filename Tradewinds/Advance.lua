@@ -868,7 +868,7 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Use holdings")
 	Checkbox("Only this character's bags and bank", options.advance, "holdingsOwnOnly")
 	root:CreateDivider()
-	list:AddColumnsMenu(root)
+	W.AddColumnsMenu(root, list)
 end
 
 -- A box for a skill, with its label before it.
