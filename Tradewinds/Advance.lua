@@ -12,6 +12,13 @@ ns.Advance = Advance
 
 local MAX_SKILL = 300
 local STATUS_HEIGHT = 26
+local BUTTON_ROW_HEIGHT = 28 -- Use holdings, Your mats and Shop all, over the status line
+-- What the crafts make, counted back the ways ticked beside To.
+local RECOUP_BUTTONS = {
+	{ key = "recoupAuction", label = "Auction", tip = "Count back what the crafts sell for at the auction house." },
+	{ key = "recoupVendor", label = "Vendor", tip = "Count back what a vendor pays for the crafts." },
+	{ key = "recoupDisenchant", label = "Disenchant", tip = "Count back what disenchanting the crafts gives." },
+}
 -- What a skill point no priced recipe gives costs the search, so it takes one only when
 -- nothing else reaches past it.
 local GAP = 1e12
@@ -870,11 +877,6 @@ local function BuildOptionsMenu(_, root)
 	root:CreateTitle("Use holdings")
 	Checkbox("Only this character's bags and bank", options.advance, "holdingsOwnOnly")
 	root:CreateDivider()
-	root:CreateTitle("Count back what crafts make")
-	Checkbox("Sold at the auction house", options.advance, "recoupAuction")
-	Checkbox("Disenchanted", options.advance, "recoupDisenchant")
-	Checkbox("Sold to a vendor", options.advance, "recoupVendor")
-	root:CreateDivider()
 	list:AddColumnsMenu(root)
 end
 
@@ -903,6 +905,25 @@ local function SkillBox(label, anchor, x, tip, onChange)
 	return box
 end
 
+-- A tick of the Advance options, its label after it.
+local function Toggle(label, tip, key, onChange)
+	local button = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+	button:SetSize(24, 24)
+	button.Text:SetText(label)
+	button:SetChecked(ns.db.options.advance[key])
+	button:SetScript("OnClick", function(self)
+		local checked = self:GetChecked()
+		ns.db.options.advance[key] = checked
+		PlaySound(checked and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		onChange(checked)
+	end)
+	button:SetScript("OnEnter", function(self)
+		W.ShowTip(self, label, tip)
+	end)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+	return button
+end
+
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
@@ -921,45 +942,35 @@ local function Build(frame)
 		end
 	end)
 
-	local useHoldings = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-	useHoldings:SetSize(24, 24)
-	useHoldings:SetPoint("LEFT", toBox, "RIGHT", 12, 0)
-	useHoldings.Text:SetText("Use holdings")
-	useHoldings:SetChecked(ns.db.options.advance.useHoldings)
-	useHoldings:SetScript("OnClick", function(self)
-		local checked = self:GetChecked()
-		ns.db.options.advance.useHoldings = checked
-		PlaySound(checked and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
-		UI:Refresh(true)
-	end)
-	useHoldings:SetScript("OnEnter", function(self)
-		W.ShowTip(self, "Use holdings", "Craft with your characters' mats where that beats selling them: each counts"
-			.. " at what it would sell for. Shopping leaves out what you hold.")
-	end)
-	useHoldings:SetScript("OnLeave", GameTooltip_Hide)
+	-- Beside To, the ways what the crafts make is counted back: each a tick of its own.
+	local anchor, gap = toBox, 12
+	for _, way in ipairs(RECOUP_BUTTONS) do
+		local button = Toggle(way.label, way.tip, way.key, function()
+			UI:Refresh(true)
+		end)
+		button:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
+		anchor, gap = button.Text, 10
+	end
 
 	local options = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
 	options:SetText("Options")
 	options:SetPoint("TOPRIGHT", -12, -32)
 	options:SetupMenu(BuildOptionsMenu)
 
-	local shopAll = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-	shopAll:SetSize(80, 22)
-	shopAll:SetPoint("RIGHT", options, "LEFT", -10, 0)
-	shopAll:SetText("Shop all")
-	shopAll:SetScript("OnClick", function()
-		W.Shop(Advance:Shopping(steps))
-	end)
-	shopAll:SetScript("OnEnter", function(self)
-		W.ShowTip(self, "Shop all", "Every reagent and recipe item of the plan, on the shopping list.")
-	end)
-	shopAll:SetScript("OnLeave", GameTooltip_Hide)
-
+	-- The bottom row, over the status line: Use holdings and the mats it takes, then Shop all.
 	-- The account's mats the plan uses, and where each is: hover, or click for chat.
 	local yourMats = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	local useHoldings = Toggle("Use holdings", "Craft with your characters' mats where that beats selling them: each counts"
+		.. " at what it would sell for. Shopping leaves out what you hold.", "useHoldings", function(checked)
+		yourMats:SetEnabled(checked)
+		UI:Refresh(true)
+	end)
+	useHoldings:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 10, STATUS_HEIGHT + 2)
+
 	yourMats:SetSize(80, 22)
-	yourMats:SetPoint("RIGHT", shopAll, "LEFT", -6, 0)
+	yourMats:SetPoint("LEFT", useHoldings.Text, "RIGHT", 10, 0)
 	yourMats:SetText("Your mats")
+	yourMats:SetEnabled(ns.db.options.advance.useHoldings)
 	local function MatLines()
 		local lines = {}
 		for index, mat in ipairs(mats) do
@@ -993,9 +1004,21 @@ local function Build(frame)
 		end
 	end)
 
+	local shopAll = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	shopAll:SetSize(80, 22)
+	shopAll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, STATUS_HEIGHT + 3)
+	shopAll:SetText("Shop all")
+	shopAll:SetScript("OnClick", function()
+		W.Shop(Advance:Shopping(steps))
+	end)
+	shopAll:SetScript("OnEnter", function(self)
+		W.ShowTip(self, "Shop all", "Every reagent and recipe item of the plan, on the shopping list.")
+	end)
+	shopAll:SetScript("OnLeave", GameTooltip_Hide)
+
 	local inset = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
+	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT + BUTTON_ROW_HEIGHT)
 
 	list = W.CreateList({
 		parent = page, inset = inset, columns = COLUMNS, sortKey = "from",

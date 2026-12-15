@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Advance**: the three ways of counting back what crafts make are ticks beside To now,
+  **Auction**, **Vendor** and **Disenchant**, in place of Options. **Use holdings**,
+  **Your mats** and **Shop all** moved to a row at the bottom, and Your mats waits for Use
+  holdings to be ticked.
 - **Crafting**: a new **Safe margin** column, in place of Past profit, shows the margin if a craft
   sells at its usual price instead of today's higher one, with its reagents bought now. A craft
   whose price is up today, made from reagents bought at today's prices, may not sell that high

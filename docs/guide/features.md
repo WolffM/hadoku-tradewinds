@@ -160,7 +160,7 @@ The bottom line gives the whole way's cost and crafts, and its reagents against
 the same crafts at their usual prices: "+17% vs usual" says this is a dear time
 to level, and waiting may pay. A reagent with no usual price counts at today's.
 
-**Use holdings**, beside To, crafts with the mats your characters in this house
+**Use holdings**, at the bottom left, crafts with the mats your characters in this house
 and the account bank hold, as last seen (see [Holdings](#holdings)). Each counts
 at what selling it would net: its auction price after the cut, or what a vendor
 pays where nobody lists it. So the plan uses one only where crafting with it
@@ -171,19 +171,20 @@ on your Silk Cloth, then "107-116" bought. Each part is priced as it is: your ma
 at what they would sell for, the rest at what buying it costs. Point at a step for
 how many of each reagent are yours and where they are; the shopping list leaves
 those out, and the bottom line says how many of your mats the plan uses.
-**Your mats**, beside Shop all, lists them all with where to fetch each: "60 x
+**Your mats**, beside Use holdings and only while it is ticked, lists them all with where to fetch each: "60 x
 Earthroot: Siegfried's bank 60". It takes from the nearest first: your bags,
 your bank, the account bank, then your other characters in this house. Click it
 to put the list in chat. Under Options, **Only this character's bags and bank**
 leaves out the account bank and your other characters. Point at a step for its
 reagents in all, and its tools; right-click it to put them, its recipe item and any tool bought at auction, on the
-shopping list, or click **Shop all** for the whole plan's. A stretch no priced
+shopping list, or click **Shop all**, at the bottom right, for the whole plan's. A stretch no priced
 recipe covers shows in red. Options chooses whether to use only recipes your
 character knows, whether to buy recipe items (off to begin with), and whether a
 reagent you could craft is costed that way.
 
-Options can also count back what the crafts make, by any of three ways ticked:
-**Sold at the auction house**, **Disenchanted**, **Sold to a vendor**. Each
+Ticks beside To count back what the crafts make, by any of three ways:
+**Auction** (sold at the auction house), **Vendor** (sold to a vendor) and
+**Disenchant**. Each
 craft costs what its reagents cost less the best of those, never below nothing:
 a craft that pays is the Profit page's business, not a reason to make more of
 it here. At auction a product is worth today's price or its usual one, whichever

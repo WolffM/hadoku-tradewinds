@@ -308,6 +308,7 @@ local yourMats
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UIPanelButtonTemplate" and frame:GetText() == "Your mats" then yourMats = frame end
 end
+eq(tostring(yourMats:IsEnabled()), "true", "Your mats works with Use holdings ticked")
 yourMats.scripts.OnEnter(yourMats)
 eq(table.concat(Stub.tooltip, " / "):find("24 x Spice: your bags 24 / 20 x Fruit: your bags 20", 1, true) ~= nil, true,
 	"Your mats, hovered: what of yours the plan uses, and where")
@@ -320,6 +321,7 @@ eq(table.concat(Stub.tooltip, " / "):find("13 x Fruit: 0g 0s 5c each, 13 yours /
 -- Counting back what the crafts make ------------------------------------------------------
 useHoldings:SetChecked(false)
 useHoldings.scripts.OnClick(useHoldings)
+eq(tostring(yourMats:IsEnabled()), "false", "and waits for it, unticked")
 ns.db.holdings.characters["Player-91-0000000A"] = nil
 local pie = ns.Market:RecipeOfSpell(9103)
 -- At auction: Pie P is 12c and has no usual price, so 12 less the 5% cut, 11.4c. A vendor pays
@@ -346,9 +348,14 @@ eq(Steps(steps), "1-20 Stew S, 20-45 Pie P, 45-50 none", "free Stew to grey; Pie
 local totals = Advance:Totals(steps)
 eq(totals.cost .. " " .. totals.back, (100 + pieCrafts * (5 - pieBack)) .. " " .. (stewCrafts * 10 + pieCrafts * pieBack),
 	"the recipe and what Pie's back leaves; back, the reagents of Stew and most of Pie's")
--- The page: the bottom line says what comes back, the tooltip how.
-options.advance.recoupAuction = true
-ns.UI:Refresh(true)
+-- The page: the Auction tick beside To counts it back; the bottom line says what comes back,
+-- the tooltip how.
+local auction = Stub.FindByLabel("UICheckButtonTemplate", "Auction")
+auction:SetChecked(true)
+auction.scripts.OnClick(auction)
+eq(tostring(options.advance.recoupAuction) .. " " .. tostring(Stub.FindByLabel("UICheckButtonTemplate", "Vendor") ~= nil)
+	.. " " .. tostring(Stub.FindByLabel("UICheckButtonTemplate", "Disenchant") ~= nil), "true true true",
+	"Auction, Vendor and Disenchant are ticks of their own; Auction ticked counts back at auction")
 status = nil
 for _, frame in ipairs(Stub.frames) do
 	if frame.kind == "FontString" and frame.text and frame.text:find("Cooking 1-300", 1, true) then status = frame.text end
@@ -360,7 +367,8 @@ local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:match("Back: [^/]*") .. "/" .. tip:match("Sells about [^/]*"),
 	"Back: 0g 0s 5c a craft sold at auction, 0g 3s 74c in all /Sells about 5 a day here: the plan counts on a week's, 35 of its 82, the rest worth nothing ",
 	"Pie's tooltip: 4.87c back a craft, to the copper, and 3s 74c (76.95 x 4.87c); the house taking 35 of 82")
-options.advance.recoupAuction = false
+auction:SetChecked(false)
+auction.scripts.OnClick(auction)
 
 -- Shop all leaves out what an earlier step makes: 3 Stew S made, then a dish of 2 Stew S
 -- crafted twice wants 4, so 1 is bought.
