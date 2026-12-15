@@ -860,7 +860,7 @@ the list goes by the hour.
 | Level    | The levels of the zone's foes in the classic world                                 |
 | Per hour | An estimate: a lap of the zone's route (below), every node up taken once a lap     |
 | vs Usual | Its loot now against its usual price: above 0, a mat is squeezed and pays more today |
-| Yours    | What your own loops gathered there, at today's prices                             |
+| Yours/hour | An hour of your own loops there, at today's prices                              |
 
 A row's tooltip lists what it gives most of in gold, what one node (a cast, a
 skinning) gives after the cut, and the skill its best node asks.
@@ -893,8 +893,8 @@ each 15, with no route: any water or creature of the zone.
 **Start loop** at the bottom notes what you gather until you click **Stop loop**:
 each node's, skinning's and catch's loot, where you stood and when. Nothing is noted
 without a loop running. A vein looted again where you stand is one visit. Your
-loops make the **Yours** column (its tooltip lists what you gathered, the minutes
-looped and what that makes an hour), and a node seen ten times is priced by what it
+loops make the **Yours/hour** column (its tooltip lists what you gathered, its
+gold and the minutes looped), and a node seen ten times is priced by what it
 gave, Scarce materials and seeds with it; until then those are not counted.
 Forever's Legacy perks are read from the game: **Luremaster** adds its extra fish
 to a cast (a quarter a rank, with a lure on) and **Bountiful Harvest** shows in

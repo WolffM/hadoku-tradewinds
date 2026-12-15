@@ -755,8 +755,8 @@ end
 
 -- Every zone and way of gathering that passes the filter, priced in the active house:
 -- { zone, name, kind, kindLabel, low, high (its levels), perNode, perHour, vsUsual, skill,
--- nodes, top (names of its best items), items (item -> value of a node), route, yours (what loops
--- gathered there), yoursHour }.
+-- nodes, top (names of its best items), items (item -> value of a node), route, yours (an hour of the
+-- loops there, once they ran a minute), yoursTotal (what they gathered) }.
 -- filter: kind (nil for any), fit (only what the character's level and skills allow),
 -- search (lower case, may be "").
 function Gathering:List(filter)
@@ -799,7 +799,7 @@ function Gathering:List(filter)
 							names[index] = Market:ItemName(ranked[index].item) or ("item " .. ranked[index].item)
 						end
 						entry.top = table.concat(names, ", ")
-						entry.yours, entry.yoursHour = Yours(zone, kind, houseKey)
+						entry.yoursTotal, entry.yours = Yours(zone, kind, houseKey)
 						if filter.search == "" or entry.name:lower():find(filter.search, 1, true)
 							or entry.top:lower():find(filter.search, 1, true) then
 							entries[#entries + 1] = entry
@@ -1054,7 +1054,7 @@ local COLUMNS = {
 	{ key = "perHour", label = "Per hour", width = 60,
 		tip = "Estimate: a lap of the route (5 min at least), 4s a herb, 9s a vein, 40s a skin, 15s a cast." },
 	{ key = "vsUsual", label = "vs Usual", width = 56, tip = "Its loot now against usual. Above 0: squeezed." },
-	{ key = "yours", label = "Yours", width = 56, tip = "What your loops gathered here, at today's prices." },
+	{ key = "yours", label = "Yours/hour", width = 64, tip = "An hour of your loops here, at today's prices." },
 }
 
 local function FillRow(cells, entry)
@@ -1103,7 +1103,7 @@ local function ShowTooltip(row, entry)
 			or ("Scarce materials not counted until a loop sees them%s."):format(
 				harvest and (" (Bountiful Harvest %d/5)"):format(harvest) or ""))
 	end
-	if entry.yours then
+	if entry.yoursTotal then
 		local total, hour, place = Yours(entry.zone, entry.kind, ns.ActiveHouseKey())
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		Line(("Your loops: %s from %d visits in %d min%s"):format(Money(total), place.visits, math.floor(place.seconds / 60),
@@ -1232,7 +1232,7 @@ local function Build(frame)
 	end)
 	loopButton:SetScript("OnEnter", function(self)
 		W.ShowTip(self, "Loop", "While a loop runs, what each node, skinning or catch gives is noted, with where."
-			.. " Yours, and a node's price once seen 10 times, come from it.")
+			.. " Yours/hour, and a node's price once seen 10 times, come from it.")
 	end)
 	loopButton:SetScript("OnLeave", GameTooltip_Hide)
 	UpdateLoopButton()
