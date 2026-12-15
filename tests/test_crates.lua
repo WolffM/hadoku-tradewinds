@@ -77,8 +77,8 @@ eq(Keys(List({ search = "elixir" })), "951", "search by the fill too")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("crates")
-eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.writsTab), "7 true",
-	"/tw crates opens the seventh tab, which Writs shares, and switches it on")
+eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.writsTab), "8 true",
+	"/tw crates opens the eighth tab, which Writs shares, and switches it on")
 -- The second set of tabs at the top: Crafting's Profit and Advance come first.
 local shared = Stub.FindByTemplate("TabSystemTemplate", 2)
 eq(table.concat(shared.tabLabels, " ") .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown),
@@ -130,7 +130,7 @@ eq(table.concat(Stub.shoppingLists.Tradewinds, " / "), [["Waylaid Crate: Apprent
 
 -- Writs and Crates share a tab -------------------------------------------------------------
 shared:SetTab(1, true)
-eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab .. " " .. shared.selectedTabID, "6 7 1",
+eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab .. " " .. shared.selectedTabID, "6 8 1",
 	"Writs at the top shows the writs, under the same tab")
 local function Visible(widget)
 	while widget do
@@ -150,20 +150,20 @@ for _, frame in ipairs(Stub.frames) do
 end
 local labels = {}
 for index, tab in ipairs(tabs) do labels[index] = tab:GetText() end
-eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Writs & Crates, Power-up, Settings",
-	"nine tabs under the window, Writs and Crates sharing one")
+eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Gathering, Writs & Crates, Power-up, Settings",
+	"ten tabs under the window, Writs and Crates sharing one")
 tabs[3].scripts.OnClick(tabs[3])
 eq(shared.shown, false, "another tab hides Writs and Crates' own tabs")
-tabs[7].scripts.OnClick(tabs[7])
+tabs[8].scripts.OnClick(tabs[8])
 eq(ns.char.tab .. " " .. shared.selectedTabID .. " " .. tostring(shared.shown), "6 1 true", "and back, on Writs, the last of the two open")
 shared:SetTab(2, true)
+tabs[9].scripts.OnClick(tabs[9])
 tabs[8].scripts.OnClick(tabs[8])
-tabs[7].scripts.OnClick(tabs[7])
 eq(ns.char.tab .. " " .. shared.selectedTabID, "7 2", "or on Crates")
 
 -- Writs & Crates and Power-up are off until switched on, under Options > AddOns or by asking for them.
-eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].shown), "true false", "Power-up's tab is off; Writs & Crates', asked for, is on")
-eq(tabs[6].points[1][2] == TradewindsFrame, false, "the tabs follow one another")
+eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[9].shown), "true false", "Power-up's tab is off; Writs & Crates', asked for, is on")
+eq(tabs[7].points[1][2] == TradewindsFrame, false, "the tabs follow one another")
 local switches = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") then switches[frame.option] = frame end
@@ -172,10 +172,10 @@ eq(switches.writsTab.Text.text .. " / " .. switches.twinkTab.Text.text, "Show th
 	"the options page has a switch for each")
 switches.twinkTab:SetChecked(true)
 switches.twinkTab.scripts.OnClick(switches.twinkTab)
-eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[7]), "true true", "ticking Power-up's shows its tab, after Writs & Crates")
+eq(tostring(tabs[9].shown) .. " " .. tostring(tabs[9].points[1][2] == tabs[8]), "true true", "ticking Power-up's shows its tab, after Writs & Crates")
 switches.writsTab:SetChecked(false)
 switches.writsTab.scripts.OnClick(switches.writsTab)
-eq(tostring(tabs[7].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[6]) .. " " .. ns.char.tab .. " " .. TradewindsFrame.selectedTab,
+eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[9].points[1][2] == tabs[7]) .. " " .. ns.char.tab .. " " .. TradewindsFrame.selectedTab,
 	"false true 1 3", "unticking Writs & Crates hides its tab, Power-up moves up, and the window leaves Crates for Crafting")
 
 -- Profession leveling is on until switched off: the Advance page goes with it.
@@ -199,7 +199,7 @@ eq(tostring(ns.db.options.leveling) .. " " .. tostring(crafting.tabShown[2]) .. 
 local panelSwitches = {}
 for option, check in pairs(switches) do panelSwitches[option] = check end
 SlashCmdList.TRADEWINDS("settings")
-eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab, "12 9", "/tw settings opens the Settings tab, the ninth")
+eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab, "12 10", "/tw settings opens the Settings tab, the tenth")
 local inWindow = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") and frame ~= panelSwitches[frame.option] then
@@ -212,13 +212,13 @@ for index, check in ipairs(inWindow) do
 end
 eq(table.concat(shownSwitches, " / "), "Show the Holdings tab true / Show the History tab true / Show the Crafting tab true / "
 	.. "Show the Blackwater tab true / Show the Speculation tab true / Show the Disenchant tab true / "
-	.. "Show the Writs & Crates tab false / Show the Power-up tab true / "
+	.. "Show the Gathering tab true / Show the Writs & Crates tab false / Show the Power-up tab true / "
 	.. "Profession leveling: the Advance page, and leveling apart in History true / "
-	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button false",
+	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button true",
 	"each switch, ticked as the setting is")
-inWindow[7]:SetChecked(true)
-inWindow[7].scripts.OnClick(inWindow[7])
-eq(tostring(tabs[7].shown) .. " " .. ns.char.tab, "true 12", "ticked here, Writs & Crates' tab comes back, the window staying on Settings")
+inWindow[8]:SetChecked(true)
+inWindow[8].scripts.OnClick(inWindow[8])
+eq(tostring(tabs[8].shown) .. " " .. ns.char.tab, "true 12", "ticked here, Writs & Crates' tab comes back, the window staying on Settings")
 
 -- Every tab but Settings can go. Crafting open and switched off, the window goes to the
 -- first tab left; with none left, to Settings, which stays.
@@ -227,11 +227,11 @@ inWindow[3]:SetChecked(false)
 inWindow[3].scripts.OnClick(inWindow[3])
 eq(tostring(tabs[3].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[4].points[1][2] == tabs[2]), "false 3 true",
 	"Crafting's tab goes, the window opens Holdings, and Blackwater's follows History")
-for index = 1, 8 do
+for index = 1, 9 do
 	inWindow[index]:SetChecked(false)
 	inWindow[index].scripts.OnClick(inWindow[index])
 end
-eq(tostring(tabs[9].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[9].points[1][2] == TradewindsFrame),
+eq(tostring(tabs[10].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[10].points[1][2] == TradewindsFrame),
 	"true 12 true", "with every other tab off, Settings is first and open")
 SlashCmdList.TRADEWINDS("bank")
 eq(tostring(ns.db.options.holdingsTab) .. " " .. ns.char.tab, "true 3", "/tw bank brings Holdings back")

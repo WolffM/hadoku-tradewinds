@@ -34,6 +34,7 @@ Stub.UseAuctionator()
 local ns = Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 ProfessionsFrame = ProfessionsWindow()
 local frames = #Stub.frames
 Stub.Fire("TRADE_SKILL_SHOW")
@@ -45,6 +46,7 @@ ns = Stub.LoadAddon(addonDir, dataDir)
 Tradewinds_Prices.houses["us-rppvp-alliance"].usual = "100:250:14:0;102:1200:14:0;103:200:14:0;105:40:14:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 ProfessionsFrame = ProfessionsWindow()
 local form = ProfessionsFrame.CraftingPage.SchematicForm
 -- The window opens on a recipe Tradewinds has no data for: nothing shows.

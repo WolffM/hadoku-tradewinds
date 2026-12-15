@@ -296,7 +296,7 @@ eq(("%g %g"):format(Find(any, 829).power, Find(any, 813).power), "9 11.2", "any 
 
 -- The page ----------------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("twink")
-eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.twinkTab), "8 true", "/tw twink opens the eighth tab, and switches it on")
+eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.twinkTab), "9 true", "/tw twink opens the ninth tab, and switches it on")
 SlashCmdList.TRADEWINDS("gear")
 eq(ns.char.tab, 9, "/tw gear opens it on the Gear page")
 -- The page's lists, the last made: Gear's two, then Consumables' four, one for each kind.
@@ -413,7 +413,7 @@ rawset(_G, "Auctionator", nil)
 SlashCmdList.TRADEWINDS("consumables")
 local powerTabs = Stub.FindByTemplate("TabSystemTemplate", 3)
 eq(("%d %d %s %d"):format(TradewindsFrame.selectedTab, ns.char.tab, table.concat(powerTabs.tabLabels, ", "),
-	powerTabs.selectedTabID), "8 11 Gear, Consumables 2", "/tw consumables opens Power-up on its second page")
+	powerTabs.selectedTabID), "9 11 Gear, Consumables 2", "/tw consumables opens Power-up on its second page")
 eq(tostring(box.parent.shown) .. " " .. tostring(foodBox.parent.shown), "false true", "its lists in place of the gear")
 local function Rows(list)
 	local rows = {}

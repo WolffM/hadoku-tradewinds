@@ -62,6 +62,7 @@ Tradewinds_Prices.houses["us-rppvp-neutral"].data = "701:2000:2000:2000:4:1;702:
 TradewindsDB = { options = { duration = 0 } } -- the sums below are after the 5% cut only
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local Disenchant, options = ns.Disenchant, ns.db.options
 
 local function List(filter)

@@ -39,6 +39,7 @@ TradewindsDB = {
 }
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local Market, Tooltip, options = ns.Market, ns.Tooltip, ns.db.options
 
 local function Lines(lines)
@@ -175,6 +176,7 @@ rawset(_G, "Auctionator", nil)
 -- A price file newer than what was seen outdates it: at login, it is forgotten.
 ns.db.live["us-rppvp-alliance"][100][1] = SCANNED - 60
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 eq(ns.db.live["us-rppvp-alliance"][100], nil, "what a newer scan outdated is forgotten at login")
 eq(ns.db.live["us-rppvp-alliance"][103] ~= nil, true, "what is newer than the scan is kept")
 ns.db.live["us-rppvp-alliance"] = nil
@@ -241,6 +243,7 @@ Stub.UseAuctionator(true)
 Stub.auctionatorPrices[103], Stub.auctionatorPrices[106] = 300, 77
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local function ItemTooltip(itemID)
 	GameTooltip:SetOwner(UIParent)
 	GameTooltip:SetItemByID(itemID)

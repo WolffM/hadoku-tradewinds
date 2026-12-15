@@ -96,7 +96,7 @@ eq(Keys(List({ search = "elixir" })), "900", "search by what the writ asks for")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("writs")
-eq(TradewindsFrame.selectedTab, 7, "/tw writs opens the seventh tab")
+eq(TradewindsFrame.selectedTab, 8, "/tw writs opens the eighth tab")
 local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end

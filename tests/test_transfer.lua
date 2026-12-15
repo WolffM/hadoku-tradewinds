@@ -410,6 +410,7 @@ Stub.Fire("ADDON_LOADED", "Tradewinds")
 TradewindsDB.postage = 0
 Stub.Fire("PLAYER_LOGIN")
 TradewindsDB.options.basis = 1 -- the market value these sums are worked on
+TradewindsDB.options.transfer.sellsDaily = false -- the page shows all five, sold daily or not
 local counted = fourth.Transfer:List({ direction = "any", profitable = true, sellsDaily = false, search = "" })
 fourth.Market:Sort(counted, "total", true)
 local function Counted(entry)

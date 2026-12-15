@@ -41,6 +41,7 @@ houses["us-rppvp-alliance"].spikes = "103:1200:6:250:300:5:4"
 houses["us-rppvp-alliance"].supply = "103:12:8;105:3.5:0"
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local Speculation, options = ns.Speculation, ns.db.options
 
 local function List(filter)
@@ -362,6 +363,7 @@ Tradewinds_Prices.houses = houses
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local ceiled = hourly.Speculation:List({ cheaperThan = 1000, notYet = false, wave = false, craftable = false, busy = true, search = "" })
 hourly.Market:Sort(ceiled, "canPay", true)
 eq(ceiled[1].hourHigh .. " " .. ceiled[1].paid, "400 300", "the hourly ceilings are read")
@@ -389,6 +391,7 @@ Tradewinds_Prices.houses = houses
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 eq(#twoWays.Market:RecipesMaking(103), 2, "Oil O is made two ways")
 local everything = twoWays.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })
 local uses = {}
@@ -415,6 +418,7 @@ local function UsesWithTransmute(cooldown)
 	TradewindsDB = nil
 	Stub.Fire("ADDON_LOADED", "Tradewinds")
 	Stub.Fire("PLAYER_LOGIN")
+	TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 	local found = {}
 	for _, entry in ipairs(loaded.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })) do
 		local names = {}
@@ -446,6 +450,7 @@ Tradewinds_Prices.houses = houses
 TradewindsDB = nil
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 eq(bothCapped.Market:RecipeOfSpell(9002).cooldown ~= nil and bothCapped.Market:RecipeOfSpell(9010).cooldown ~= nil, true,
 	"both ways have a cooldown")
 local cappedUses = {}

@@ -224,7 +224,7 @@ end
 SlashCmdList.TRADEWINDS("bank")
 eq(TradewindsFrame.shown, true, "/tw bank opens the window")
 eq(TradewindsFrame.selectedTab, 1, "on the Holdings tab, the first")
-eq(TradewindsFrame.numTabs, 9, "the first of nine")
+eq(TradewindsFrame.numTabs, 10, "the first of ten")
 eq(ns.char.tab, 3, "which is remembered for the character")
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- the crafting list is the first
 eq(Stub.FindByTemplate("WowScrollBoxList", 1).parent.shown, false, "the crafting page is hidden")
