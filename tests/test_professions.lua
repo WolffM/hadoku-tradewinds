@@ -95,5 +95,41 @@ local list = ns.db.shopping.lists.Tradewinds
 eq(#list .. " " .. list[1].name .. " " .. tostring(list[1].count), "1 Herb A 6",
 	"three crafts of Potion P: six Herb A; the vial comes from a vendor")
 
+-- The Crafting tab's safe margin: the reagents at today's prices, the sale at the usual price
+-- when today's is higher. Oil O makes two, at 5s today and 2s usually, from one Herb A at 2s:
+-- 2 x 2s less the 5% cut, 3s 80c, less 2s, 1s 80c over 2s, 90%, where today's margin is
+-- 10s less 50c and 2s, 7s 50c over 2s, 375%. Batch B makes five, at 1s today and 40c usually:
+-- 5 x 40c less 10c, 1s 90c, less 2s, -10c over 2s, -5%. Potion P sells under its usual 12s
+-- today: its safe margin is its margin.
+local function Row(name)
+	for _, entry in ipairs(ns.Market:List("alchemy", { search = "" })) do
+		if entry.name == name then return entry end
+	end
+end
+eq(Row("Oil O").margin .. " " .. Row("Oil O").safeMargin, 750 / 200 .. " " .. 180 / 200,
+	"a craft dear today: the safe margin sells it at the usual price")
+eq(Row("Batch B").safeMargin, -10 / 200, "and may be a loss there")
+eq(Row("Potion P").safeMargin, Row("Potion P").margin, "a craft cheap today: the safe margin is the margin")
+
+Stub.professions = { nil, 171 }
+Tradewinds_Toggle()
+local scrollBox = Stub.FindByTemplate("WowScrollBoxList")
+local oilRow
+for _, row in ipairs(scrollBox.rows) do
+	if row.entry and row.entry.name == "Oil O" then oilRow = row end
+end
+eq(oilRow.cells[7].text, W.Percent(0.9), "the safe margin cell, coloured as Margin")
+Stub.tooltip = {}
+oilRow.scripts.OnEnter(oilRow)
+local lines = {}
+for _, line in ipairs(Stub.tooltip) do
+	if tostring(line):find("today") then lines[#lines + 1] = line end
+end
+-- Herb A's usual is 2s 50c: the 2s reagents now are 20% under it, which is good; the two oils
+-- sell for 10s, 150% over their usual 4s.
+eq(table.concat(lines, " | "), "Reagents today: " .. W.Money(200) .. " (" .. W.SignedPercent(-0.2, true) .. " vs usual) | "
+	.. "Sells today: " .. W.Money(1000) .. " (" .. W.SignedPercent(1.5) .. " vs usual)",
+	"pointing at the row: the reagents and the sale against their usual prices")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

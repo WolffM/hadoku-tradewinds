@@ -161,7 +161,10 @@ local potion
 for _, entry in ipairs(ns.Market:List("alchemy", { search = "" })) do
 	if entry.recipe.product == 102 then potion = entry end
 end
-eq(potion and (potion.pastUnits .. " " .. potion.pastProfit) or "not listed", "2 1872", "on the recipe's row")
+eq(potion and potion.pastUnits or "not listed", 2, "on the recipe's row")
+-- Its safe margin: two Herb A at today's 200 and a 4c vial, 404, against its usual 900 less
+-- the 5% cut, 855, below today's 1000: 451 / 404, where today's margin is 546 / 404.
+eq(potion.usual .. " " .. potion.safeMargin, "900 " .. 451 / 404, "the safe margin sells at the usual price, lower than today's")
 eq(Find(rows, "Potion P holding"), "Potion P holding crafted x1 cost 204 got 855 profit 651 held 0d margin 319% vs usual 11%",
 	"the potion still held: today's 1000 is above its usual 900, so worth the usual less the cut")
 -- Cloth C: two bought, one in Kythe's bank. The older is the one used.

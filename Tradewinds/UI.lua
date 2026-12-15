@@ -27,7 +27,7 @@ local UPDATER_HELP = "These prices were over three hours old when the game loade
 local LINK_COLOR = "|cff66bbff"
 
 local COLUMNS = {
-	{ key = "name", label = "Recipe", width = 168, left = true }, -- 288 less the two Past columns
+	{ key = "name", label = "Recipe", width = 168, left = true }, -- 224 less Past sold
 	{ key = "cost", label = "Reagents", width = 60,
 		tip = "Cheapest reagents: auction, vendor or crafted." },
 	{ key = "sell", label = "Sale price", width = 60,
@@ -37,10 +37,12 @@ local COLUMNS = {
 	{ key = "profit", label = "Profit", width = 64,
 		tip = "Per craft: sale after cut, less reagents." },
 	{ key = "margin", label = "Margin", width = 58, tip = "Profit over reagent cost." },
+	{ key = "safeMargin", label = "Safe margin", width = 64,
+		tip = "Margin if it sells at its usual price, or today's when lower, with the reagents at today's."
+			.. "\n\nWell under Margin: it sells above its usual price today, and buying the reagents now"
+			.. " bets on that lasting. Grey: it has no usual price, so this is today's." },
 	{ key = "pastUnits", label = "Past sold", width = 56,
 		tip = "Units of it you crafted and sold, as History noted them. Shows once you have." },
-	{ key = "pastProfit", label = "Past profit", width = 64,
-		tip = "What those sales made: after the cut, less their reagents and deposits lost." },
 	{ key = "yours", label = "Yours", width = 48,
 		tip = "Units your characters have up in this house: listed, and not yet seen sold or back by mail." },
 	{ key = "turnover", label = "Sold/listed", width = 66,
@@ -373,8 +375,8 @@ local function FillRow(cells, entry)
 	cells[4]:SetText(ShortMoney(entry.deposit))
 	cells[5]:SetText(ShortSignedMoney(entry.profit))
 	cells[6]:SetText(Percent(entry.margin))
-	cells[7]:SetText(entry.pastUnits and FormatLargeNumber(entry.pastUnits) or DASH)
-	cells[8]:SetText(entry.pastProfit and ShortSignedMoney(entry.pastProfit) or DASH)
+	cells[7]:SetText(Percent(entry.safeMargin, not entry.usual and GRAY_FONT_COLOR or nil))
+	cells[8]:SetText(entry.pastUnits and FormatLargeNumber(entry.pastUnits) or DASH)
 	cells[9]:SetText(entry.yours and FormatLargeNumber(entry.yours) or DASH)
 	cells[10]:SetText(Ratio(entry.turnover, entry.turnoverPercentile))
 	cells[11]:SetText(PerDay(entry.sold))
@@ -383,12 +385,11 @@ local function FillRow(cells, entry)
 	cells[14]:SetText(entry.station or DASH)
 end
 
--- The columns switched off under Options, and the Past ones until a craft has sold: what is
+-- The columns switched off under Options, and Past sold until a craft has sold: what is
 -- switched on or off writes through to the saved option.
-local PAST_COLUMNS = { pastUnits = true, pastProfit = true }
 local hiddenOrUnearned = setmetatable({}, {
 	__index = function(_, key)
-		if PAST_COLUMNS[key] and not ns.Trades:AnyCraftSold() then
+		if key == "pastUnits" and not ns.Trades:AnyCraftSold() then
 			return true
 		end
 		return ns.db.options.hiddenColumns[key]
@@ -397,6 +398,34 @@ local hiddenOrUnearned = setmetatable({}, {
 		ns.db.options.hiddenColumns[key] = value
 	end,
 })
+
+-- What one craft sells for and costs today against the usual: the sale for the safe margin,
+-- and the reagents bought now, each at the usual prices where they have one.
+local function AddUsualLines(entry)
+	if not entry.sell or not entry.cost then
+		return
+	end
+	-- Against the usual only when a reagent has one: with none, the usual cost is today's.
+	local usualCost
+	for _, reagent in ipairs(entry.recipe.reagents) do
+		if Market:UsualIn(ns.ActiveHouseKey(), reagent[1]) then
+			usualCost = Market:CraftCost(entry.recipe, true)
+			break
+		end
+	end
+	local function Line(label, now, usual, lowIsGood)
+		local against = usual and usual > 0 and (" (%s vs usual)"):format(W.SignedPercent(now / usual - 1, lowIsGood)) or ""
+		GameTooltip_AddColoredDoubleLine(GameTooltip, label, Money(now) .. against,
+			NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
+	end
+	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	Line("Reagents today", entry.cost, usualCost, true)
+	Line("Sells today", entry.sell * entry.recipe.made, entry.usual and entry.usual * entry.recipe.made)
+	if not entry.usual then
+		GameTooltip_AddDisabledLine(GameTooltip, "No usual price: Safe margin counts today's.")
+	end
+	GameTooltip:Show()
+end
 
 local function BuildList(inset)
 	craftList = W.CreateList({
@@ -410,6 +439,7 @@ local function BuildList(inset)
 		fill = FillRow,
 		tooltip = function(row, entry)
 			ShowItemTooltip(row, entry.recipe.product)
+			AddUsualLines(entry)
 			UI.AddYoursLines(entry.recipe.product)
 		end,
 		-- The reagents of one craft.

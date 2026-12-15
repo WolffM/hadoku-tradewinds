@@ -44,14 +44,22 @@ Every recipe is one row:
 | Deposit     | What listing it costs: a share of the item's vendor price, by auction length, back on a sale  |
 | Profit      | Sale price, minus the auction house's cut, minus the reagents                                 |
 | Margin      | Profit as a share of the reagent cost                                                         |
+| Safe margin | The margin if it sells at its usual price, or today's when lower, with the reagents at today's |
 | Past sold   | Units of it you crafted and sold, as History noted them; shows once a craft has sold          |
-| Past profit | What those sales made: after the cut, less their reagents and the deposits lost               |
 | Yours       | Units your characters have up there: listed, and not yet sold, expired or cancelled           |
 | Sold/listed | Sold per day for each unit listed: above 1, what is listed sells within a day                 |
 | Sold/day    | Units sold per day in this auction house (see [Sold per day](#sold-per-day))                  |
 | Listed      | Units on the auction house at the last scan                                                   |
 | Skill       | The profession skill needed to learn it                                                       |
 | Station     | What it is made at, if anything: an Anvil, a Forge, or one of WoW: Forever's own              |
+
+Safe margin is there for the trap of a craft that sells high today: buy its reagents
+at today's prices, and by the time it is made and listed its price may be back to the
+usual. Well under Margin, the sale price is above its usual one and the profit leans on
+that lasting; below 0, the craft loses money at the usual price. It shows grey when the
+craft has no usual price (Blackwater has none), and is then the margin at today's.
+Point at a row to see the reagents today against their usual prices, and the sale against
+its own: a sale far above its usual price, with reagents at or above theirs, is the trap.
 
 Click a column's header to sort by it; click again to turn the order round.
 Click a row for its breakdown at the bottom, and again to close it: the list

@@ -783,7 +783,6 @@ function Market:SoldPerDay(itemID)
 	return price and price[5]
 end
 
--- Profit of one craft: the sale after the house's cut, minus the deposit and the reagents.
 -- Units sold in a day for each unit listed now: above 1, the stock sells within a day.
 local function Turnover(itemID)
 	local price = prices[itemID]
@@ -830,11 +829,17 @@ function Market:Evaluate(recipe)
 	local deposit = self:Deposit(recipe.product, recipe.made)
 	-- The deposit comes back when the auction sells: it costs only what does not sell.
 	local profit = cost and gross and (gross - cut - cost) or nil
+	-- The safe margin: the reagents bought at today's prices, the craft sold at its usual price
+	-- or today's when lower, as a price far above the usual may not hold until it sells.
+	local usual = self:UsualIn(ns.ActiveHouseKey(), recipe.product)
+	local held = sell and math.min(sell, usual or sell)
+	local safeProfit = cost and held and held * recipe.made * (1 - self:Cut()) - cost or nil
 	local turnover = Turnover(recipe.product)
 	return {
 		recipe = recipe, name = recipe.name, skill = recipe.learnAt, station = recipe.station,
 		cost = cost, sell = sell, gross = gross, cut = cut, deposit = deposit, profit = profit,
 		margin = profit and cost > 0 and profit / cost or nil,
+		usual = usual, safeMargin = safeProfit and cost > 0 and safeProfit / cost or nil,
 		sold = price and price[5], listed = price and price[4] or 0,
 		turnover = turnover, turnoverPercentile = self:TurnoverPercentile(recipe.profession, turnover),
 	}
@@ -975,7 +980,7 @@ function Market:List(profession, filter)
 			local entry = self:Evaluate(recipe)
 			entry.yours = up[recipe.product]
 			local sold = past[recipe.product]
-			entry.pastUnits, entry.pastProfit = sold and sold.units, sold and sold.profit
+			entry.pastUnits = sold and sold.units
 			if (entry.profit or not options.hideUnpriced)
 				and (not options.sellsDaily or (entry.sold or 0) >= 1) then
 				list[#list + 1] = entry

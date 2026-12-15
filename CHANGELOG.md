@@ -3,6 +3,14 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Crafting**: a new **Safe margin** column, in place of Past profit, shows the margin if a craft
+  sells at its usual price instead of today's higher one, with its reagents bought now. A craft
+  whose price is up today, made from reagents bought at today's prices, may not sell that high
+  by the time it is listed. Point at a row to see the reagents and the sale against their usual
+  prices.
+
 ## v3.5.5
 
 - The game's addon list files Tradewinds under **Auctions**, beside Auctionator, instead of

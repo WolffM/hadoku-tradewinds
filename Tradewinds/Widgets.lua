@@ -71,11 +71,12 @@ function W.ShortSignedMoney(copper)
 	return GREEN_FONT_COLOR:WrapTextInColorCode(W.ShortMoney(copper))
 end
 
-function W.Percent(share)
+-- A share as a percent, "35%": red below 0, else green, or in color when given.
+function W.Percent(share, color)
 	if not share then
 		return DASH
 	end
-	local color = share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
+	color = color or share < 0 and RED_FONT_COLOR or GREEN_FONT_COLOR
 	return color:WrapTextInColorCode(("%d%%"):format(share * 100 + (share < 0 and -0.5 or 0.5)))
 end
 

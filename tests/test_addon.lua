@@ -218,8 +218,9 @@ eq(scrollBox.rows[1].cells[5].text, "26.5s", "profit cell: 3000 sale - 150 cut -
 eq(scrollBox.rows[1].cells[6].text, "1297%", "margin cell: 2646 over 204")
 eq(scrollBox.rows[1].cells[10].text, "0.33", "sold/listed cell: 1.0 a day over 3 listed")
 eq(scrollBox.rows[1].cells[9].text, "|cff808080-|r", "yours: none up")
-eq(tostring(scrollBox.rows[1].cells[7].shown) .. " " .. tostring(scrollBox.rows[1].cells[8].shown), "false false",
-	"no craft sold yet: Past sold and Past profit stay out of the way")
+eq(scrollBox.rows[1].cells[8].shown, false, "no craft sold yet: Past sold stays out of the way")
+-- No usual prices in this house: the safe margin is the margin, grey.
+eq(scrollBox.rows[1].cells[7].text, "[1297%]", "safe margin cell: today's sale, grey without a usual price")
 table.insert(ns.db.history.events, { t = os.time() - 3600, who = "Player-1-1", kind = "listed", key = 104, name = "Elixir E",
 	count = 3, open = 2, each = 3000, deposit = 60, house = "alliance", hours = 24 })
 ns.UI:Refresh()
@@ -228,6 +229,12 @@ scrollBox.rows[1].scripts.OnEnter(scrollBox.rows[1])
 local yoursLine
 for _, line in ipairs(Stub.tooltip) do if tostring(line):find("^Yours:") then yoursLine = line end end
 eq(yoursLine, "Yours: ? 2/3, 60 min: 0g 30s 0c", "pointing at it says whose, how many, how long ago and at what")
+local usualLines = {}
+for _, line in ipairs(Stub.tooltip) do
+	if tostring(line):find("today") or tostring(line):find("usual") then usualLines[#usualLines + 1] = line end
+end
+eq(table.concat(usualLines, " | "), "Reagents today: 0g 2s 4c | Sells today: 0g 30s 0c | No usual price: Safe margin counts today's.",
+	"with no usual prices, the reagents and sale stand alone")
 table.remove(ns.db.history.events)
 ns.UI:Refresh()
 eq(scrollBox.rows[1].cells[13].text, "150", "skill cell: the recipe item needs 150")
@@ -280,27 +287,28 @@ eq(ColumnBox("Deposit").isSelected(), true, "a column starts switched on")
 -- A header is at least as wide as its label and sort arrow: at the stub's 6 a character,
 -- 6 per character + 8 right of the label + 3 + a 9 arrow + 4 to spare. Nine are short of
 -- that and take it from the recipe name: Skill 14, Reagents 12, Sale price 24, Deposit 6,
--- Margin 2, Sold/day 8, Listed 4, Yours 6, Sold/listed 24, 100 in all, so the recipe column
--- starts at 288 - 100 = 188. Deposit, 66 with its arrow, gives that back when switched off.
--- The Past columns are out of the way until a craft sells, and their room is the recipe's.
+-- Margin 2, Sold/day 8, Listed 4, Yours 6, Sold/listed 24, and Safe margin, 66 + 24 - 64 = 26:
+-- 126 in all, so the recipe column starts at 224 - 126 = 98. Deposit, 66 with its arrow,
+-- gives that back when switched off. Past sold is out of the way until a craft sells, and its
+-- room is the recipe's.
 for _, header in ipairs(headers) do
-	if header.column.key == "pastUnits" or header.column.key == "pastProfit" then
+	if header.column.key == "pastUnits" then
 		eq(header.width, nil, header.column.label .. ": out of the way")
 	elseif not header.column.left then
 		eq(header.width >= 6 * #header.column.label + 24, true, header.column.label .. ": label and arrow fit")
 	end
 end
-eq(Header("Recipe").width, 188, "the recipe column starts at its own width, less what the headers took")
+eq(Header("Recipe").width, 98, "the recipe column starts at its own width, less what the headers took")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, true, "switching Deposit off is remembered")
 eq(Header("Deposit").shown, false, "its header goes")
 eq(scrollBox.rows[1].cells[4].shown, false, "and its cells")
-eq(Header("Recipe").width, 188 + 66, "the recipe name takes the room")
-eq(scrollBox.rows[1].cells[1].width, 188 + 66 - 30, "in the rows too")
+eq(Header("Recipe").width, 98 + 66, "the recipe name takes the room")
+eq(scrollBox.rows[1].cells[1].width, 98 + 66 - 30, "in the rows too")
 ColumnBox("Deposit").setSelected()
 eq(options.hiddenColumns.deposit, nil, "switching it back on")
 eq(Header("Deposit").shown and scrollBox.rows[1].cells[4].shown, true, "brings header and cells back")
-eq(Header("Recipe").width, 188, "and the recipe column to its width")
+eq(Header("Recipe").width, 98, "and the recipe column to its width")
 headers[1].scripts.OnClick(headers[1])
 eq(scrollBox.rows[1].entry.name, "Batch B", "clicking Recipe sorts by name")
 headers[1].scripts.OnClick(headers[1])
