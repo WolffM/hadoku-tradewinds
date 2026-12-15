@@ -601,10 +601,12 @@ function AuctionHouse.SendSearchQuery(key, sorts, separateOwnerItems)
 	Orders(sorts)
 	Sent("search", key.itemID)
 end
+-- A key that still carries an item level or suffix is sent as "sell 555:25:7".
 function AuctionHouse.SendSellSearchQuery(key, sorts, separateOwnerItems)
 	Stub.separateOwnerItems = separateOwnerItems
 	Orders(sorts)
-	Sent("sell", key.itemID)
+	local plain = key.itemLevel == 0 and key.itemSuffix == 0
+	Sent("sell", plain and key.itemID or ("%d:%d:%d"):format(key.itemID, key.itemLevel, key.itemSuffix))
 end
 function AuctionHouse.GetNumItemSearchResults(key) return #(Stub.itemResults[key.itemID] or {}) end
 -- Whether the house holds an answer for an item: Stub.unloaded[item id] makes it hold none yet,
@@ -645,7 +647,15 @@ function AuctionHouse.IsSellItemValid(place)
 	local slot = AtPlace(place)
 	return slot ~= nil and not Stub.unsellable[slot.itemID]
 end
-function AuctionHouse.GetItemKeyFromItem(place) return Key(place.itemID) end
+-- Stub.keyLevel[item id] = { item level, suffix }: what a bag item's key carries, as gear's does.
+Stub.keyLevel = {}
+function AuctionHouse.GetItemKeyFromItem(place)
+	local key, level = Key(place.itemID), Stub.keyLevel[place.itemID]
+	if level then
+		key.itemLevel, key.itemSuffix = level[1], level[2]
+	end
+	return key
+end
 function AuctionHouse.GetItemCommodityStatus(place)
 	return Stub.isItem[place.itemID] and Enum.ItemCommodityStatus.Item or Enum.ItemCommodityStatus.Commodity
 end

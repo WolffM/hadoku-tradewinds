@@ -583,12 +583,18 @@ Stub.containers[0][1], Stub.containers[0][3] = false, false
 Stub.Fire("BAG_UPDATE_DELAYED")
 eq(LastSent(), "search 103", "the item gone from the bags, the one after it is chosen")
 -- Gear the game asks for by its sell search, across item levels, as its own sell frame does.
-Stub.isEquipment[555] = true
+-- The bag item's key carries its item level (25) and suffix (7); the search goes without them,
+-- as the game's sell frame clears them, and the answer comes under the key without.
+Stub.isEquipment[555], Stub.keyLevel[555] = true, { 25, 7 }
 Stub.Fire("BAG_UPDATE_DELAYED")
 Click(bagBox.rows[1])
-eq(LastSent() .. " " .. tostring(Stub.separateOwnerItems), "sell 555 false", "gear goes by the sell search, yours not apart")
+eq(LastSent() .. " " .. tostring(Stub.separateOwnerItems), "sell 555 false",
+	"gear goes by the sell search, without its item level and suffix, yours not apart")
 eq(Stub.sortOrders, "4 3", "by buyout, then bid")
-Stub.isEquipment[555] = nil
+Stub.itemResults[555] = { { 9, 1, 6000 } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(Rows(listingBox), "60s | 1 | No | 60s", "and the answer under that key is read")
+Stub.isEquipment[555], Stub.keyLevel[555] = nil, nil
 Click(bagBox.rows[1])
 Stub.itemResults[555] = { { 1, 1, 5000 }, { 2, 1, 4000, true }, { 3, 1, nil } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))

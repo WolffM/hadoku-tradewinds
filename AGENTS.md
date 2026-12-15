@@ -235,6 +235,11 @@ agent needs that those do not say.
   the cause is unverified. `TradewindsDB.searchTrace` keeps the last 80 steps of what was asked
   and what the house held: read it in the saved file when a search stays unanswered, and drop
   the trace once gear is seen found. A name waiting for the server now tries each second, too.
+  It was Selling, not Shopping (the user, later that day: Gazlowe's Charm, clicked in Selling's
+  list; Shopping found gear). The game's sell frame clears gear's item level and suffix from the
+  key before its sell search (`AuctionHouseUtil.ConvertItemSellItemKey`), as Auctionator does
+  (`SaleItem.lua`); Selling asked with the bag item's own key, so the answer came under another.
+  Now cleared in `Selling.lua`'s `Search`. Not yet seen cured in the game.
 - **Nothing of a player's runs in the background unless asked.** Players do not want
   a process running all day (the user, 2026-12-11). Both installers fetch once and
   leave nothing scheduled; fetching on its own is opt-in (`--auto` on Linux, the

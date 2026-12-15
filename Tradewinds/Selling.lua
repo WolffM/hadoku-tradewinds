@@ -316,19 +316,26 @@ end
 -- Blizzard_AuctionHouseFrame.lua): gear by SendSellSearchQuery, anything else by the search
 -- a buyer makes, neither with the owner's items apart, so yours count in the row of their
 -- price. The sell search for a commodity found none up for Bruiseweed in the game.
+-- Gear is asked for under a key without its item level and suffix, as that frame asks
+-- (AuctionHouseUtil.ConvertItemSellItemKey) and Auctionator 358 does: the house answers under
+-- that key, and asked with the bag item's own, Gazlowe's Charm stayed "Searching..." in the
+-- game on 2026-12-15.
 local function Search(item)
 	local itemKey = C_AuctionHouse.GetItemKeyFromItem(item.location)
+	-- Without the item key's info, gear by what the item is.
+	local info = C_AuctionHouse.GetItemKeyInfo(itemKey)
+	local equipment
+	if info then
+		equipment = info.isEquipment
+	else
+		equipment = C_Item.IsEquippableItem(itemKey.itemID)
+	end
+	if equipment then
+		itemKey.itemLevel, itemKey.itemSuffix = 0, 0
+	end
 	searching, unanswered = true, false
 	Pages:Search(Pages.SELLING, itemKey, function(key, isCommodity)
 		local sorts = Pages.Sorts(isCommodity)
-		-- Without the item key's info, gear by what the item is.
-		local info = C_AuctionHouse.GetItemKeyInfo(key)
-		local equipment
-		if info then
-			equipment = info.isEquipment
-		else
-			equipment = C_Item.IsEquippableItem(key.itemID)
-		end
 		if equipment then
 			C_AuctionHouse.SendSellSearchQuery(key, sorts, false)
 		else
