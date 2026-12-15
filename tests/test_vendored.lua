@@ -118,8 +118,9 @@ DeleteCursorItem()
 eq(Deleted(), "120 x2 0", "once")
 
 -- The Trades view --------------------------------------------------------------------------
--- The first four: 2s with no cut, less the 30c deposit lost before, less 4 x 1s = -2s 30c.
--- The next four: 2s less 4s = -2s. The two left were deleted: nothing back, less 2 x 1s.
+-- The 30c deposit lost on the ten pages is 3c a page, on each sale of them. The first four:
+-- 2s with no cut, less 12c, less 4 x 1s = -2s 12c; the next four the same. The two left were
+-- deleted: nothing back, less 6c and 2 x 1s.
 local events = ns.db.history.events
 events[#events - 1].t, events[#events].t = now - DAY, now - 60
 local sales = {}
@@ -128,9 +129,10 @@ for _, row in ipairs(ns.Trades:List({ days = 0, search = "" })) do
 		row.lost or 0, row.cost or 0, row.profit or 0)
 end
 table.sort(sales)
-eq(table.concat(sales, " / "), "Deleted sold 2 got 0 lost 0 cost 200 profit -200 / "
-	.. "Vendored sold 4 got 200 lost 0 cost 400 profit -200 / Vendored sold 4 got 200 lost 30 cost 400 profit -230",
-	"each sale to a vendor is a sale with no cut, set against what the pages cost; the deleted two, a loss of what they cost")
+eq(table.concat(sales, " / "), "Deleted sold 2 got 0 lost 6 cost 200 profit -206 / "
+	.. "Vendored sold 4 got 200 lost 12 cost 400 profit -212 / Vendored sold 4 got 200 lost 12 cost 400 profit -212",
+	"each sale to a vendor is a sale with no cut, set against what the pages cost; the deleted two, a loss of what they cost;"
+	.. " each charged its pages' share of the deposit lost")
 -- The deleted pages count against the way they were had, as a sale for nothing.
 local how
 for _, row in ipairs(ns.Trades:List({ days = 0, search = "" })) do

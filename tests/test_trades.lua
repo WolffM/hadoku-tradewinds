@@ -44,6 +44,7 @@ TradewindsDB = {
 }
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
+TradewindsDB.options.basis = 1 -- the market value these sums are worked on
 local Trades, db = ns.Trades, ns.db
 local events = db.history.events
 
@@ -185,11 +186,13 @@ table.insert(events, { t = now - 3600, who = KYTHE, kind = "listed", key = 108, 
 local cloth = {}
 for _, row in ipairs(Trades:Replay()) do
 	if row.name == "Cloth C" then
-		cloth[#cloth + 1] = ("%s%s x%d cost %d got %d"):format(row.status, row.listed and " listed" or "", row.units, row.cost, row.got)
+		cloth[#cloth + 1] = ("%s%s x%d price %d cost %d got %d"):format(row.status, row.listed and " listed" or "", row.units,
+			row.price, row.cost, row.got)
 	end
 end
 table.sort(cloth)
-eq(table.concat(cloth, " / "), "holding listed x1 cost 1500 got 1900 / holding x1 cost 1500 got 1900",
+-- Its Price is what it is up at, 2500; the one in the bank's is today's, 2000.
+eq(table.concat(cloth, " / "), "holding listed x1 price 2500 cost 1500 got 1900 / holding x1 price 2000 cost 1500 got 1900",
 	"an auction still up is held, not used, and marked listed")
 local clothLabels = {}
 for _, entry in ipairs((Trades:List({ days = 0, search = "cloth c" }))) do
@@ -213,6 +216,23 @@ eq(Find(lostRows, "Cloth C holding"), "Cloth C holding transfer x1 cost 1500 got
 	"a deposit lost on what is still held goes on it")
 eq(Find(lostRows, "Cloth C used"), "Cloth C used stock x1 cost 1500 held 3d", "not on what of it was used")
 eq(Find(lostRows, "Oil O used"), "Oil O used stock x1 lost 20", "nothing left of it: a row of its own, gone")
+-- A sale of some of the units a listing lost a deposit on is charged their share alone. Ten
+-- Wick W bought at 10 each; a listing of all ten lost 100, then one of them again lost 30;
+-- two sold for 50 each, 47.5 after the cut: of the 100, 2 x 10; the 30 all, its unit among
+-- them, it may be: 50 lost. The 80 left waits on the eight held.
+table.insert(events, { t = now - 3 * DAY, who = KYTHE, kind = "bought", key = 130, name = "Wick W", count = 10, price = 100, from = HOUSE })
+table.insert(events, { t = now - 2 * DAY, who = KYTHE, kind = "expired", key = 130, name = "Wick W", count = 10, deposit = 100, from = HOUSE })
+table.insert(events, { t = now - 2 * DAY + 60, who = KYTHE, kind = "cancelled", key = 130, name = "Wick W", count = 1, deposit = 30, from = HOUSE })
+table.insert(events, { t = now - DAY, who = KYTHE, kind = "sold", key = 130, name = "Wick W", count = 2, price = 100, cut = 5, from = HOUSE })
+db.holdings.characters[KYTHE].bags[130] = 8
+local wick = {}
+for _, row in ipairs(Trades:Replay()) do
+	if row.key == 130 then wick[#wick + 1] = ("%s x%d lost %d"):format(row.status, row.units, row.lost or 0) end
+end
+table.sort(wick)
+eq(table.concat(wick, " / "), "holding x8 lost 80 / sold x2 lost 50", "a sale of two of ten bears its share of the deposit, the rest the held")
+for _ = 1, 4 do table.remove(events) end
+db.holdings.characters[KYTHE].bags[130] = nil
 -- Elixir E: 3000 today, no usual, less the 5% cut: 8550 for three.
 eq(Find(lostRows, "Elixir E"), "Elixir E holding stock x3 got 8550 lost 15", "held, of unknown cost: a row of own stock")
 local lostEntries, lostSummary = Trades:List({ days = 0, search = "" })
@@ -321,7 +341,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.text
 	end
 end
-eq(table.concat(headers, ", "), "Item, When, How, Status, Units, Cost, Return, Lost, Profit, Margin, Held, vs Usual", "the columns")
+eq(table.concat(headers, ", "), "Item, When, How, Status, Units, Price, Cost, Return, Lost, Profit, Margin, Held, vs Usual", "the columns")
 
 local function Cells(index)
 	local cells = {}
@@ -334,12 +354,13 @@ local function RowOf(name, status)
 	end
 end
 local herb = RowOf("Herb A", "sold")
-eq(Cells(herb), ("Herb A | %s | Blackwater | Sold | 4 | 4s | 11.4s | 30c | 7.1s | 178%% | 5d | 20%%"):format(
-	os.date("%b %d", now - 5 * DAY)), "a row: item, when, how, status, units, cost, return, lost, profit, margin, held, vs usual")
+-- Sold four for 1200: 3s each.
+eq(Cells(herb), ("Herb A | %s | Blackwater | Sold | 4 | 3s | 4s | 11.4s | 30c | 7.1s | 178%% | 5d | 20%%"):format(
+	os.date("%b %d", now - 5 * DAY)), "a row: item, when, how, status, units, price, cost, return, lost, profit, margin, held, vs usual")
 local stock = RowOf("Oil O", "sold")
 if box.provider.list[stock].how ~= "stock" then stock = stock + 1 end
-eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | |cff808080-|r | 9.5s | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
-	"own stock: what it sold for, nothing else known")
+eq(Cells(stock):match("Own stock .*"), "Own stock | Sold | 2 | 5s | |cff808080-|r | 9.5s | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r",
+	"own stock: what it sold for, 1500 over three, nothing else known")
 
 local function RowTip(index)
 	box.rows[index].scripts.OnEnter(box.rows[index])
@@ -363,8 +384,8 @@ eq(RowTip(stock):match("Sold.*"), "Sold at auction: 0g 10s 0c / Auction cut: -0g
 	"own stock's: no cost known, so what it brought is its profit")
 -- Cloth C bought at Blackwater and used: own stock, but its 1500 cost is known, so it shows.
 local clothUsed = RowOf("Cloth C", "used")
-eq(Cells(clothUsed):match("Own stock .*"), "Own stock | [Used] | 1 | 15s | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | 3d | |cff808080-|r",
-	"bought and used: own stock, at what it cost")
+eq(Cells(clothUsed):match("Own stock .*"), "Own stock | [Used] | 1 | |cff808080-|r | 15s | |cff808080-|r | |cff808080-|r | |cff808080-|r | |cff808080-|r | 3d | |cff808080-|r",
+	"bought and used: own stock, at what it cost, no price")
 eq(RowTip(clothUsed), "Bought: -0g 15s 0c", "its tooltip: what it was bought for, not an unknown cost")
 
 local function TextContaining(pattern)

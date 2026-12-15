@@ -12,9 +12,10 @@
 -- Waylaid Crate was stocked with come off the newest lots: they are mostly bought to fill
 -- it, right before.
 --
--- A deposit lost when a listing expires or is cancelled waits for the item's next sale,
--- which is charged it. What no sale has made up for yet goes on what is held of the item,
--- or else on what was used of it: every lost deposit is in some row, and in the profit.
+-- A deposit lost when a listing expires or is cancelled waits, with the units it was lost
+-- on, for the item's next sales: a sale of some of them is charged their share of it. What
+-- no sale has made up for yet goes on what is held of the item, or else on what was used of
+-- it: every lost deposit is in some row, and in the profit.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
 local Money, SignedMoney, Percent, ShortMoney, ShortSignedMoney = W.Money, W.SignedMoney, W.Percent, W.ShortMoney, W.ShortSignedMoney
@@ -277,6 +278,29 @@ local function Stocked(lots, event, rows)
 	end
 end
 
+-- What a sale of units is charged of the deposits lost on an item: of each listing that
+-- lost one, the share those units are of its units, all of it once they cover it. Each
+-- try of the same units is charged again; what is not charged waits for later sales.
+local function ChargeLost(lost, id, units)
+	local loss = lost[id]
+	if not loss then
+		return 0
+	end
+	local charged, left = 0, {}
+	for _, try in ipairs(loss.tries) do
+		local share = try.units > units and units / try.units or 1
+		charged = charged + try.amount * share
+		if share < 1 then
+			left[#left + 1] = { amount = try.amount * (1 - share), units = try.units - units }
+		end
+	end
+	loss.tries, loss.amount = left, loss.amount - charged
+	if not left[1] then
+		lost[id] = nil
+	end
+	return charged
+end
+
 -- A sale: one row for each way its units came to be had.
 local function Sale(lots, event, lost, rows, postage)
 	local id = event.key or event.name
@@ -284,8 +308,7 @@ local function Sale(lots, event, lost, rows, postage)
 	local taken, rest = Take(lots, id, event.count, event.name)
 	-- What one unit left after the cut, and its share of deposits lost on earlier tries.
 	local net = (event.price - (event.cut or 0)) / event.count
-	local lostEach = (lost[id] and lost[id].amount or 0) / event.count
-	lost[id] = nil
+	local lostEach = ChargeLost(lost, id, event.count) / event.count
 
 	local groups = {}
 	for _, part in ipairs(taken) do
@@ -472,7 +495,7 @@ local soldOut = {}
 
 -- Every trade of the history, unfiltered: sales, what is held, what was used.
 function Trades:Replay()
-	local lots, lost, listed, rows, postage = {}, {}, {}, {}, {}
+	local lots, lost, listed, rows, postage, listedAt = {}, {}, {}, {}, {}, {}
 	soldOut = {}
 	local now = time()
 	for _, item in ipairs(InOrder(ns.db.history.events)) do
@@ -497,15 +520,25 @@ function Trades:Replay()
 				soldOut[id], soldOut[event.name] = event.t, event.t
 			end
 		elseif (event.kind == "expired" or event.kind == "cancelled") and (event.deposit or 0) > 0 then
-			local loss = lost[id] or { amount = 0 }
+			local loss = lost[id] or { amount = 0, tries = {} }
 			loss.amount, loss.t, loss.name, loss.units = loss.amount + event.deposit, event.t, event.name, event.count
+			table.insert(loss.tries, { amount = event.deposit, units = math.max(1, event.count or 1) })
 			lost[id] = loss
 		elseif event.kind == "listed" and event.open > 0 and now - event.t < History.SETTLED_AFTER then
 			listed[id] = (listed[id] or 0) + event.open
+			listedAt[id] = event.each
 		end
 	end
 	Left(lots, listed, lost, rows)
 	LostOnStock(lost, listed, rows, postage)
+	-- The price a unit went for, is up at, or would fetch today.
+	for _, row in ipairs(rows) do
+		if row.status == SOLD then
+			row.price = row.each
+		elseif row.status == HOLDING then
+			row.price = row.listed and listedAt[row.key] or row.each
+		end
+	end
 	return rows
 end
 
@@ -791,12 +824,14 @@ local COLUMNS = {
 	{ key = "statusLabel", label = "Status", width = 60,
 		tip = "Sold, Vendored, Holding (valued today), Listed (held and up for auction now, valued today) or Used (gone, or into a crate; only its lost deposits count)." },
 	{ key = "units", label = "Units", width = 44 },
+	{ key = "price", label = "Price", width = 60,
+		tip = "A unit's price. Sold: what it went for, before the cut. Listed: what it is up at. Holding: today's." },
 	{ key = "cost", label = "Cost", width = 60,
 		tip = "Price paid, or a craft's reagents." },
 	{ key = "got", label = "Return", width = 60,
 		tip = "Sold: after the cut. Holding or Listed: worth today, after the cut." },
 	{ key = "lost", label = "Lost", width = 60,
-		tip = "Deposits lost on listings that expired or were cancelled. Sold: since the last sale. Held or used: not yet made up by a sale. Own stock: and the postage of mailing it." },
+		tip = "Deposits lost on listings that expired or were cancelled. Sold: its units' share of those lost since they were bought. Held or used: not yet made up by a sale. Own stock: and the postage of mailing it." },
 	{ key = "profit", label = "Profit", width = 64, tip = "Return less lost deposits and cost." },
 	{ key = "margin", label = "Margin", width = 52, tip = "Profit over cost." },
 	{ key = "held", label = "Held", width = 44,
@@ -830,13 +865,14 @@ local function FillRow(cells, entry)
 	cells[3]:SetText(entry.howLabel)
 	cells[4]:SetText(color and color:WrapTextInColorCode(entry.statusLabel) or entry.statusLabel)
 	cells[5]:SetText(FormatLargeNumber(entry.units))
-	cells[6]:SetText(ShortMoney(entry.cost))
-	cells[7]:SetText(ShortMoney(entry.got))
-	cells[8]:SetText(Lost(entry.lost))
-	cells[9]:SetText(ShortSignedMoney(entry.profit))
-	cells[10]:SetText(Percent(entry.margin))
-	cells[11]:SetText(Held(entry.held))
-	cells[12]:SetText(Percent(entry.vsUsual))
+	cells[6]:SetText(ShortMoney(entry.price))
+	cells[7]:SetText(ShortMoney(entry.cost))
+	cells[8]:SetText(ShortMoney(entry.got))
+	cells[9]:SetText(Lost(entry.lost))
+	cells[10]:SetText(ShortSignedMoney(entry.profit))
+	cells[11]:SetText(Percent(entry.margin))
+	cells[12]:SetText(Held(entry.held))
+	cells[13]:SetText(Percent(entry.vsUsual))
 end
 
 

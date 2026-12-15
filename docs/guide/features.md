@@ -375,6 +375,7 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | How      | Crafted, Disenchanted, Leveling, Blackwater, Speculation or Own stock (below) |
 | Status   | Sold, Vendored, Deleted, Holding, Listed, or Used                            |
 | Units    | How many                                                                     |
+| Price    | One unit's price: what it sold for before the cut, what it is listed at, or today's |
 | Cost     | What they cost you                                                           |
 | Return   | What the sale left after the cut, or what it would fetch now after the cut   |
 | Lost     | Deposits lost on listings of it that expired or were cancelled               |
@@ -415,7 +416,9 @@ How you came by the units decides what they cost:
 
 Units are matched oldest first, the way they came in. A sale is also charged the
 deposits that earlier listings of the item lost when they expired or were
-cancelled, since relisting is part of what the trade cost. What no sale has
+cancelled, since relisting is part of what the trade cost: of each such listing,
+the share its units are, so selling 141 of a cancelled 1,000 takes 14% of that
+deposit, and the rest waits for the other units. What no sale has
 made up for yet goes on what you still hold of the item, or, if none is left,
 on what was used of it; an item of yours with no cost at all gets a row of own
 stock for them. So every lost deposit is in some row's Lost, and the

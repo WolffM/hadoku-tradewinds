@@ -5,6 +5,11 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Trades** has a **Price** column: what a unit sold for, what it is listed at, or today's
+  price for what you hold.
+- A lost deposit is no longer charged whole to the next sale. Each sale takes the share its
+  units are of the listing that lost it; the rest waits for the other units, or goes on what
+  you still hold.
 - **Gathering**, a new tab (`/tw gather`): where herbs, ore, skins and fish pay best by the
   hour at today's prices, with a vs-usual column for what is squeezed now. Its map draws a
   route through the zone's richest spots; the arrows flip through the five best, and a click
