@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.7.1
 
 - **Gathering**: a route no longer shrinks to a single spot when the zone's richest spot
   stands on ground with no way off it (Alterac Mountains' herbs, and ore in four other
