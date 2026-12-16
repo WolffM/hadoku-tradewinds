@@ -1239,6 +1239,8 @@ local function Build(frame)
 
 	list = W.CreateList({
 		parent = page, inset = inset, columns = COLUMNS, sortKey = "perHour",
+		-- What the window leaves beside the map, so the zone's name takes the rest.
+		width = UI.LIST_WIDTH - (MAP_WIDTH + 12) - 4,
 		hidden = function()
 			return ns.db.options.hiddenGatheringColumns
 		end,
