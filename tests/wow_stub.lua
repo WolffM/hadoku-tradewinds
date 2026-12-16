@@ -421,6 +421,7 @@ end
 Stub.character = { guid = "Player-91-0000000A", name = "Kythe", surname = "Fiddlepaw", class = "PRIEST", level = 60 }
 function G.UnitClass() return "Class", Stub.character.class end
 function G.UnitLevel() return Stub.character.level end
+function G.GetMaxLevelForPlayerExpansion() return 60 end
 -- What the character wears: slot -> link.
 Stub.equipped = {}
 function G.GetInventoryItemLink(_, slot) return Stub.equipped[slot] end

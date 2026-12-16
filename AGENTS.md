@@ -339,7 +339,10 @@ agent needs that those do not say.
   its tiles, with every overlay of the game's `WorldMapOverlay` tables over them, explored or
   not, as `MapExplorationDataProvider.lua` lays them. A zone's levels are its loot-dropping
   foes' (10th to 90th percentile): `C_Map.GetMapLevels` gave Winterspring to a level 44 in
-  the game on 2026-12-14. A route's legs are walked over a 60 x 40 grid of the zone made from the game's own terrain
+  the game on 2026-12-14. A spot of herbs or ore carries the level of the foes within 100 yards
+  of its nodes (90th percentile, the highest of the cell), and fits a character four levels over
+  them (`LEVELS_OVER`): the user, 45 in the Hinterlands on 2026-12-15, was sent among level-60
+  foes and found the zone too hard. A route's legs are walked over a 60 x 40 grid of the zone made from the game's own terrain
   (`tools/terrain.py`: heights and water of the ADTs, read from a local install through CascLib;
   two cells join where the slope is under 50 degrees and the water under 3 yards) and are no
   longer than 1,000 yards. A spawn more than 4 yards under the ground is in a cave and left out:

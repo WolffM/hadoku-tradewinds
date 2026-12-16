@@ -44,6 +44,11 @@ local MAX_STOPS = 30
 local CANDIDATES = 40
 -- Yards a leg of a route goes at most, about 90 seconds riding: a route is one loop of
 -- spots near each other, not a dash across the zone for a single node.
+-- A gatherer is at ease this many levels over the foes round a node (the user, 2026-12-15).
+local LEVELS_OVER = 4
+local function AtEase(foes, level)
+	return foes + LEVELS_OVER <= level or level >= GetMaxLevelForPlayerExpansion()
+end
 local MAX_LEG = 1000
 -- The five best rows the map flips through.
 local CAROUSEL = 5
@@ -294,14 +299,14 @@ end
 ------------------------------------------------------------------------
 -- Routes
 ------------------------------------------------------------------------
--- "x,y,n;..." -> { { x, y, n }, ... }, read once.
+-- "x,y,n,foes;..." -> { { x, y, n, foes (the level of those round it) }, ... }, read once.
 local parsed = {}
 local function Cells(text)
 	local cells = parsed[text]
 	if not cells then
 		cells = {}
-		for x, y, n in text:gmatch("(%d+),(%d+),(%d+)") do
-			cells[#cells + 1] = { tonumber(x), tonumber(y), tonumber(n) / 100 }
+		for x, y, n, foes in text:gmatch("(%d+),(%d+),(%d+),?(%d*)") do
+			cells[#cells + 1] = { tonumber(x), tonumber(y), tonumber(n) / 100, tonumber(foes) or 0 }
 		end
 		parsed[text] = cells
 	end
@@ -610,7 +615,7 @@ end
 -- One zone's herbs or ore: { perNode, perHour, vsUsual, nodes (up at once), skill, items,
 -- route (stops in order, each { x, y, n, value }), length, lap, seenNodes }; nil if none can.
 local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
-	local skill = Skill(kind)
+	local skill, level = Skill(kind), UnitLevel("player")
 	local value, up, usualWeighted, usualTotal, items, bestSkill, bestValue, seenNodes = 0, 0, 0, 0, {}, nil, 0, 0
 	local byCell, slow = {}, {}
 	for name, text in pairs(spots) do
@@ -621,15 +626,17 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 			local each, vsUsual, worth = LootValue(loot, houseKey)
 			local count, respawn = 0, node.respawn or RESPAWN
 			for _, cell in ipairs(Cells(text)) do
-				count = count + cell[3]
-				local key = math.floor(cell[1] / CELL) .. ":" .. math.floor(cell[2] / CELL)
-				local stop = byCell[key] or { x = 0, y = 0, n = 0, value = 0, weight = 0, parts = {} }
-				byCell[key] = stop
-				stop.x, stop.y = stop.x + cell[1] * cell[3], stop.y + cell[2] * cell[3]
-				stop.n, stop.value = stop.n + cell[3], stop.value + cell[3] * each
-				-- A node slow to come back weighs less: what it gives over five minutes.
-				stop.weight = stop.weight + cell[3] * each * RESPAWN / respawn
-				stop.parts[#stop.parts + 1] = { value = cell[3] * each, respawn = respawn }
+				if not options.fit or AtEase(cell[4], level) then
+					count = count + cell[3]
+					local key = math.floor(cell[1] / CELL) .. ":" .. math.floor(cell[2] / CELL)
+					local stop = byCell[key] or { x = 0, y = 0, n = 0, value = 0, weight = 0, parts = {} }
+					byCell[key] = stop
+					stop.x, stop.y = stop.x + cell[1] * cell[3], stop.y + cell[2] * cell[3]
+					stop.n, stop.value = stop.n + cell[3], stop.value + cell[3] * each
+					-- A node slow to come back weighs less: what it gives over five minutes.
+					stop.weight = stop.weight + cell[3] * each * RESPAWN / respawn
+					stop.parts[#stop.parts + 1] = { value = cell[3] * each, respawn = respawn }
+				end
 			end
 			value, up = value + each * count, up + count
 			if vsUsual then
@@ -770,10 +777,13 @@ function Gathering:List(filter)
 		-- The levels of the zone's foes in the classic world: the game's own map table gives
 		-- Forever's wide ranges (Winterspring from far below 54).
 		local low, high = place.levels and place.levels[1], place.levels and place.levels[2]
+		-- Herbs and ore go by the foes round each spot; fishing wants the zone's lowest that far
+		-- under; skinning means fighting them, so the zone's lowest is enough.
 		if not filter.fit or not low or low <= level then
 			for _, kind in ipairs(KIND_ORDER) do
 				local got = place[kind]
-				if got and (not filter.kind or filter.kind == kind) and (not filter.fit or Skill(kind)) then
+				if got and (not filter.kind or filter.kind == kind) and (not filter.fit or Skill(kind))
+					and not (filter.fit and kind == "fish" and low and not AtEase(low, level)) then
 					local entry
 					if kind == "fish" then
 						entry = FishPlace(zone, got, filter, houseKey)

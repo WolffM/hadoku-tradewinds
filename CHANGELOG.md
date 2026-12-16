@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering**'s My level & skill goes by the foes round each spot: a herb or vein counts
+  only where they are four levels or more under you, so a zone's hard corners stay off the
+  route, and a zone you can barely enter shows little.
 - **Power-up** no longer overrates critical strike, hit, dodge, parry and block on gear:
   each point of rating counted as a whole percent (14 critical strike scored 140 for a
   strength fighter; it is 1%, and scores 10). A row's tooltip shows them in percent.

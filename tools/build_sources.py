@@ -741,6 +741,7 @@ GATHER_LOCKS = {2: "herb", 3: "ore"}  # the game's Lock types a gatherer's skill
 CONTINENTS = (0, 1)  # Eastern Kingdoms and Kalimdor: the world maps zones are drawn on
 CELL = 25            # per mille of a zone's map: the cells nodes are summed in, about 80 yards
 RESPAWN = 300        # seconds: most nodes are up again this long after they are taken
+NEAR_FOE = 100       # yards: the foes this close to a node are the ones a gatherer meets
 NEIGHBOUR = 300      # yards: a node with no zone of its own takes that of the nearest within this
 WALK = (60, 40)      # cells across and down a zone's map in which where one can go is marked
 CRITTER = 8          # creature type: rabbits and the like, at level 1 everywhere
@@ -806,19 +807,39 @@ class Zones:
         return round(y1 - y0), round(x1 - x0)
 
 
-def zone_levels(dump, near):
-    """The levels of each zone's foes: the 10th and 90th percentile of the creatures that
-    drop loot there, critters and those with a service (vendors, guards' masters) left out."""
+def foes_of(dump):
+    """The world's foes, (map, x, y, level) each: the creatures that drop loot, critters and
+    those with a service (vendors, guards' masters) left out."""
     foes = {int(r["Entry"]): (int(r["MinLevel"]) + int(r["MaxLevel"])) // 2
             for r in sql_rows(dump, "creature_template")
             if int(r["LootId"]) and int(r["CreatureType"]) != CRITTER and not int(r["NpcFlags"])}
+    return [(int(r["map"]), float(r["position_x"]), float(r["position_y"]), foes[int(r["id"])])
+            for r in sql_rows(dump, "creature") if foes.get(int(r["id"])) and int(r["map"]) in CONTINENTS]
+
+
+class FoesNear:
+    """The level of the foes round a spot: the 90th percentile of those within NEAR_FOE yards,
+    0 with none."""
+
+    def __init__(self, foes):
+        self.cells = {}
+        for place, x, y, level in foes:
+            self.cells.setdefault((place, int(x // NEAR_FOE), int(y // NEAR_FOE)), []).append((x, y, level))
+
+    def level(self, place, x, y):
+        found = sorted(level for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                       for fx, fy, level in self.cells.get((place, int(x // NEAR_FOE) + dx, int(y // NEAR_FOE) + dy), [])
+                       if (fx - x) ** 2 + (fy - y) ** 2 <= NEAR_FOE ** 2)
+        return found[len(found) * 9 // 10] if found else 0
+
+
+def zone_levels(foes, near):
+    """The levels of each zone's foes: their 10th and 90th percentile."""
     levels = {}
-    for r in sql_rows(dump, "creature"):
-        level = foes.get(int(r["id"]))
-        if level and int(r["map"]) in CONTINENTS:
-            zone = near(int(r["map"]), float(r["position_x"]), float(r["position_y"]))
-            if zone:
-                levels.setdefault(zone, []).append(level)
+    for place, x, y, level in foes:
+        zone = near(place, x, y)
+        if zone:
+            levels.setdefault(zone, []).append(level)
     out = {}
     for zone, found in levels.items():
         found.sort()
@@ -859,7 +880,8 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
     terrains is the game's ground by continent (terrain.Terrain): a node under it is in a
     cave, counted in caves and left out of the cells.
     A node's spawns count by how many of its pool are up at once, in cells of its zone's map
-    (x, y the cell's middle per mille, n nodes up there a hundredfold). A vein mined three
+    (x, y the cell's middle per mille, n nodes up there a hundredfold, then the level of the
+    foes round its nodes, the highest of them). A vein mined three
     times counts three loots. Fish are a cast's catch; skins one creature's."""
     zones = Zones(ui_maps, assignments)
     lock_skill = {}
@@ -954,6 +976,8 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
                         best = (d, zone)
         return best[1] if best else zones.nearest_middle(place, x, y)
 
+    foes = foes_of(dump)
+    foes_near = FoesNear(foes)
     places, cells, caves = {}, {}, {}
     for name, place, x, y, up, zone, cave in spawns:
         zone = zone or near(place, x, y)
@@ -964,13 +988,14 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
             continue
         mx, my = zones.map_point(zone, x, y)
         key = (zone, nodes[name]["kind"], name, mx // CELL, my // CELL)
-        cell = cells.setdefault(key, [0.0, 0.0, 0.0])
+        cell = cells.setdefault(key, [0.0, 0.0, 0.0, 0])
         cell[0], cell[1], cell[2] = cell[0] + mx * up, cell[1] + my * up, cell[2] + up
-    for (zone, kind, name, _, _), (sx, sy, up) in sorted(cells.items()):
+        cell[3] = max(cell[3], foes_near.level(place, x, y))
+    for (zone, kind, name, _, _), (sx, sy, up, foe) in sorted(cells.items()):
         if up > 0:
             spots = places.setdefault(zone, {}).setdefault(kind, {})
             spots[name] = (spots.get(name, "") + ";" if name in spots else "") + \
-                f"{round(sx / up)},{round(sy / up)},{round(up * 100)}"
+                f"{round(sx / up)},{round(sy / up)},{round(up * 100)},{foe}"
 
     # Fish: the catch of a cast in each zone's own waters, at the skill its waters ask.
     area_parent = {int(r["ID"]): int(r["ParentAreaID"]) for r in areas}
@@ -1018,7 +1043,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
         if middle != RESPAWN:
             nodes[name]["respawn"] = middle
     # Each zone's foes' levels, where one can go, its icon and its map's overlays.
-    levels = zone_levels(dump, near)
+    levels = zone_levels(foes, near)
     icons = {}
     for r in achievements:
         title = r["Title_lang"]

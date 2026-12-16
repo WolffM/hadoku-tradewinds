@@ -865,10 +865,12 @@ the list goes by the hour.
 A row's tooltip lists what it gives most of in gold, what one node (a cast, a
 skinning) gives after the cut, and the skill its best node asks.
 
-**My level & skill**, ticked to begin with, keeps to zones your level has reached
-(the lowest level of their foes),
-the ways you have the profession for, and the nodes your skill can gather; untick it
-to see them all. Under **Options**, the way of gathering.
+**My level & skill**, ticked to begin with, keeps to what your character can
+gather at ease: the ways you have the profession for, the nodes your skill can
+gather, and of herbs and ore only the spots whose nearby foes are four levels or
+more under you, so a corner of a zone that is too hard is left off the route. A
+zone shows once you reach its lowest foes' level (fishing: four levels over
+them). At the highest level everything fits. Untick it to see them all. Under **Options**, the way of gathering.
 
 The route is grown from the zone's richest spot: each step adds the spot, at the
 place in the loop, that most raises what an hour gives, and it stops when none

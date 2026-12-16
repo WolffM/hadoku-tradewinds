@@ -68,7 +68,7 @@ its `gathering` table are derived by `tools/build_sources.py` from [cmangos clas
 the classic world database of the CMaNGOS project: its creatures' levels,
 spawns and loot, its gathering nodes, its pools and its fishing. Only sums are
 kept: the band, a node kind's expected loot and respawn, the nodes up at once in
-cells of each zone's map, a zone's catch, its skinning by skill and its foes' levels. None of the
+cells of each zone's map with the level of the foes round them, a zone's catch, its skinning by skill and its foes' levels. None of the
 database's rows is in this repository or a release. The file names the commit
 it was built from. classic-db is under the GNU General Public License, version 3
 (<https://www.gnu.org/licenses/gpl-3.0.html>).

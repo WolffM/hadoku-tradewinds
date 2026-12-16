@@ -116,6 +116,12 @@ eq(Place(entries, "fish") ~= nil, true, "fishing 1 reaches the zone's waters")
 -- A zone for levels 20 to 30 is beyond a level 10.
 Stub.character.level = 10
 eq(#List(true) .. " " .. #List(false), "0 4", "level 10: none of the zone; all of it without the tick")
+-- The foes round the south-east Patch are 28: a level 30, not four levels over them, gathers
+-- the other three. The zone's lowest are 20, so a level 22 does not fish there yet.
+Stub.character.level = 30
+eq(Place(List(true), "herb").nodes .. " " .. tostring(Place(List(true), "fish") ~= nil), "3 true", "level 30: the Patch among foes of 28 left out")
+Stub.character.level = 22
+eq(Place(List(true), "herb").nodes .. " " .. tostring(Place(List(true), "fish") ~= nil), "3 false", "level 22: herbs, no fishing among foes of 20")
 Stub.character.level = 60
 
 ------------------------------------------------------------------------
