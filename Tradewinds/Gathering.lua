@@ -49,6 +49,18 @@ local LEVELS_OVER = 4
 local function AtEase(foes, level)
 	return foes + LEVELS_OVER <= level or level >= GetMaxLevelForPlayerExpansion()
 end
+-- The seconds the foes by a node cost a gatherer of a level, an estimate by classic's rules of
+-- thumb: of the crowd within 30 yards, those within the range they attack from (20 yards at
+-- the same level, a yard more or less a level, 5 to 45) are fought, each 25 seconds at the
+-- same level and 15% less or more a level, 5 to 90.
+local function FightSeconds(crowd, foes, level)
+	local reach = math.min(45, math.max(5, 20 + foes - level))
+	return crowd * (reach / 30) ^ 2 * math.min(90, math.max(5, 25 * 1.15 ^ (foes - level)))
+end
+-- A stop's time in nodes' worth: its nodes, and its fights as so many more.
+local function Busy(stop, kind)
+	return stop.n + (stop.fight or 0) / KINDS[kind].visit
+end
 local MAX_LEG = 1000
 -- The five best rows the map flips through.
 local CAROUSEL = 5
@@ -299,14 +311,15 @@ end
 ------------------------------------------------------------------------
 -- Routes
 ------------------------------------------------------------------------
--- "x,y,n,foes;..." -> { { x, y, n, foes (the level of those round it) }, ... }, read once.
+-- "x,y,n,foes,crowd;..." -> { { x, y, n, foes (the level of those round it), crowd (how many
+-- stand by a node) }, ... }, read once.
 local parsed = {}
 local function Cells(text)
 	local cells = parsed[text]
 	if not cells then
 		cells = {}
-		for x, y, n, foes in text:gmatch("(%d+),(%d+),(%d+),?(%d*)") do
-			cells[#cells + 1] = { tonumber(x), tonumber(y), tonumber(n) / 100, tonumber(foes) or 0 }
+		for x, y, n, foes, crowd in text:gmatch("(%d+),(%d+),(%d+),?(%d*),?(%d*)") do
+			cells[#cells + 1] = { tonumber(x), tonumber(y), tonumber(n) / 100, tonumber(foes) or 0, (tonumber(crowd) or 0) / 10 }
 		end
 		parsed[text] = cells
 	end
@@ -563,7 +576,7 @@ function Gathering.Route(stops, size, kind, ground)
 	end
 	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
 	local route, used = { 1 }, { [1] = true }
-	local length, nodes, fastValue, slowHour = 0, stops[1].n, fast[1], slow[1]
+	local length, nodes, fastValue, slowHour = 0, Busy(stops[1], kind), fast[1], slow[1]
 	local hour = Hour(length, nodes, fastValue, slowHour)
 	while #route < MAX_STOPS do
 		local best, bestAt, bestPlace, bestLength, bestPays, bestFree
@@ -573,12 +586,12 @@ function Gathering.Route(stops, size, kind, ground)
 					local a, b = route[place], route[place % #route + 1]
 					if clear[a][candidate] and clear[candidate][b] then
 						local added = distance[a][candidate] + distance[candidate][b] - (#route > 1 and distance[a][b] or 0)
-						local gain = Hour(length + added, nodes + stops[candidate].n, fastValue + fast[candidate],
+						local gain = Hour(length + added, nodes + Busy(stops[candidate], kind), fastValue + fast[candidate],
 							slowHour + slow[candidate])
 						-- A lap shorter than the respawn makes a stop free, and the richest may be the
 						-- farthest: of the free ones, the stop whose own time pays best, before any other.
-						local free = LapOf(length + added, nodes + stops[candidate].n, kind) <= RESPAWN
-						local own = added / speed + stops[candidate].n * KINDS[kind].visit
+						local free = LapOf(length + added, nodes + Busy(stops[candidate], kind), kind) <= RESPAWN
+						local own = added / speed + Busy(stops[candidate], kind) * KINDS[kind].visit
 						local pays = free and (fast[candidate] * 3600 + slow[candidate] * RESPAWN) / own or gain
 						if gain > hour and (not best or (free and not bestFree) or (free == bestFree and pays > bestPays)) then
 							bestPays, bestFree = pays, free
@@ -594,7 +607,7 @@ function Gathering.Route(stops, size, kind, ground)
 		table.insert(route, bestPlace + 1, bestAt)
 		used[bestAt] = true
 		length, hour = bestLength, best
-		nodes, fastValue, slowHour = nodes + stops[bestAt].n, fastValue + fast[bestAt], slowHour + slow[bestAt]
+		nodes, fastValue, slowHour = nodes + Busy(stops[bestAt], kind), fastValue + fast[bestAt], slowHour + slow[bestAt]
 	end
 	local ordered = {}
 	for index, at in ipairs(route) do
@@ -629,10 +642,11 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 				if not options.fit or AtEase(cell[4], level) then
 					count = count + cell[3]
 					local key = math.floor(cell[1] / CELL) .. ":" .. math.floor(cell[2] / CELL)
-					local stop = byCell[key] or { x = 0, y = 0, n = 0, value = 0, weight = 0, parts = {} }
+					local stop = byCell[key] or { x = 0, y = 0, n = 0, value = 0, weight = 0, fight = 0, parts = {} }
 					byCell[key] = stop
 					stop.x, stop.y = stop.x + cell[1] * cell[3], stop.y + cell[2] * cell[3]
 					stop.n, stop.value = stop.n + cell[3], stop.value + cell[3] * each
+					stop.fight = stop.fight + cell[3] * FightSeconds(cell[5], cell[4], level)
 					-- A node slow to come back weighs less: what it gives over five minutes.
 					stop.weight = stop.weight + cell[3] * each * RESPAWN / respawn
 					stop.parts[#stop.parts + 1] = { value = cell[3] * each, respawn = respawn }
@@ -676,7 +690,7 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 	-- Kept while the spots and what they give stay the same: a route takes a while to grow.
 	local parts = { zone, kind, UnitLevel("player") >= RIDE_LEVEL and "ride" or "run" }
 	for _, stop in ipairs(stops) do
-		parts[#parts + 1] = ("%d,%d,%d"):format(stop.x, stop.y, stop.weight)
+		parts[#parts + 1] = ("%d,%d,%d,%d"):format(stop.x, stop.y, stop.weight, stop.fight)
 	end
 	local key = table.concat(parts, ";")
 	local route = routes[key]
@@ -685,16 +699,17 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 		routes[key] = route
 	end
 	local length = #route > 1 and TourLength(route, size, ground) or 0
-	local lapNodes = 0
+	local lapNodes, fight = 0, 0
 	for _, stop in ipairs(route) do
-		lapNodes = lapNodes + stop.n
+		lapNodes = lapNodes + Busy(stop, kind)
+		fight = fight + stop.fight
 	end
 	local lap = LapOf(length, lapNodes, kind)
 	local perHour = HourOf(route, lap)
 	return {
 		perNode = value / up, perHour = perHour, nodes = up, skill = bestSkill,
 		vsUsual = usualTotal > 0 and usualWeighted / usualTotal or nil, items = items, route = route, ground = ground,
-		length = length, lap = lap, seenNodes = seenNodes, slow = slow,
+		length = length, lap = lap, fight = fight, seenNodes = seenNodes, slow = slow,
 	}
 end
 
@@ -990,8 +1005,9 @@ function Gathering:ShowOnMap(entry)
 	DrawTiles(entry.zone)
 	DrawRoute(entry)
 	if entry.route then
-		mapNote:SetText(("%d stops, %d yards a lap, %d min with gathering"):format(#entry.route, entry.length,
-			math.floor(entry.lap / 60 + 0.5)))
+		mapNote:SetText(("%d stops, %d yards a lap, %d min with gathering%s"):format(#entry.route, entry.length,
+			math.floor(entry.lap / 60 + 0.5),
+			entry.fight >= 30 and (", %.0f of them fighting"):format(math.max(1, entry.fight / 60)) or ""))
 	else
 		mapNote:SetText(entry.kind == "fish" and "Any water of the zone." or "Its creatures, wherever they roam.")
 	end

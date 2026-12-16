@@ -342,7 +342,9 @@ agent needs that those do not say.
   the game on 2026-12-14. A spot of herbs or ore carries the level of the foes within 100 yards
   of its nodes (90th percentile, the highest of the cell), and fits a character four levels over
   them (`LEVELS_OVER`): the user, 45 in the Hinterlands on 2026-12-15, was sent among level-60
-  foes and found the zone too hard. A route's legs are walked over a 60 x 40 grid of the zone made from the game's own terrain
+  foes and found the zone too hard. The foes within 30 yards of a node cost its stop seconds
+  (`FightSeconds`: those inside an attack range of 20 yards plus the level gap, 25 seconds each
+  at the same level, 15% a level), numbers of thumb the user asked for the same day, untested. A route's legs are walked over a 60 x 40 grid of the zone made from the game's own terrain
   (`tools/terrain.py`: heights and water of the ADTs, read from a local install through CascLib;
   two cells join where the slope is under 50 degrees and the water under 3 yards) and are no
   longer than 1,000 yards. A spawn more than 4 yards under the ground is in a cave and left out:

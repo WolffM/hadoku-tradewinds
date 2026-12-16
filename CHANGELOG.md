@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering** counts the foes standing by each node: a spot in a crowd costs fighting
+  time, more of it the closer your level is to theirs, so routes lean to quieter spots.
 - **Gathering**'s My level & skill goes by the foes round each spot: a herb or vein counts
   only where they are four levels or more under you, so a zone's hard corners stay off the
   route, and a zone you can barely enter shows little.

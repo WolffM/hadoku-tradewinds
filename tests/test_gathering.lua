@@ -76,8 +76,12 @@ eq(("%.3f"):format(herb.length), ("%.3f"):format(length), "3785.1 yards a lap")
 local yards, way = Gathering.Way(Tradewinds_Sources.gathering.places[1433].walk, { 1200, 800 }, { x = 100, y = 410 }, { x = 100, y = 610 })
 eq(("%.2f %s"):format(yards, tostring(#way > 2)), ("%.2f true"):format(7 * math.sqrt(800) + 34 * 20), "round the ridge's end: 878 yards")
 length = herb.length
-local lap = length / 11.2 + 18
-eq(herb.lap, lap, "338 seconds riding and 18 gathering")
+-- Two foes of 28 stand by C's Patch. A level 60 is attacked from 5 yards, the least, so of
+-- the two within 30 yards (5 / 30) squared are fought, 5 seconds each, the least: 0.28 s a lap.
+local fight = 2 * (5 / 30) ^ 2 * 5
+eq(("%.4f"):format(herb.fight), ("%.4f"):format(fight), "0.28 seconds a lap fighting the foes by one Patch")
+local lap = length / 11.2 + 18 + fight
+eq(herb.lap, lap, "338 seconds riding, 18 gathering and 0.28 fighting")
 eq(herb.perHour, 1567.5 / lap * 3600, "an hour: 10.1 laps of 1567.5")
 -- Two Copper Veins at one spot, 3 x 85.5 each: a lap of 18 seconds waits for the five
 -- minutes a node takes to come back.

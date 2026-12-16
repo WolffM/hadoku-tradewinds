@@ -741,6 +741,7 @@ GATHER_LOCKS = {2: "herb", 3: "ore"}  # the game's Lock types a gatherer's skill
 CONTINENTS = (0, 1)  # Eastern Kingdoms and Kalimdor: the world maps zones are drawn on
 CELL = 25            # per mille of a zone's map: the cells nodes are summed in, about 80 yards
 RESPAWN = 300        # seconds: most nodes are up again this long after they are taken
+CROWD = 30           # yards: the foes this close to a node are in a gatherer's way
 NEAR_FOE = 100       # yards: the foes this close to a node are the ones a gatherer meets
 NEIGHBOUR = 300      # yards: a node with no zone of its own takes that of the nearest within this
 WALK = (60, 40)      # cells across and down a zone's map in which where one can go is marked
@@ -832,6 +833,12 @@ class FoesNear:
                        if (fx - x) ** 2 + (fy - y) ** 2 <= NEAR_FOE ** 2)
         return found[len(found) * 9 // 10] if found else 0
 
+    def crowd(self, place, x, y):
+        """How many foes stand within CROWD yards of a spot."""
+        return sum(1 for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                   for fx, fy, _ in self.cells.get((place, int(x // NEAR_FOE) + dx, int(y // NEAR_FOE) + dy), [])
+                   if (fx - x) ** 2 + (fy - y) ** 2 <= CROWD ** 2)
+
 
 def zone_levels(foes, near):
     """The levels of each zone's foes: their 10th and 90th percentile."""
@@ -881,7 +888,8 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
     cave, counted in caves and left out of the cells.
     A node's spawns count by how many of its pool are up at once, in cells of its zone's map
     (x, y the cell's middle per mille, n nodes up there a hundredfold, then the level of the
-    foes round its nodes, the highest of them). A vein mined three
+    foes round its nodes, the highest of them, and how many foes stand within CROWD yards of a
+    node there, tenfold). A vein mined three
     times counts three loots. Fish are a cast's catch; skins one creature's."""
     zones = Zones(ui_maps, assignments)
     lock_skill = {}
@@ -988,14 +996,15 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
             continue
         mx, my = zones.map_point(zone, x, y)
         key = (zone, nodes[name]["kind"], name, mx // CELL, my // CELL)
-        cell = cells.setdefault(key, [0.0, 0.0, 0.0, 0])
+        cell = cells.setdefault(key, [0.0, 0.0, 0.0, 0, 0.0])
         cell[0], cell[1], cell[2] = cell[0] + mx * up, cell[1] + my * up, cell[2] + up
         cell[3] = max(cell[3], foes_near.level(place, x, y))
-    for (zone, kind, name, _, _), (sx, sy, up, foe) in sorted(cells.items()):
+        cell[4] += foes_near.crowd(place, x, y) * up
+    for (zone, kind, name, _, _), (sx, sy, up, foe, crowd) in sorted(cells.items()):
         if up > 0:
             spots = places.setdefault(zone, {}).setdefault(kind, {})
             spots[name] = (spots.get(name, "") + ";" if name in spots else "") + \
-                f"{round(sx / up)},{round(sy / up)},{round(up * 100)},{foe}"
+                f"{round(sx / up)},{round(sy / up)},{round(up * 100)},{foe},{round(crowd / up * 10)}"
 
     # Fish: the catch of a cast in each zone's own waters, at the skill its waters ask.
     area_parent = {int(r["ID"]): int(r["ParentAreaID"]) for r in areas}

@@ -870,7 +870,11 @@ gather at ease: the ways you have the profession for, the nodes your skill can
 gather, and of herbs and ore only the spots whose nearby foes are four levels or
 more under you, so a corner of a zone that is too hard is left off the route. A
 zone shows once you reach its lowest foes' level (fishing: four levels over
-them). At the highest level everything fits. Untick it to see them all. Under **Options**, the way of gathering.
+them). At the highest level everything fits. Untick it to see them all. Ticked or
+not, the foes standing by a node cost its stop time: the nearer your level is
+to theirs, the more of them come at you and the longer each takes, so a spot in
+a crowd is worth less and the note under the map says how much of a lap is
+fighting. Under **Options**, the way of gathering.
 
 The route is grown from the zone's richest spot: each step adds the spot, at the
 place in the loop, that most raises what an hour gives, and it stops when none
