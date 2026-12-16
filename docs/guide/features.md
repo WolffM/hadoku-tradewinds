@@ -875,7 +875,7 @@ the list goes by the hour.
 | Zone     | The zone                                                                           |
 | Way      | Herbs, Ore, Skins or Fish                                                          |
 | Level    | The levels of the zone's foes in the classic world                                 |
-| Gold/h   | An estimate: a lap of the zone's route (below), every node up taken once a lap     |
+| Gold/h   | An estimate: laps of the zone's route (below) for half an hour, the nodes by the way taken too |
 | Usual    | Its loot now against its usual price: above 0, a mat is squeezed and pays more today |
 | Yours/h  | An hour of your own loops there, at today's prices                                |
 
@@ -910,8 +910,27 @@ waypoint to the stop nearest your click, drawn white. A lap is ridden at a class
 mount's speed from level 40 (on foot before), with 4 seconds a herb and 9 a vein
 (it is mined three times), and lasts no less than the five minutes a node takes to
 come back. A node slower than that, as Black Lotus's hour, counts once a respawn,
-and its tooltip says so. Skinning counts a creature each 40 seconds, fishing a cast
-each 15, with no route: any water or creature of the zone.
+and its tooltip says so.
+
+Most nodes belong to a pool: a stretch of the zone, often 900 yards wide, where
+about one place in eight has a node up, and where a node taken comes back at
+another of its places. So a lap gets back only the share of a pool the route
+covers: half of it, then half of that. The hour is judged over half an hour of
+laps, which makes a tight loop of a few rich spots in a wide pool worth little
+after its first lap, and a route through most of a pool worth nearly all of it
+every lap. A small pool, a few places close together, comes back where it was.
+The nodes within 100 yards of the way are counted too, as tracking shows them
+and you take them in passing: small dots on the map, counted in the note under
+it. Going aside for one costs its yards there and back.
+
+Skinning counts a creature each 40 seconds, with no route: any creature of the
+zone. Fishing counts a cast each 15, in the best water your skill can fish. A
+zone's own catch is in any water of it, but a coast, a river or a lake may have a
+catch of its own: each of those is a dot on the map where its water meets the
+land, the best the biggest, and the row's tooltip lists them with a cast's worth
+and the skill each asks. Click a fishing row for the waypoint on its best water,
+or the map for another; where the zone's own water is the best there is no place
+to send you. A loop's catches price the water they were made in.
 
 **Start loop** at the bottom notes what you gather until you click **Stop loop**:
 each node's, skinning's and catch's loot, where you stood and when. Nothing is noted

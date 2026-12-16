@@ -792,6 +792,8 @@ G.C_SpellBook = { IsSpellKnown = function() return false end }
 -- { x, y } there; Stub.mapArt[zone] = { layer, textures }.
 -- A waypoint set lands in Stub.waypoint.
 Stub.mapArt, Stub.playerPosition = {}, { 0.5, 0.5 }
+-- Stub.subZone is the name of the area the character stands in.
+G.GetSubZoneText = function() return Stub.subZone or "" end
 G.C_Map = {
 	GetBestMapForUnit = function() return Stub.playerMap end,
 	GetPlayerMapPosition = function()
@@ -799,6 +801,7 @@ G.C_Map = {
 		return { GetXY = function() return x, y end }
 	end,
 	GetMapInfo = function(zone) return { mapID = zone, name = "Zone Z" .. zone } end,
+	GetAreaInfo = function(area) return "Area A" .. area end,
 	GetMapArtLayers = function(zone) return Stub.mapArt[zone] and { Stub.mapArt[zone].layer } end,
 	GetMapArtLayerTextures = function(zone) return Stub.mapArt[zone] and Stub.mapArt[zone].textures end,
 	CanSetUserWaypointOnMap = function() return true end,

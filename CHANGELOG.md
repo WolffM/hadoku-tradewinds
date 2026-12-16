@@ -3,6 +3,16 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Gathering** knows that most nodes come back somewhere else in their pool, not where
+  they were taken: a tight loop of a few rich spots no longer counts them as back every
+  lap. It also counts the nodes you pass within 100 yards of the way, shown as small dots.
+  A route through most of a zone is worth more than before, a loop of four or five spots
+  in a wide pool much less.
+- **Gathering**'s fishing rows mark the waters that have a catch of their own (a coast, a
+  river, a lake), price each, and put the waypoint on the best one your skill can fish.
+
 ## v3.8.0
 
 - **Speculation** also lists reagents that keep spiking though no craft that sells pays

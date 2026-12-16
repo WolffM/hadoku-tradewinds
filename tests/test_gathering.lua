@@ -88,9 +88,12 @@ eq(herb.perHour, 1567.5 / lap * 3600, "an hour: 10.1 laps of 1567.5")
 local ore = Place(entries, "ore")
 eq(ore.perNode .. " " .. ore.lap, "256.5 300", "a vein 256.5; a lap no shorter than 5 minutes")
 eq(ore.perHour, 513 / 300 * 3600, "12 laps of 513 an hour")
--- A cast's catch, 85.5, every 15 seconds.
+-- A cast's catch every 15 seconds, in the best of the zone's waters: its own give 85.5, area
+-- 9001 half of that, area 9002 an Oil O, 456.
 local fish = Place(entries, "fish")
-eq(fish.perNode .. " " .. fish.perHour, "85.5 20520", "fishing: 85.5 a cast, 240 casts an hour")
+eq(fish.perNode .. " " .. fish.perHour .. " " .. fish.water, "456 109440 9002", "fishing: 456 a cast in area 9002, 240 casts an hour")
+eq(("%s %s, %s %s"):format(fish.spots[1].name, fish.spots[1].value, fish.spots[2].name, fish.spots[2].value),
+	"Area A9002 456, Area A9001 42.75", "the waters with a catch of their own, the best first")
 -- Four creatures give Cloth C (1900), two Potion P (855): 9310 over 6 a skinning, one each 40s.
 local skin = Place(entries, "skin")
 eq(skin.perNode, 9310 / 6, "skinning: 1551.67 a creature")
@@ -99,7 +102,7 @@ eq(skin.perHour, 9310 / 6 * 90, "90 an hour")
 -- Luremaster 2/2: half a fish more a cast, with a lure on.
 Stub.legacyRanks[110293] = 2
 fish = Place(List(false), "fish")
-eq(fish.perNode .. " " .. fish.extra, "128.25 0.5", "Luremaster 2/2: 85.5 x 1.5")
+eq(fish.perNode .. " " .. fish.extra, "684 0.5", "Luremaster 2/2: 456 x 1.5")
 Stub.legacyRanks[110293] = nil
 
 ------------------------------------------------------------------------
@@ -116,7 +119,10 @@ herb = Place(entries, "herb")
 eq(herb.perNode .. " " .. herb.nodes, "342 4", "herbs: the Patches only")
 eq(herb.perHour .. " " .. #herb.route, "8208 2", "an hour of two corners, there and back")
 eq(Place(entries, "skin").perNode, 1900, "skinning 150: the creatures at 100 only")
-eq(Place(entries, "fish") ~= nil, true, "fishing 1 reaches the zone's waters")
+-- Area 9002 asks fishing 150: the zone's own water, 85.5, is the best left, over area 9001's.
+fish = Place(entries, "fish")
+eq(fish.perNode .. " " .. tostring(fish.water) .. " " .. #fish.spots, "85.5 nil 1", "fishing 1: the zone's own waters, one lesser marked")
+eq(Gathering:Pin(fish), false, "no waypoint where any water of the zone is the best")
 -- A zone for levels 20 to 30 is beyond a level 10.
 Stub.character.level = 10
 eq(#List(true) .. " " .. #List(false), "0 4", "level 10: none of the zone; all of it without the tick")
@@ -213,6 +219,13 @@ eq(title.text, "1/3  Zone Z1433 · Skinning", "the map shows the best, first of 
 -- richest spot, the westmost corner.
 box.rows[3].scripts.OnClick(box.rows[3], "LeftButton")
 eq(title.text, "3/3  Zone Z1433 · Herbalism", "the herbs on the map")
+-- Under the map: the two corners, a Patch up at each, 960 yards apart (0.8 of 1,200) there and
+-- back; the lap is the five minutes at least. The other two Patches are 640 yards off the way.
+local note
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("yards a lap", 1, true) then note = frame end
+end
+eq(note.text, "2 stops, 2 nodes, 1920 yards a lap, 5 min with gathering", "the note under the map")
 eq(("%d %.1f %.1f %s"):format(Stub.waypoint.uiMapID, Stub.waypoint.x, Stub.waypoint.y, tostring(Stub.superTracked)),
 	"1433 0.1 0.1 true", "the waypoint on the richest corner, tracked")
 -- A click on the map moves the waypoint to the stop of the route nearest it: of the two
@@ -271,6 +284,44 @@ for _, stop in ipairs(joined) do
 	if stop.x == 100 then alone = alone + 1 end
 end
 eq(#joined .. " " .. alone, "3 0", "a route starts where spots have ways between them, not at a rich one alone")
+
+-- Nodes of a pool come back anywhere in it. A stop worth 100 holding half its pool, a lap of
+-- 600 s, a session of 1,800: three laps give 1 + 0.5 + 0.25 = 1.75 of it, 3.5 an hour, 350.
+-- The whole pool, or nodes of none, are there every lap: 6 an hour, 600.
+local function Stop(pool, share)
+	return { { x = 500, y = 500, n = 1, parts = { { value = 100, respawn = 300, pool = pool, share = share } } } }
+end
+eq(ns.Gathering.Hour(Stop(7, 0.5), 600) .. " " .. ns.Gathering.Hour(Stop(7, 1), 600) .. " " .. ns.Gathering.Hour(Stop(), 600),
+	"350 600 600", "half a pool comes back by halves; a whole one, and nodes of no pool, every lap")
+-- Two stops of the same pool hold their shares together: 0.25 each, 0.5, so 2 x 350.
+local pair = { Stop(7, 0.25)[1], Stop(7, 0.25)[1] }
+eq(ns.Gathering.Hour(pair, 600), 700, "the stops of a pool share it")
+-- A lap longer than the session is a part of one lap: 100 every 3,600 s.
+eq(ns.Gathering.Hour(Stop(7, 0.5), 3600), 100, "a lap past the session")
+
+-- Spots within 100 yards of the way are taken in passing. The way runs from 100,100 to 900,100
+-- of a zone 1000 yards square: a spot at 500,150 is 50 yards off it, one at 500,300 is 200. Half a node up at the
+-- first: leaving the way and coming back, 100 yards, half the time.
+local way = { { x = 100, y = 100 }, { x = 900, y = 100 } }
+local passed, aside = ns.Gathering.Passed(way, { { x = 500, y = 150, n = 0.5 }, { x = 500, y = 300, n = 1 } }, { 1000, 1000 })
+eq(#passed .. " " .. passed[1].y .. " " .. aside, "1 150 50", "a spot by the way is taken in passing")
+
+-- Loops' catches go to the water they were made in, by the area's name: ten casts in area
+-- 9001 that gave a Potion P each (855) price that water, and leave the zone's own and 9002's.
+Stub.professions, Stub.professionRank = { 356 }, { [356] = 300 }
+local casts = { who = "x", start = 0, stop = 600, visits = {} }
+for index = 1, 10 do
+	casts.visits[index] = { t = index, zone = 1433, area = "Area A9001", x = 0.2, y = 0.3, kind = "fish", opens = 1, loot = { [102] = 1 } }
+end
+table.insert(ns.db.gathering.loops, casts)
+fish = Place(List(true), "fish")
+eq(fish.perNode .. " " .. fish.water .. " " .. fish.spots[2].value, "855 9001 456", "a water priced by what loops caught in it")
+-- Its row's waypoint goes on that water; a click on the map by the other moves it there.
+eq(Gathering:Pin(fish), true, "a waypoint on the best water")
+eq(("%.1f %.1f"):format(Stub.waypoint.x, Stub.waypoint.y), "0.2 0.3", "at its shore")
+Gathering:ShowOnMap(fish)
+Gathering:PinNear(680, 320)
+eq(("%.1f %.1f"):format(Stub.waypoint.x, Stub.waypoint.y), "0.7 0.3", "a click on the map: the water nearest")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

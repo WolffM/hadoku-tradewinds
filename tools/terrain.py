@@ -33,14 +33,17 @@ def chunks(data, start=0):
 
 
 def parse_tile(data):
-    """A terrain tile's heights at its 129 x 129 corners, and the water level over each of
-    its 128 x 128 squares (NaN where dry)."""
+    """A terrain tile's heights at its 129 x 129 corners, the water level over each of
+    its 128 x 128 squares (NaN where dry), and the area (AreaTable) of each of its 16 x 16
+    chunks."""
     heights = np.full((129, 129), np.nan, np.float32)
     water = np.full((128, 128), np.nan, np.float32)
+    areas = np.zeros((16, 16), np.uint32)
     for magic, at, size in chunks(data):
         if magic == b"KNCM":
             _, column, row = struct.unpack_from("<III", data, at)
             base = struct.unpack_from("<f", data, at + 0x70)[0]
+            areas[row, column] = struct.unpack_from("<I", data, at + 0x34)[0]
             for inner, inner_at, _ in chunks(data[at:at + size], 128):
                 if inner == b"TVCM":
                     values = np.frombuffer(data, "<f4", 145, at + inner_at)
@@ -61,7 +64,7 @@ def parse_tile(data):
                             r, c = index // 16 * 8 + y + dy, index % 16 * 8 + x + dx
                             if np.isnan(water[r, c]) or high > water[r, c]:
                                 water[r, c] = high
-    return heights, water
+    return heights, water, areas
 
 
 def build_terrain(game_root, product, extractor, cache):
@@ -87,7 +90,7 @@ def build_terrain(game_root, product, extractor, cache):
         out = {}
         for (x, y), file_id in tiles.items():
             with open(os.path.join(raw, str(file_id)), "rb") as handle:
-                out[f"h_{x}_{y}"], out[f"w_{x}_{y}"] = parse_tile(handle.read())
+                out[f"h_{x}_{y}"], out[f"w_{x}_{y}"], out[f"a_{x}_{y}"] = parse_tile(handle.read())
         np.savez_compressed(os.path.join(cache, f"map{place}.npz"), **out)
     for name in os.listdir(raw):
         os.remove(os.path.join(raw, name))
@@ -105,7 +108,8 @@ class Terrain:
         key = (column, row)
         if key not in self.tiles:
             name = f"h_{column}_{row}"
-            self.tiles[key] = (self.file[name], self.file[f"w_{column}_{row}"]) if name in self.file.files else None
+            self.tiles[key] = (self.file[name], self.file[f"w_{column}_{row}"],
+                               self.file[f"a_{column}_{row}"]) if name in self.file.files else None
         return self.tiles[key]
 
     def height(self, x, y):
@@ -126,12 +130,13 @@ class Terrain:
         return ground is not None and z < ground - CAVE
 
     def window(self, x0, y0, x1, y1):
-        """The heights and water over a rectangle of the world (x0 < x1, y0 < y1), and the
-        world position of each height."""
+        """The heights and water over a rectangle of the world (x0 < x1, y0 < y1), the
+        world position of each height, and the area each is in."""
         r0, r1 = int((32 * TILE - x1) / STEP), int((32 * TILE - x0) / STEP) + 1
         c0, c1 = int((32 * TILE - y1) / STEP), int((32 * TILE - y0) / STEP) + 1
         heights = np.full((r1 - r0 + 1, c1 - c0 + 1), np.nan, np.float32)
         water = np.full(heights.shape, np.nan, np.float32)
+        areas = np.zeros(heights.shape, np.uint32)
         for row in range(r0 // 128, r1 // 128 + 1):
             for column in range(c0 // 128, c1 // 128 + 1):
                 tile = self.tile(column, row)
@@ -149,9 +154,33 @@ class Terrain:
                         wet[dr:dr + 128, dc:dc + 128] = np.fmax(part, tile[1])
                 water[ra - r0:rb - r0 + 1, ca - c0:cb - c0 + 1] = wet[ra - row * 128:rb - row * 128 + 1,
                                                                       ca - column * 128:cb - column * 128 + 1]
+                # A chunk is eight squares across; the tile's last corners take the last chunk's.
+                of = np.pad(np.kron(tile[2], np.ones((8, 8), np.uint32)), ((0, 1), (0, 1)), mode="edge")
+                areas[ra - r0:rb - r0 + 1, ca - c0:cb - c0 + 1] = of[ra - row * 128:rb - row * 128 + 1,
+                                                                     ca - column * 128:cb - column * 128 + 1]
         xs = 32 * TILE - (np.arange(r0, r1 + 1)) * STEP
         ys = 32 * TILE - (np.arange(c0, c1 + 1)) * STEP
-        return heights, water, xs, ys
+        return heights, water, xs, ys, areas
+
+    def shores(self, rect):
+        """Where each area's water is on a rectangle of the world: area -> the world x and y
+        of its wet corners that touch dry ground, else of all its wet corners."""
+        heights, water, xs, ys, areas = self.window(*rect)
+        wet = water > heights
+        dry = ~np.isnan(heights) & ~wet
+        beside = np.zeros(wet.shape, bool)
+        beside[1:, :] |= dry[:-1, :]
+        beside[:-1, :] |= dry[1:, :]
+        beside[:, 1:] |= dry[:, :-1]
+        beside[:, :-1] |= dry[:, 1:]
+        inside = ((xs >= rect[0]) & (xs <= rect[2]))[:, None] & ((ys >= rect[1]) & (ys <= rect[3]))[None, :]
+        out = {}
+        for area in np.unique(areas[wet & inside]):
+            rows, columns = np.nonzero(wet & inside & beside & (areas == area))
+            if not len(rows):
+                rows, columns = np.nonzero(wet & inside & (areas == area))
+            out[int(area)] = (xs[rows], ys[columns])
+        return out
 
     def walk_grid(self, rect, across, down):
         """Where one can go on a zone's map (rect: x0, y0, x1, y1 of the world), as a grid of
@@ -160,7 +189,7 @@ class Terrain:
         heights is past STEEP nor the water over them past DEEP. One hexadecimal digit a cell,
         row by row."""
         x0, y0, x1, y1 = rect
-        heights, water, xs, ys = self.window(x0, y0, x1, y1)
+        heights, water, xs, ys, _ = self.window(x0, y0, x1, y1)
         ground = ~np.isnan(heights) & ~(water - heights > DEEP)
         east = ground[:, :-1] & ground[:, 1:] & (np.abs(heights[:, 1:] - heights[:, :-1]) <= STEEP * STEP)
         south = ground[:-1, :] & ground[1:, :] & (np.abs(heights[1:, :] - heights[:-1, :]) <= STEEP * STEP)

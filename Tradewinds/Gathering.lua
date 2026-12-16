@@ -38,6 +38,10 @@ local RUN, RIDE, RIDE_LEVEL = 7, 11.2, 40
 -- A node is up again about five minutes after it is taken (classic-db's spawn times, median);
 -- Sources.lua says so of those that take longer, as Black Lotus's hour.
 local RESPAWN = 300
+-- Seconds of gathering a route is judged over: half an hour, the longest the user farms.
+local SESSION = 1800
+-- Yards from a route's way within which a node is taken in passing: tracking shows it.
+local PASSING = 100
 -- The stops of a route at most: the richest cells of the zone.
 local MAX_STOPS = 30
 -- The richest spots a route is grown from.
@@ -145,7 +149,8 @@ end
 -- Loops: what the character gathered while one was started
 ------------------------------------------------------------------------
 -- TradewindsDB.gathering.loops: { who, start, stop (nil while it runs), perks = { harvest,
--- luremaster }, visits = { { t, zone, x, y, kind, node (its name), opens, loot = { item -> units } } } }.
+-- luremaster }, visits = { { t, zone, area (the subzone's name), x, y, kind, node (its name), opens,
+-- loot = { item -> units } } } }.
 local spellKind -- spell name -> kind, from the game's names of the gathering spells
 local cast      -- the last gathering cast sent: { kind, node, at }
 
@@ -249,12 +254,29 @@ function Gathering:NoteLoot()
 			last.loot[item] = (last.loot[item] or 0) + units
 		end
 	else
-		loop.visits[#loop.visits + 1] = { t = now, zone = zone, x = x, y = y, kind = kind, node = node, opens = 1, loot = loot }
+		loop.visits[#loop.visits + 1] = { t = now, zone = zone, area = GetSubZoneText(), x = x, y = y, kind = kind, node = node,
+			opens = 1, loot = loot }
 	end
 	UI:Refresh()
 end
 
--- What loops saw: by node name (fishing: by zone), visits and units of each item, for a
+-- A zone's waters with a catch of their own, by the name the game gives the area:
+-- name -> area, read once a zone.
+local waterNames = {}
+local function WaterOf(zone, name)
+	local names = waterNames[zone]
+	if not names then
+		names = {}
+		local fish = PLACES[zone] and PLACES[zone].fish
+		for _, spot in ipairs(fish and fish.spots or {}) do
+			names[C_Map.GetAreaInfo(spot[1]) or ""] = spot[1]
+		end
+		waterNames[zone] = names
+	end
+	return name and names[name]
+end
+
+-- What loops saw: by node name (fishing: by zone, or zone:area in a water of its own), visits and units of each item, for a
 -- node priced by what it gave; and by zone and kind, the time spent and what it gave, for
 -- the Yours column. A loop's time goes to the places of its visits, by how many each had.
 local seenStamp, seen
@@ -270,7 +292,11 @@ local function Seen()
 		local visits = loop.visits
 		local seconds = (loop.stop or time()) - loop.start
 		for _, visit in ipairs(visits) do
-			local key = visit.kind == "fish" and visit.zone or visit.node
+			local key = visit.node
+			if visit.kind == "fish" then
+				local water = visit.zone and WaterOf(visit.zone, visit.area)
+				key = water and (visit.zone .. ":" .. water) or visit.zone
+			end
 			local book = visit.kind == "fish" and seen.fish or seen.nodes
 			if key then
 				local node = book[key] or { visits = 0, loot = {} }
@@ -311,15 +337,17 @@ end
 ------------------------------------------------------------------------
 -- Routes
 ------------------------------------------------------------------------
--- "x,y,n,foes,crowd;..." -> { { x, y, n, foes (the level of those round it), crowd (how many
--- stand by a node) }, ... }, read once.
+-- "x,y,n,foes,crowd,pool,of;..." -> { { x, y, n, foes (the level of those round it), crowd (how
+-- many stand by a node), pool (nil for nodes of none), of (how many of the pool are up in
+-- all) }, ... }, read once.
 local parsed = {}
 local function Cells(text)
 	local cells = parsed[text]
 	if not cells then
 		cells = {}
-		for x, y, n, foes, crowd in text:gmatch("(%d+),(%d+),(%d+),?(%d*),?(%d*)") do
-			cells[#cells + 1] = { tonumber(x), tonumber(y), tonumber(n) / 100, tonumber(foes) or 0, (tonumber(crowd) or 0) / 10 }
+		for x, y, n, foes, crowd, pool, of in text:gmatch("(%d+),(%d+),(%d+),?(%d*),?(%d*),?(%d*),?(%d*)") do
+			cells[#cells + 1] = { tonumber(x), tonumber(y), tonumber(n) / 100, tonumber(foes) or 0, (tonumber(crowd) or 0) / 10,
+				tonumber(pool), (tonumber(of) or 0) / 100 }
 		end
 		parsed[text] = cells
 	end
@@ -525,14 +553,79 @@ local function LapOf(length, nodes, kind)
 	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
 	return math.max(RESPAWN, length / speed + nodes * KINDS[kind].visit)
 end
-local function HourOf(stops, lap)
-	local perHour = 0
+-- How often an hour a pool's nodes on a route are had, the route holding a share of the pool
+-- and coming by every turn seconds. A node taken comes back anywhere in its pool, so of a
+-- lap's nodes only the share is there the next lap, and of those the share the lap after:
+-- summed over a session's laps. A whole pool comes back every turn.
+local function Returns(share, turn)
+	local laps = SESSION / turn
+	if laps <= 1 or share >= 0.999 then
+		return 3600 / turn
+	end
+	return (1 - share ^ laps) / (1 - share) * 3600 / SESSION
+end
+
+-- The share of each pool a route's stops hold: pool -> 0 to 1.
+local function Shares(stops)
+	local shares = {}
 	for _, stop in ipairs(stops) do
 		for _, part in ipairs(stop.parts) do
-			perHour = perHour + part.value * 3600 / math.max(lap, part.respawn)
+			if part.pool then
+				shares[part.pool] = math.min(1, (shares[part.pool] or 0) + part.share)
+			end
+		end
+	end
+	return shares
+end
+
+local function HourOf(stops, lap)
+	local perHour, shares = 0, Shares(stops)
+	for _, stop in ipairs(stops) do
+		for _, part in ipairs(stop.parts) do
+			local turn = math.max(lap, part.respawn)
+			perHour = perHour + part.value * (part.pool and Returns(shares[part.pool], turn) or 3600 / turn)
 		end
 	end
 	return perHour
+end
+
+-- The spots within PASSING yards of a route's way, taken in passing as tracking shows them,
+-- and the yards of leaving the way for them and coming back.
+local function Passed(route, others, size, ground)
+	local way = {}
+	for index, stop in ipairs(route) do
+		for _, point in ipairs(#route > 1 and Path(ground, stop, route[index % #route + 1]) or { stop }) do
+			way[#way + 1] = point
+		end
+	end
+	local passed, aside = {}, 0
+	for _, stop in ipairs(others) do
+		local least
+		for at = 1, math.max(1, #way - 1) do
+			local a, b = way[at], way[at + 1] or way[at]
+			local ax, ay = (stop.x - a.x) / 1000 * size[1], (stop.y - a.y) / 1000 * size[2]
+			local bx, by = (b.x - a.x) / 1000 * size[1], (b.y - a.y) / 1000 * size[2]
+			local span = bx * bx + by * by
+			local along = span > 0 and math.max(0, math.min(1, (ax * bx + ay * by) / span)) or 0
+			local apart = math.sqrt((ax - along * bx) ^ 2 + (ay - along * by) ^ 2)
+			if not least or apart < least then
+				least = apart
+			end
+		end
+		if least <= PASSING then
+			passed[#passed + 1] = stop
+			aside = aside + 2 * least * math.min(1, stop.n)
+		end
+	end
+	return passed, aside
+end
+
+-- For the tests: what an hour of laps gives, and what a route takes in passing.
+function Gathering.Hour(stops, lap)
+	return HourOf(stops, lap)
+end
+function Gathering.Passed(route, others, size)
+	return Passed(route, others, size)
 end
 
 local routes = {}
@@ -542,8 +635,11 @@ local routes = {}
 -- way off it, and the route was that spot alone): each step adds the spot,
 -- at the place in the loop, that most raises what an hour gives, its two new legs only
 -- over the ground (Walk) and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. While a lap is shorter than the respawn a stop
--- costs nothing, so of those the one whose own time pays best comes first, not the richest far off. stops are the
--- candidates, richest first, each { x, y, n, parts }. Returns the stops in order.
+-- costs nothing, so those come first, and of them, as of the rest, the one whose own time pays best, not the richest far off.
+-- Nodes of a pool come back anywhere in it (Returns), so a few rich spots of a wide pool give little after the first
+-- lap: on 2026-12-16 the user found routes of four or five stops poor, and a loop of theirs through Swamp of Sorrows
+-- had 41 herbs at 32 places in 15 minutes, 5 of the places twice. stops are the
+-- candidates, richest first, each { x, y, n, parts = { { value, respawn, pool, share } } }. Returns the stops in order.
 function Gathering.Route(stops, size, kind, ground)
 	if not stops[1] then
 		return {}
@@ -561,20 +657,22 @@ function Gathering.Route(stops, size, kind, ground)
 			end
 		end
 	end
-	-- A stop's nodes, those back within five minutes apart from the slower.
-	local fast, slow = {}, {}
+	-- A stop's nodes of no pool, those back within five minutes apart from the slower; its
+	-- nodes of a pool, and the share of each pool they are; and what it is worth alone.
+	local fast, slow, pooled, adds, alone = {}, {}, {}, {}, {}
 	for index, stop in ipairs(stops) do
-		fast[index], slow[index] = 0, 0
+		fast[index], slow[index], pooled[index], adds[index], alone[index] = 0, 0, {}, {}, 0
 		for _, part in ipairs(stop.parts) do
-			if part.respawn > RESPAWN then
+			alone[index] = alone[index] + part.value * 3600 / math.max(RESPAWN, part.respawn)
+			if part.pool then
+				table.insert(pooled[index], part)
+				adds[index][part.pool] = (adds[index][part.pool] or 0) + part.share
+			elseif part.respawn > RESPAWN then
 				slow[index] = slow[index] + part.value * 3600 / part.respawn
 			else
 				fast[index] = fast[index] + part.value
 			end
 		end
-	end
-	local function Hour(length, nodes, fastValue, slowHour)
-		return fastValue * 3600 / LapOf(length, nodes, kind) + slowHour
 	end
 	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
 	-- Spots with a way between them are a group. The route starts at the richest spot of the
@@ -599,7 +697,7 @@ function Gathering.Route(stops, size, kind, ground)
 	local worth = {}
 	for index = 1, count do
 		local of = GroupOf(index)
-		worth[of] = (worth[of] or 0) + fast[index] * 3600 / RESPAWN + slow[index]
+		worth[of] = (worth[of] or 0) + alone[index]
 	end
 	local seed = 1
 	for index = 2, count do
@@ -609,26 +707,60 @@ function Gathering.Route(stops, size, kind, ground)
 	end
 	local route, used = { seed }, { [seed] = true }
 	local length, nodes, fastValue, slowHour = 0, Busy(stops[seed], kind), fast[seed], slow[seed]
-	local hour = Hour(length, nodes, fastValue, slowHour)
+	-- The pooled nodes of the route's stops, and the share of each pool the route holds.
+	local held, shares = {}, {}
+	local function Take(index)
+		for _, part in ipairs(pooled[index]) do
+			held[#held + 1] = part
+		end
+		for pool, share in pairs(adds[index]) do
+			shares[pool] = (shares[pool] or 0) + share
+		end
+	end
+	Take(seed)
+	-- What an hour gives and the lap, the route that long with that many nodes, a candidate
+	-- (or none) added.
+	local function Hour(lapLength, lapNodes, candidate)
+		local lap = LapOf(lapLength, lapNodes, kind)
+		local sum = (fastValue + (candidate and fast[candidate] or 0)) * 3600 / lap + slowHour + (candidate and slow[candidate] or 0)
+		local more = candidate and adds[candidate]
+		for _, part in ipairs(held) do
+			local share = math.min(1, shares[part.pool] + (more and more[part.pool] or 0))
+			sum = sum + part.value * Returns(share, math.max(lap, part.respawn))
+		end
+		for _, part in ipairs(candidate and pooled[candidate] or {}) do
+			local share = math.min(1, (shares[part.pool] or 0) + more[part.pool])
+			sum = sum + part.value * Returns(share, math.max(lap, part.respawn))
+		end
+		return sum, lap
+	end
+	local hour = Hour(length, nodes)
 	while #route < MAX_STOPS do
 		local best, bestAt, bestPlace, bestLength, bestPays, bestFree
 		for candidate = 1, count do
 			if not used[candidate] then
-				for place = 1, #route do
-					local a, b = route[place], route[place % #route + 1]
+				-- Its place in the loop: where it lengthens the lap least.
+				local place, least
+				for at = 1, #route do
+					local a, b = route[at], route[at % #route + 1]
 					if clear[a][candidate] and clear[candidate][b] then
 						local added = distance[a][candidate] + distance[candidate][b] - (#route > 1 and distance[a][b] or 0)
-						local gain = Hour(length + added, nodes + Busy(stops[candidate], kind), fastValue + fast[candidate],
-							slowHour + slow[candidate])
-						-- A lap shorter than the respawn makes a stop free, and the richest may be the
-						-- farthest: of the free ones, the stop whose own time pays best, before any other.
-						local free = LapOf(length + added, nodes + Busy(stops[candidate], kind), kind) <= RESPAWN
-						local own = added / speed + Busy(stops[candidate], kind) * KINDS[kind].visit
-						local pays = free and (fast[candidate] * 3600 + slow[candidate] * RESPAWN) / own or gain
-						if gain > hour and (not best or (free and not bestFree) or (free == bestFree and pays > bestPays)) then
-							bestPays, bestFree = pays, free
-							best, bestAt, bestPlace, bestLength = gain, candidate, place, length + added
+						if not least or added < least then
+							place, least = at, added
 						end
+					end
+				end
+				if place then
+					local busy = Busy(stops[candidate], kind)
+					local gain, lap = Hour(length + least, nodes + busy, candidate)
+					-- A lap shorter than the respawn makes a stop free, and the richest may be the
+					-- farthest: the free ones before any other, and of either the stop whose own
+					-- time pays best.
+					local free = lap <= RESPAWN
+					local pays = (gain - hour) / math.max(1, least / speed + busy * KINDS[kind].visit)
+					if gain > hour and (not best or (free and not bestFree) or (free == bestFree and pays > bestPays)) then
+						bestPays, bestFree = pays, free
+						best, bestAt, bestPlace, bestLength = gain, candidate, place, length + least
 					end
 				end
 			end
@@ -640,6 +772,7 @@ function Gathering.Route(stops, size, kind, ground)
 		used[bestAt] = true
 		length, hour = bestLength, best
 		nodes, fastValue, slowHour = nodes + Busy(stops[bestAt], kind), fastValue + fast[bestAt], slowHour + slow[bestAt]
+		Take(bestAt)
 	end
 	local ordered = {}
 	for index, at in ipairs(route) do
@@ -658,7 +791,8 @@ local function NodeLoot(name)
 end
 
 -- One zone's herbs or ore: { perNode, perHour, vsUsual, nodes (up at once), skill, items,
--- route (stops in order, each { x, y, n, value }), length, lap, seenNodes }; nil if none can.
+-- route (stops in order, each { x, y, n, value }), passed (the spots by its way, taken in passing),
+-- lapNodes (the nodes up on a lap of both), length, lap, seenNodes }; nil if none can.
 local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 	local skill, level = Skill(kind), UnitLevel("player")
 	local value, up, usualWeighted, usualTotal, items, bestSkill, bestValue, seenNodes = 0, 0, 0, 0, {}, nil, 0, 0
@@ -681,7 +815,9 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 					stop.fight = stop.fight + cell[3] * FightSeconds(cell[5], cell[4], level)
 					-- A node slow to come back weighs less: what it gives over five minutes.
 					stop.weight = stop.weight + cell[3] * each * RESPAWN / respawn
-					stop.parts[#stop.parts + 1] = { value = cell[3] * each, respawn = respawn }
+					local pooled = cell[6] and cell[7] > 0
+					stop.parts[#stop.parts + 1] = { value = cell[3] * each, respawn = respawn,
+						pool = pooled and cell[6] or nil, share = pooled and cell[3] / cell[7] or nil }
 				end
 			end
 			value, up = value + each * count, up + count
@@ -715,6 +851,7 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 		end
 		return a.x < b.x or (a.x == b.x and a.y < b.y)
 	end)
+	local every = { unpack(stops) }
 	for index = #stops, CANDIDATES + 1, -1 do
 		stops[index] = nil
 	end
@@ -730,41 +867,80 @@ local function NodePlace(zone, kind, spots, size, walk, options, houseKey)
 		route = Gathering.Route(stops, size, kind, ground)
 		routes[key] = route
 	end
-	local length = #route > 1 and TourLength(route, size, ground) or 0
-	local lapNodes, fight = 0, 0
+	local on = {}
 	for _, stop in ipairs(route) do
+		on[stop] = true
+	end
+	local others = {}
+	for _, stop in ipairs(every) do
+		if not on[stop] then
+			others[#others + 1] = stop
+		end
+	end
+	local passed, aside = Passed(route, others, size, ground)
+	local length = (#route > 1 and TourLength(route, size, ground) or 0) + aside
+	local lapNodes, fight, taken, upOnLap = 0, 0, { unpack(route) }, 0
+	for _, stop in ipairs(passed) do
+		taken[#taken + 1] = stop
+	end
+	for _, stop in ipairs(taken) do
 		lapNodes = lapNodes + Busy(stop, kind)
 		fight = fight + stop.fight
+		upOnLap = upOnLap + stop.n
 	end
 	local lap = LapOf(length, lapNodes, kind)
-	local perHour = HourOf(route, lap)
+	local perHour = HourOf(taken, lap)
 	return {
 		perNode = value / up, perHour = perHour, nodes = up, skill = bestSkill,
-		vsUsual = usualTotal > 0 and usualWeighted / usualTotal or nil, items = items, route = route, ground = ground,
+		vsUsual = usualTotal > 0 and usualWeighted / usualTotal or nil, items = items, route = route, passed = passed, lapNodes = upOnLap, ground = ground,
 		length = length, lap = lap, fight = fight, seenNodes = seenNodes, slow = slow,
 	}
 end
 
--- One zone's fishing: a cast's catch, with Luremaster's extra fish when a lure is on.
+-- One zone's fishing: a cast's catch in the best of its waters, the zone's own or an area's
+-- with a catch of its own, with Luremaster's extra fish when a lure is on. spots are those
+-- areas, best first, each { area, name, x, y, n, value (a cast's), skill }; water the best's
+-- area, nil for the zone's own.
 local function FishPlace(zone, fish, options, houseKey)
 	local skill = Skill("fish")
-	if options.fit and not (skill and skill >= fish.skill) then
+	local best, spots = nil, {}
+	local function Water(skillAsked, known, area, x, y)
+		if options.fit and not (skill and skill >= skillAsked) then
+			return
+		end
+		local loot, visits = SeenLoot("fish", area and (zone .. ":" .. area) or zone)
+		local each, vsUsual, worth = LootValue(loot or known, houseKey)
+		-- Loops saw the extra fish already; the world database's catch is one fish a cast.
+		local extra = not loot and (Gathering.PerkRank(LUREMASTER) or 0) * LUREMASTER_EACH or 0
+		each = each * (1 + extra)
+		if each <= 0 then
+			return
+		end
+		if area then
+			spots[#spots + 1] = { area = area, name = C_Map.GetAreaInfo(area) or ("area " .. area), x = x, y = y, n = 1,
+				value = each, skill = skillAsked }
+		end
+		if not best or each > best.each then
+			best = { area = area, each = each, skill = skillAsked, vsUsual = vsUsual, worth = worth, extra = extra,
+				seen = visits and 1 or 0 }
+		end
+	end
+	Water(fish.skill, fish.loot)
+	for _, spot in ipairs(fish.spots or {}) do
+		Water(spot[4], spot[5], spot[1], spot[2], spot[3])
+	end
+	if not best then
 		return nil
 	end
-	local loot, visits = SeenLoot("fish", zone)
-	local each, vsUsual, worth = LootValue(loot or fish.loot, houseKey)
-	-- Loops saw the extra fish already; the world database's catch is one fish a cast.
-	local extra = not loot and (Gathering.PerkRank(LUREMASTER) or 0) * LUREMASTER_EACH or 0
-	each = each * (1 + extra)
+	table.sort(spots, function(a, b)
+		return a.value > b.value or (a.value == b.value and a.area < b.area)
+	end)
 	local items = {}
-	for _, got in ipairs(worth) do
-		items[got.item] = got.value * (1 + extra)
+	for _, got in ipairs(best.worth) do
+		items[got.item] = got.value * (1 + best.extra)
 	end
-	if each <= 0 then
-		return nil
-	end
-	return { perNode = each, perHour = each * 3600 / KINDS.fish.visit, skill = fish.skill, vsUsual = vsUsual,
-		items = items, seenNodes = visits and 1 or 0, extra = extra }
+	return { perNode = best.each, perHour = best.each * 3600 / KINDS.fish.visit, skill = best.skill, vsUsual = best.vsUsual,
+		items = items, seenNodes = best.seen, extra = best.extra, spots = spots[1] and spots or nil, water = best.area }
 end
 
 -- One zone's skinning: the creatures the character can skin, by their spawns.
@@ -976,7 +1152,8 @@ local function MapPoint(stop)
 end
 
 -- The route on the map: the way over the ground from stop to stop, round to the first, and a dot at each,
--- bigger where more nodes are up.
+-- bigger where more nodes are up; a small dot at each spot taken in passing. Fishing: a dot at
+-- each water with a catch of its own, the best the biggest.
 local function DrawRoute(entry)
 	for _, mark in ipairs(mapMarks) do
 		mark:Hide()
@@ -997,10 +1174,19 @@ local function DrawRoute(entry)
 			end
 		end
 	end
-	for _, stop in ipairs(route or {}) do
+	for _, stop in ipairs(entry and entry.passed or {}) do
 		count = count + 1
 		local dot = Mark(count, "dot")
-		local size = math.min(10, 4 + stop.n * 2)
+		dot:SetColorTexture(0.2, 1, 0.2, 0.6)
+		dot:SetSize(3, 3)
+		local x, y = MapPoint(stop)
+		dot:ClearAllPoints()
+		dot:SetPoint("CENTER", mapFrame, "TOPLEFT", x, y)
+	end
+	for index, stop in ipairs(route or entry and entry.spots or {}) do
+		count = count + 1
+		local dot = Mark(count, "dot")
+		local size = route and math.min(10, 4 + stop.n * 2) or (index == 1 and 10 or 6)
 		if stop == pinned then
 			dot:SetColorTexture(1, 1, 1, 1) -- where the waypoint is
 			size = size + 4
@@ -1037,24 +1223,30 @@ function Gathering:ShowOnMap(entry)
 	DrawTiles(entry.zone)
 	DrawRoute(entry)
 	if entry.route then
-		mapNote:SetText(("%d stops, %d yards a lap, %d min with gathering%s"):format(#entry.route, entry.length,
+		mapNote:SetText(("%d stops%s, %.0f nodes, %d yards a lap, %d min with gathering%s"):format(#entry.route,
+			entry.passed[1] and (" and %d in passing"):format(#entry.passed) or "", entry.lapNodes, entry.length,
 			math.floor(entry.lap / 60 + 0.5),
 			entry.fight >= 30 and (", %.0f of them fighting"):format(math.max(1, entry.fight / 60)) or ""))
+	elseif entry.kind == "fish" then
+		mapNote:SetText(entry.water and ("Best in %s."):format(entry.spots[1].name)
+			or entry.spots and "Best in any water but the marked." or "Any water of the zone.")
 	else
-		mapNote:SetText(entry.kind == "fish" and "Any water of the zone." or "Its creatures, wherever they roam.")
+		mapNote:SetText("Its creatures, wherever they roam.")
 	end
 end
 
--- The game's waypoint on a stop of a row's route: the one given, else its richest. Says why when
--- it cannot.
+-- The game's waypoint on a stop of a row's route, or on a water of its fishing: the one given,
+-- else its richest. Says why when it cannot.
 function Gathering:Pin(entry, stop)
-	for _, other in ipairs(not stop and entry.route or {}) do
+	-- With the zone's own water best there is no place to send to.
+	for _, other in ipairs(not stop and (entry.route or entry.water and entry.spots) or {}) do
 		if not stop or other.value > stop.value then
 			stop = other
 		end
 	end
 	if not stop then
-		ns.Print(("no waypoint: %s has no route."):format(entry.kindLabel))
+		ns.Print(entry.kind == "fish" and "no waypoint: any water of the zone does."
+			or ("no waypoint: %s has no route."):format(entry.kindLabel))
 		return false
 	end
 	if not (C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(entry.zone)) then
@@ -1073,10 +1265,10 @@ function Gathering:Pin(entry, stop)
 	return true
 end
 
--- A click on the map, at x and y per mille of it: the waypoint on the stop of the route nearest.
+-- A click on the map, at x and y per mille of it: the waypoint on the stop of the route, or the water, nearest.
 function Gathering:PinNear(x, y)
 	local nearest, least
-	for _, stop in ipairs(shown and shown.route or {}) do
+	for _, stop in ipairs(shown and (shown.route or shown.spots) or {}) do
 		local apart = ((stop.x - x) * MAP_WIDTH) ^ 2 + ((stop.y - y) * MAP_HEIGHT) ^ 2
 		if not least or apart < least then
 			nearest, least = stop, apart
@@ -1110,7 +1302,7 @@ local COLUMNS = {
 	{ key = "kindLabel", label = "Way", width = 40 },
 	{ key = "low", label = "Level", width = 42, tip = "The zone's levels." },
 	{ key = "perHour", label = "Gold/h", width = 50,
-		tip = "Estimate: a lap of the route (5 min at least), 4s a herb, 9s a vein, 40s a skin, 15s a cast." },
+		tip = "Estimate: laps of the route for 30 min (5 min a lap at least), 4s a herb, 9s a vein, 40s a skin, 15s a cast." },
 	{ key = "vsUsual", label = "Usual", width = 46, tip = "Its loot now against usual. Above 0: squeezed." },
 	{ key = "yours", label = "Yours/h", width = 50, tip = "An hour of your loops here, at today's prices." },
 }
@@ -1149,6 +1341,10 @@ local function ShowTooltip(row, entry)
 	for _, slow in ipairs(entry.slow or {}) do
 		Line(("%s: back %d min after it is taken"):format(slow.name, math.floor(slow.respawn / 60)))
 	end
+	for index = 1, math.min(6, #(entry.spots or {})) do
+		local spot = entry.spots[index]
+		Line(("%s: %s a cast, skill %d"):format(spot.name, Money(spot.value), spot.skill))
+	end
 	if entry.kind == "fish" and entry.extra and entry.extra > 0 then
 		Line(("Luremaster: +%d%% fish with a lure on"):format(entry.extra * 100))
 	end
@@ -1177,7 +1373,9 @@ local function ShowTooltip(row, entry)
 			Line(("%d %s"):format(got[index].units, Market:ItemName(got[index].item) or ("item " .. got[index].item)))
 		end
 	end
-	GameTooltip_AddInstructionLine(GameTooltip, "Click: show on the map, waypoint on its richest spot. Click the map for another stop.")
+	GameTooltip_AddInstructionLine(GameTooltip, entry.route and "Click: show on the map, waypoint on its richest spot. Click the map for another stop."
+		or entry.spots and "Click: show on the map, waypoint on its best water. Click the map for another."
+		or "Click: show on the map.")
 	GameTooltip:Show()
 end
 

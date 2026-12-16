@@ -353,7 +353,21 @@ agent needs that those do not say.
   surface herbs sit within 0.1 yards of Forever's ground. Bridges, buildings and tunnels are not
   ground. namigator reads MPQ only, not this client. Only the grid and the cave counts ship,
   never heights. While a lap is under the respawn a stop is free, so the nearest-paying is added
-  first: the user saw Swamp of Sorrows' route cross the zone for two nodes (2026-12-15). Row icons are the zone's "Explore" achievement's, which Forever's table has.
+  first: the user saw Swamp of Sorrows' route cross the zone for two nodes (2026-12-15). A node of a
+  pool comes back anywhere in its pool (the outermost, `pool_pool`'s mother), so a lap gets back only
+  the share of a pool a route holds (`Returns`), summed over a session of 30 minutes, the longest the
+  user farms; and the nodes within 100 yards of the way are taken in passing (`Passed`). The user
+  found routes of four or five stops poor on 2026-12-16; their Swamp loop of the day before had 41
+  herbs at 32 places in 15 minutes, 5 of the places twice, steadily. With both, that zone reads 54g an
+  hour at 60 with the box unticked against the 71g their loop made, 22g before. The 100 yards and the
+  30 minutes are numbers of thumb. A route of a few stops still tops a list where classic-db's pools
+  are small (Tanaris' Purple Lotus: one up among 8 places 107 yards across): unseen whether Forever
+  keeps those pools. A zone's fishing is the best of its waters: its own table, or that of an area
+  with one of its own (`fishing_loot_template` by area), placed where that area's water meets the
+  land by the area of each terrain chunk (the ADT's `MCNK`, read by `tools/terrain.py`), at the shore
+  spot nearest the middle of that shore. The user asked for fishing waypoints the same day. That the
+  catch goes by the bobber's area, and that `GetSubZoneText` names the area as `C_Map.GetAreaInfo`
+  does (a loop's catch is booked to its water by that name), are unseen. Row icons are the zone's "Explore" achievement's, which Forever's table has.
   All of it checked against the client's interface code and the stub only. The user
   chose (2026-12-14) that loops run only when started by hand.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the

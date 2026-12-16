@@ -889,8 +889,10 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
     A node's spawns count by how many of its pool are up at once, in cells of its zone's map
     (x, y the cell's middle per mille, n nodes up there a hundredfold, then the level of the
     foes round its nodes, the highest of them, and how many foes stand within CROWD yards of a
-    node there, tenfold). A vein mined three
-    times counts three loots. Fish are a cast's catch; skins one creature's."""
+    node there, tenfold; then, for nodes of a pool, the pool and how many of it are up in all,
+    a hundredfold: a node taken comes back anywhere in its pool). A vein mined three
+    times counts three loots. Fish are a cast's catch, the zone's and, as spots, that of each
+    area of it with a catch of its own ([area, x, y, skill, loot]); skins one creature's."""
     zones = Zones(ui_maps, assignments)
     lock_skill = {}
     for r in locks:
@@ -952,7 +954,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
         each = chance / 100 if chance > 0 else (max(0.0, 100 - set_chance) / 100 / unset if unset else 0)
         return min(1.0, limit * each)
 
-    spawns, labelled, respawns = [], {}, {}
+    spawns, labelled, respawns, pool_up = [], {}, {}, {}
     for r in sql_rows(dump, "gameobject"):
         name, place = templates.get(int(r["id"])), int(r["map"])
         if not name or place not in CONTINENTS:
@@ -960,7 +962,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
         respawns.setdefault(name, []).append(int(r["spawntimesecsmin"] or RESPAWN))
         x, y, guid = float(r["position_x"]), float(r["position_y"]), int(r["guid"])
         cave = terrains[place].in_cave(x, y, float(r["position_z"]))
-        up, texts = 1.0, []
+        up, texts, top = 1.0, [], 0
         pooled = member.get(guid) or by_template.get(int(r["id"]))
         if pooled:
             pool, text, chance = pooled
@@ -969,8 +971,11 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
             if parent:
                 up *= share_up(parent[0], parent[1])
             texts = [text, pool_text.get(pool), pool_text.get(parent and parent[0])]
+            # What is taken comes back anywhere in its pool, the outermost one: caves and all.
+            top = parent[0] if parent else pool
+            pool_up[top] = pool_up.get(top, 0.0) + up
         zone = zones.named(texts, place, x, y)
-        spawns.append([name, place, x, y, up, zone, cave])
+        spawns.append([name, place, x, y, up, zone, cave, top])
         if zone:
             labelled.setdefault((place, int(x // NEIGHBOUR), int(y // NEIGHBOUR)), []).append((x, y, zone))
 
@@ -987,7 +992,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
     foes = foes_of(dump)
     foes_near = FoesNear(foes)
     places, cells, caves = {}, {}, {}
-    for name, place, x, y, up, zone, cave in spawns:
+    for name, place, x, y, up, zone, cave, top in spawns:
         zone = zone or near(place, x, y)
         if not zone:
             continue
@@ -995,16 +1000,17 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
             caves[(zone, nodes[name]["kind"])] = caves.get((zone, nodes[name]["kind"]), 0) + up
             continue
         mx, my = zones.map_point(zone, x, y)
-        key = (zone, nodes[name]["kind"], name, mx // CELL, my // CELL)
+        key = (zone, nodes[name]["kind"], name, mx // CELL, my // CELL, top)
         cell = cells.setdefault(key, [0.0, 0.0, 0.0, 0, 0.0])
         cell[0], cell[1], cell[2] = cell[0] + mx * up, cell[1] + my * up, cell[2] + up
         cell[3] = max(cell[3], foes_near.level(place, x, y))
         cell[4] += foes_near.crowd(place, x, y) * up
-    for (zone, kind, name, _, _), (sx, sy, up, foe, crowd) in sorted(cells.items()):
+    for (zone, kind, name, _, _, top), (sx, sy, up, foe, crowd) in sorted(cells.items()):
         if up > 0:
             spots = places.setdefault(zone, {}).setdefault(kind, {})
+            pooled = f",{top},{round(pool_up[top] * 100)}" if top else ""
             spots[name] = (spots.get(name, "") + ";" if name in spots else "") + \
-                f"{round(sx / up)},{round(sy / up)},{round(up * 100)},{foe},{round(crowd / up * 10)}"
+                f"{round(sx / up)},{round(sy / up)},{round(up * 100)},{foe},{round(crowd / up * 10)}{pooled}"
 
     # Fish: the catch of a cast in each zone's own waters, at the skill its waters ask.
     area_parent = {int(r["ID"]): int(r["ParentAreaID"]) for r in areas}
@@ -1016,6 +1022,27 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
             loot = per_loot(fish_loot, area)
             if loot:
                 places.setdefault(zone, {})["fish"] = {"skill": max(1, fishing_skill.get(area, 1)), "loot": loot}
+    # A zone's areas with a catch of their own (a coast, a river): each where its water meets
+    # the land, at the spot of that shore nearest its middle.
+    shores = {}
+    for area in sorted(fish_loot):
+        top = area
+        while area_parent.get(top):
+            top = area_parent[top]
+        zone = zones.by_area.get(top)
+        fish = places.get(zone, {}).get("fish")
+        loot = per_loot(fish_loot, area)
+        if top == area or not fish or not loot or loot == fish["loot"]:
+            continue
+        if zone not in shores:
+            shores[zone] = terrains[zones.rects[zone][0]].shores(zones.rects[zone][1:])
+        if area not in shores[zone]:
+            continue
+        xs, ys = shores[zone][area]
+        at = ((xs - xs.mean()) ** 2 + (ys - ys.mean()) ** 2).argmin()
+        mx, my = zones.map_point(zone, float(xs[at]), float(ys[at]))
+        fish.setdefault("spots", []).append(
+            [area, mx, my, max(1, fishing_skill.get(area, fish["skill"])), loot])
 
     # Skins: plain creatures that can be skinned, by the skill they ask, in the zone of the
     # nodes nearest them, else of the map they are drawn on.
@@ -1132,8 +1159,11 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += ["},", "-- Where herbs, ore, fish and skins are, from the same classic-db: nodes by name (the kind, the",
             "-- skill it asks, its loot of a visit: { item, units }); places by zone map (its size in yards;",
             "-- herb and ore: node name -> \"x,y,n;...\", cells per mille across and down its map and the",
-            "-- nodes up there at once, a hundredfold; fish: the skill and a cast's catch; skin: { skill,",
-            "-- spawns, one skinning's loot } by the skill the creatures ask).", "gathering = {", "nodes = {"]
+            "-- nodes up there at once, a hundredfold, then the level of the foes round them, the foes by a",
+            "-- node tenfold, and for nodes of a pool the pool and how many of it are up in all, a hundredfold;",
+            "-- fish: the skill and a cast's catch, and spots, each area with a catch of its own: { area, x, y,",
+            "-- skill, loot }; skin: { skill, spawns, one skinning's loot } by the skill the creatures ask).",
+            "gathering = {", "nodes = {"]
     gathering = gathering or {}
     out += [f"  {lua_key(name)}={lua_value(node)}," for name, node in (gathering.get("nodes") or {}).items()]
     out += ["},", "places = {"]
