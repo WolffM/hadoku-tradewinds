@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Selling**'s Profit shares what you paid for an item over every unit you hold: units you
+  made or gathered since no longer show the whole cost of the ones you bought.
 - **History** has a **Merge** box at the top: an item's rows as one, with units and money
   added up and prices averaged, so sales at several prices read as one line.
 - **Shopping** lists auctions at one price in the order they are bought, so a click marks

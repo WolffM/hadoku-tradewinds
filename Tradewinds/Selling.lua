@@ -200,15 +200,18 @@ local function Deposit(item, duration, quantity)
 	return C_AuctionHouse.CalculateItemDeposit(item.location, duration, quantity)
 end
 
--- What the units to post cost, as the history knows it: the average of its held lots with a
--- cost, for as many units as have one. Gathered or looted units cost nothing, as History's
--- own stock does; nil when the history knows no cost for the item.
+-- What the units to post cost, as the history knows it: what its held lots cost, shared
+-- over every unit the account holds. Gathered, looted or made units cost nothing, as
+-- History's own stock does, and none can be told from a bought one: on 2026-12-15 the user
+-- posted Essence of Air a skill had made and saw a loss, the cost of ten bought that day.
+-- nil when the history knows no cost for the item.
 local function KnownCost(item, quantity)
 	local paid = costs[item.key]
 	if not paid or paid.units == 0 then
 		return nil
 	end
-	return math.min(quantity, paid.units) * paid.cost / paid.units
+	local held = math.max(paid.units, ns.Trades:Held(item.key) or 0)
+	return math.min(quantity, held) * paid.cost / held
 end
 
 local function ShowInfo(lines)

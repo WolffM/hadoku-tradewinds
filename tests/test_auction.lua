@@ -520,6 +520,9 @@ eq(tostring(maxButton:IsEnabled()), "false", "all 25 are the quantity: Max is of
 sellQuantity:SetText("10")
 sellQuantity.scripts.OnTextChanged(sellQuantity, true)
 eq(tostring(maxButton:IsEnabled()), "true", "fewer: on")
+-- Ten of the 25 at 155: 1550, less 5% = 1472.5. The 1000 paid for the ten bought is shared
+-- over all 25 held, none told from another: 40 each, 400 for ten. 1072.5.
+eq(SellInfo():match("Profit [^/]*"), "Profit 0g 10s 73c ", "what was paid is shared over every unit held")
 Click(maxButton)
 eq(sellQuantity:GetText() .. " " .. tostring(maxButton:IsEnabled()), "25 false", "and it sets all, and is off again")
 local durationMenu = Stub.FindByTemplate("WowStyle1DropdownTemplate", 2):GenerateMenu()

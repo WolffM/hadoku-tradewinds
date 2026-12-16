@@ -1082,7 +1082,9 @@ at the one the Deposit column is worked out for. A table beside them shows the d
 since a sale last left you none of it (one that leaves some does not start it
 again; of what you gathered, History knows no stock, so any sale does); the
 total price; the profit if it sells (the total after the house's cut, less what
-the units cost where History knows it: what you gathered costs nothing); and the
+the units cost where History knows it: what you gathered or made by a skill costs
+nothing, and what you paid for the rest is shared over every unit you hold, as none can be
+told from another); and the
 usual price, with how far yours is from it in brackets. **Post**
 puts it up; the quantity then follows what is left in your bags, and once all
 of it is posted, the item after it in the list is chosen, as the list is sorted

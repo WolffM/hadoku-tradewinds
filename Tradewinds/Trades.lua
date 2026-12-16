@@ -492,6 +492,13 @@ Trades.WAY_SHOWN_DAYS = 14
 -- When each item's lots last ran out on a sale, a sale to a vendor or a delete: id (key, and
 -- name) -> time, as the last Replay found.
 local soldOut = {}
+local listedNow = {} -- item -> units up for auction, as the last Replay counted them
+
+-- Units of an item the account has now, those up for auction too, as the last Replay saw
+-- them; nil for an item known only by name.
+function Trades:Held(key)
+	return Have(key, listedNow)
+end
 
 -- Every trade of the history, unfiltered: sales, what is held, what was used.
 function Trades:Replay()
@@ -539,6 +546,7 @@ function Trades:Replay()
 			row.price = row.listed and listedAt[row.key] or row.each
 		end
 	end
+	listedNow = listed
 	return rows
 end
 
