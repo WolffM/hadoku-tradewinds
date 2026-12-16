@@ -218,6 +218,29 @@ local function InfoOf(itemID, link)
 		inv or C_Item.GetItemInventoryTypeByID(itemID)
 end
 
+-- Gear carries these as rating, and the weights are of a percent: the rating the game counts
+-- as 1%, the same at every level in Forever's CombatRatings table (defense is 1 a skill).
+local RATING_PER_PERCENT = {}
+for name, rating in pairs({ CRIT_RATING = 14, CRIT_MELEE_RATING = 14, CRIT_RANGED_RATING = 14, CRIT_SPELL_RATING = 14,
+	HIT_RATING = 10, HIT_MELEE_RATING = 10, HIT_RANGED_RATING = 10, HIT_SPELL_RATING = 10,
+	DODGE_RATING = 12, PARRY_RATING = 15, BLOCK_RATING = 5 }) do
+	RATING_PER_PERCENT[Twink.StatKey(name)] = rating
+end
+
+-- Whether a stat counts in percent: "1.5%" in a row's tooltip.
+function Twink.IsPercent(stat)
+	return RATING_PER_PERCENT[stat] ~= nil
+end
+
+-- What the game says an item adds, its ratings as the percent they give.
+function Twink.ItemStats(link)
+	local stats = {}
+	for stat, value in pairs(C_Item.GetItemStats(link) or {}) do
+		stats[stat] = RATING_PER_PERCENT[stat] and value / RATING_PER_PERCENT[stat] or value
+	end
+	return stats
+end
+
 -- The game's stats of an item, by its link; nil while the game loads it.
 local function StatsOf(key, itemID, link)
 	local stats = statsOf[key]
@@ -229,7 +252,7 @@ local function StatsOf(key, itemID, link)
 		C_Item.RequestLoadItemDataByID(itemID)
 		return nil
 	end
-	stats = C_Item.GetItemStats(link) or {}
+	stats = Twink.ItemStats(link)
 	statsOf[key] = stats
 	return stats
 end
@@ -306,7 +329,7 @@ local function Wearing(role)
 		if link then
 			local itemID = tonumber(link:match("item:(%d+)"))
 			local itemClass, subclass = InfoOf(itemID, link)
-			local stats = C_Item.GetItemStats(link) or {}
+			local stats = Twink.ItemStats(link)
 			wearing[slot] = { link = link, name = link:match("|h%[(.-)%]|h"), score = (Twink:Score(stats, role, itemClass, subclass)) }
 		end
 	end
@@ -638,7 +661,8 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		local parts = {}
 		for _, part in ipairs(entry.parts) do
-			parts[#parts + 1] = ("%s %s: %s"):format(Twink.StatName(part[1]), ("%g"):format(part[2]), Points(part[3]))
+			local amount = Twink.IsPercent(part[1]) and ("%.1f%%"):format(part[2]) or ("%g"):format(part[2])
+			parts[#parts + 1] = ("%s %s: %s"):format(Twink.StatName(part[1]), amount, Points(part[3]))
 		end
 		GameTooltip_AddHighlightLine(GameTooltip, ("Score %s: %s"):format(Points(entry.score), table.concat(parts, ", ")), true)
 		if entry.worn then

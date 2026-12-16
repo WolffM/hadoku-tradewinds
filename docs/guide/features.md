@@ -928,7 +928,8 @@ both pages too.
 Gear is what your faction's house has up that the class can wear and the cap
 allows. Mail and plate wait for level 40, as they do for hunters, shamans,
 warriors and paladins. Each piece gets a score: its stats from the game, weighted
-for the role. Weapon damage per second counts for a melee weapon, a bow or a
+for the role. Critical strike, hit, dodge, parry and block are on gear as rating and
+count as the percent that gives: 14 critical strike is 1%, at every level. Weapon damage per second counts for a melee weapon, a bow or a
 wand, whichever the role uses. Any quality counts: where nothing green fits the
 cap, a white helm or shoulders is the best of its slot, even if the game reports
 no stats for it. The level needed is the one on the item's tooltip, which can be

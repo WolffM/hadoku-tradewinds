@@ -101,6 +101,8 @@ Stub.itemStats = {
 	[814] = { ITEM_MOD_AGILITY_SHORT = 4 },
 	[850] = { ITEM_MOD_STAMINA_SHORT = 1 },
 	[851] = { ITEM_MOD_STAMINA_SHORT = 2 },
+	[860] = { ITEM_MOD_STRENGTH_SHORT = 4, ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_HIT_RATING_SHORT = 5,
+		ITEM_MOD_DODGE_RATING_SHORT = 12, ITEM_MOD_PARRY_RATING_SHORT = 30, ITEM_MOD_BLOCK_RATING_SHORT = 5 },
 	-- White gear: a helm with armor only, and a mantle and a ring the game says nothing of.
 	[816] = { RESISTANCE0_NAME = 40 },
 	[817] = {},
@@ -164,6 +166,17 @@ local score = Twink:Score({ ITEM_MOD_STRENGTH_SHORT = 5, ITEM_MOD_STAMINA_SHORT 
 	{ weights = { ITEM_MOD_STRENGTH_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 0.8, RESISTANCE0_NAME = 0.02 },
 		melee = 7, ranged = 1, wand = 0 }, 4, 3)
 eq(score, 10.2, "a vest: 5 + 3.2 + 2")
+-- Gear's ratings count as the percent they give: 14 critical strike is 1%, 5 hit half of one
+-- (10 a percent), 12 dodge 1%, 30 parry 2% (15), 5 block 1%; strength stays 4.
+local rated = Twink.ItemStats("item:860")
+eq(("%g %g %g %g %g %g"):format(rated.ITEM_MOD_STRENGTH_SHORT, rated.ITEM_MOD_CRIT_RATING_SHORT, rated.ITEM_MOD_HIT_RATING_SHORT,
+	rated.ITEM_MOD_DODGE_RATING_SHORT, rated.ITEM_MOD_PARRY_RATING_SHORT, rated.ITEM_MOD_BLOCK_RATING_SHORT), "4 1 0.5 1 2 1",
+	"gear's ratings as percent")
+-- For a role with strength 1, critical strike 10 and hit 10 a percent: 4 + 10 + 5 = 19.
+eq((Twink:Score(rated, { weights = { ITEM_MOD_STRENGTH_SHORT = 1, ITEM_MOD_CRIT_RATING_SHORT = 10,
+	ITEM_MOD_HIT_RATING_SHORT = 10 } }, 4, 4)), 19, "14 critical strike rating scores as 1%, not 14")
+eq(tostring(Twink.IsPercent("ITEM_MOD_CRIT_RATING_SHORT")) .. " " .. tostring(Twink.IsPercent("ITEM_MOD_STRENGTH_SHORT")),
+	"true false", "which stats a tooltip shows in percent")
 local axe, parts = Twink:Score({ ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }, { weights = {}, melee = 7, ranged = 1, wand = 3 }, 2, 1)
 eq(axe .. " " .. parts[1][1], "70 ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "a melee weapon's damage at the melee weight")
 eq((Twink:Score({ ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }, { weights = {}, melee = 7, ranged = 1, wand = 3 }, 2, 19)), 30,

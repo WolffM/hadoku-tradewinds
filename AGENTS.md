@@ -191,6 +191,14 @@ agent needs that those do not say.
   Required level and weapon speed are read from `C_TooltipInfo` lines by the client's
   `ITEM_MIN_LEVEL`, `ITEM_MIN_SKILL` and `SPEED` strings: the user saw Fire Goggles ask level 36 in game
   where the item table and Umbral say 0; that the tooltip data carries it is unverified.
+- **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
+  `ItemSparse` carries critical strike and hit as rating stats (32, 31), and its
+  `CombatRatings` game table (file 1391669, read from the local install with
+  `tools/casc_extract.cpp` on 2026-12-15) is flat from level 1 to 70: 14 critical strike, 10
+  hit, 12 dodge, 15 parry, 5 block a percent, defense 1 a skill. The weights were of a
+  percent, so the user saw critical strike score 140 that day. Consumables' stats are
+  percents already (their auras'). That `C_Item.GetItemStats` gives the rating is inferred
+  from that 140, not seen.
 - **A consumable's power is the stats the game's spell tables give it, unseen in the game**
   (`consumables_of` in `build_sources.py`, `Consumables.lua`). Its use spell's auras, the
   spells it triggers, and the enchant it puts on gear, by `SpellEffect`,

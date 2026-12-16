@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Power-up** no longer overrates critical strike, hit, dodge, parry and block on gear:
+  each point of rating counted as a whole percent (14 critical strike scored 140 for a
+  strength fighter; it is 1%, and scores 10). A row's tooltip shows them in percent.
 - **Power-up**: shorter column names leave the item names room. Upgrade is **Gain**,
   Upgrade/1g and Power/1g are **Per 1g**, vs usual is **Usual**.
 - **Crafting**: Fishing lists Seasonal Fish Steaks, made by using a Chef's Knife on a Raw
