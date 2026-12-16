@@ -591,14 +591,14 @@ Twink.HomeLabel = HomeLabel
 -- A Gear list's columns, its kind over the names: "Best upgrade" or "Most efficient".
 local function Columns(label)
 	return {
-		{ key = "rank", label = "Slot", width = 90,
+		{ key = "rank", label = "Slot", width = 76,
 			tip = "Gear slot. Fast and slow: the quickest and slowest weapon near the slot's top damage per second." },
 		{ key = "name", label = label, width = 140, left = true },
-		{ key = "speed", label = "Speed", width = 44, tip = "Seconds between a weapon's swings." },
-		{ key = "upgrade", label = "Upgrade", width = 58,
+		{ key = "speed", label = "Speed", width = 40, tip = "Seconds between a weapon's swings." },
+		{ key = "upgrade", label = "Gain", width = 40,
 			tip = "Its stats weighted for the role, over what you wear there. Point at a row for the sum." },
-		{ key = "value", label = "Upgrade/1g", width = 70, tip = "Upgrade per gold of its price." },
-		{ key = "price", label = "Price", width = 56, tip = function()
+		{ key = "value", label = "Per 1g", width = 46, tip = "Gain per gold of its price." },
+		{ key = "price", label = "Price", width = 50, tip = function()
 			return ("Price in %s."):format(HomeLabel())
 		end },
 	}

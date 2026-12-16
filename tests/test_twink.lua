@@ -430,9 +430,9 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Food, Effect, Power, Power/1g, Price, vs usual, Enhancement, Effect, Power, Power/1g, "
-	.. "Price, vs usual, Elixir (30m+), Effect, Power, Power/1g, Price, vs usual, Potion (<30m), Effect, Power, Power/1g, "
-	.. "Price, vs usual", "each list's columns, its kind over the names")
+eq(table.concat(headers, ", "), "Food, Effect, Power, Per 1g, Price, Usual, Enhancement, Effect, Power, Per 1g, "
+	.. "Price, Usual, Elixir (30m+), Effect, Power, Per 1g, Price, Usual, Potion (<30m), Effect, Power, Per 1g, "
+	.. "Price, Usual", "each list's columns, its kind over the names")
 local function RowOf(list, index)
 	local cells = {}
 	for column, cell in ipairs(list.rows[index].cells) do cells[column] = cell.text end
@@ -519,7 +519,7 @@ Element(gearOptions, "Only the best of each").setSelected()
 eq(options.bestOnly and #box.provider.list or 0, 11, "back to the best")
 local columns = {}
 for _, element in ipairs(Element(consumableOptions, "Columns").elements) do columns[#columns + 1] = element.text end
-eq(table.concat(columns, ", "), "Power, Power/1g, Price, vs usual", "each page's own columns")
+eq(table.concat(columns, ", "), "Power, Per 1g, Price, Usual", "each page's own columns")
 
 -- A sort or a column switched in one list is in all four.
 powerTabs:SetTab(2, true)

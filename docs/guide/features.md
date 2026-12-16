@@ -939,8 +939,8 @@ leaves at none.
 | ----------- | ------------------------------------------------------------------- |
 | Slot        | Gear slot                                                           |
 | Speed       | Seconds between a weapon's swings                                   |
-| Upgrade     | Its score over what your character wears in that slot               |
-| Upgrade/1g  | Upgrade per gold of its price                                       |
+| Gain        | Its score over what your character wears in that slot               |
+| Per 1g      | Gain per gold of its price                                          |
 | Price       | Its price in your faction's house                                   |
 
 The page has two lists side by side. **Best upgrade**, on the left, is the
@@ -954,7 +954,7 @@ The best list keeps the best of each slot: two rings and two trinkets, the bette
 against the weaker ring you wear. The most efficient list holds its rings the same way. A two-hand weapon is held against main and off
 hand together. Each weapon slot also keeps its fastest and its slowest weapon
 of those within 85% of the slot's highest damage per second, marked fast and
-slow. For another class than your character's, Upgrade is held against nothing
+slow. For another class than your character's, Gain is held against nothing
 worn, so it is the whole score. Point at a row for the stats behind the score.
 
 ### Consumables
@@ -974,11 +974,11 @@ seconds. What only restores health or mana adds no power and is not listed.
 | ----------- | ------------------------------------------------------------------- |
 | Effect      | What it gives                                                       |
 | Power       | Its stats weighted for the role                                     |
-| Power/1g    | Power per gold                                                      |
+| Per 1g      | Power per gold                                                      |
 | Price       | Its price in your faction's house                                   |
-| vs usual    | How far the price is above (+) or below (-) its usual; green when cheaper |
+| Usual       | How far the price is above (+) or below (-) its usual; green when cheaper |
 
-Power/1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
+Per 1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
 gives twice its power for its price, and a 15-minute food a quarter. What lasts
 less, a potion for one fight, counts once. Each list starts with the most power
 per gold; a click on a column sorts all four by it. Only the best of each keeps

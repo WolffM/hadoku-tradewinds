@@ -180,13 +180,13 @@ function Consumables:Columns(group)
 	return {
 		{ key = "name", label = GROUP_LABEL[group] or group, width = 130, left = true },
 		{ key = "effect", label = "Effect", width = 110, left = true },
-		{ key = "power", label = "Power", width = 48, tip = "Stats weighted for the role. Point at a row for the sum." },
-		{ key = "value", label = "Power/1g", width = 64,
+		{ key = "power", label = "Power", width = 44, tip = "Stats weighted for the role. Point at a row for the sum." },
+		{ key = "value", label = "Per 1g", width = 46,
 			tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
-		{ key = "price", label = "Price", width = 56, tip = function()
+		{ key = "price", label = "Price", width = 50, tip = function()
 			return ("Price in %s."):format(Twink.HomeLabel())
 		end },
-		{ key = "vsUsual", label = "vs usual", width = 56, tip = "Price against its usual. Green: cheap today." },
+		{ key = "vsUsual", label = "Usual", width = 46, tip = "Price against its usual. Green: cheap today." },
 	}
 end
 
