@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.7.0
 
 - **Selling**'s Profit counts what you hold past what you bought or crafted as own stock,
   free and posted first: units that came some other way no longer show the cost of the
