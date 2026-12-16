@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **History** has a **Merge** box at the top: an item's rows as one, with units and money
+  added up and prices averaged, so sales at several prices read as one line.
+- **Shopping** lists auctions at one price in the order they are bought, so a click marks
+  the rows down to it and no others; before, the marks fell among rows of the same price.
 - **Gathering** counts the foes standing by each node: a spot in a crowd costs fighting
   time, more of it the closer your level is to theirs, so routes lean to quieter spots.
 - **Gathering**'s My level & skill goes by the foes round each spot: a herb or vein counts

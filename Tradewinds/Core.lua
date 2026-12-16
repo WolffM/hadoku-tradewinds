@@ -418,6 +418,7 @@ local HISTORY_DEFAULTS = {
 	crafts = true,
 	disenchants = true,
 	mail = true,      -- postage of mail with goods in it
+	merge = false,    -- an item's rows of one kind as one row
 }
 
 -- The History tab's Trades view: which ways of coming by an item to show, and whether

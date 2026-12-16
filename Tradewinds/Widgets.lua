@@ -242,8 +242,8 @@ end
 -- Sortable list
 ------------------------------------------------------------------------
 -- Sorts entries by the list's sort column: value(entry, key) gives a number, a lower-case
--- text, or nil, which goes last whichever way the list runs. Ties go by name.
-function W.Sort(list, entries, value)
+-- text, or nil, which goes last whichever way the list runs. Ties go by name, then by tie(a, b) if given.
+function W.Sort(list, entries, value, tie)
 	local key, descending = list.sortKey, list.descending
 	local function Name(entry)
 		return value(entry, "name") or ""
@@ -251,6 +251,9 @@ function W.Sort(list, entries, value)
 	table.sort(entries, function(a, b)
 		local x, y = value(a, key), value(b, key)
 		if x == y or x == nil and y == nil then
+			if tie and Name(a) == Name(b) then
+				return tie(a, b)
+			end
 			return Name(a) < Name(b)
 		elseif x == nil or y == nil then
 			return y == nil

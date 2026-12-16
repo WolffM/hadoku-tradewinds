@@ -1165,6 +1165,46 @@ function History:List(filter)
 	return entries, summary
 end
 
+-- An item's rows of one kind as one: units, total, fee and gain summed, each the total over
+-- the units, the time the newest's, the character theirs if one made them all. Its rows are
+-- in `merged`. A row alone stays as it is.
+local function Merged(rows)
+	local first = rows[1]
+	local entry = {
+		merged = rows, kind = first.kind, name = first.name, item = first.item, link = first.link,
+		t = first.t, count = 0, who = first.who, fullName = first.fullName,
+	}
+	for _, row in ipairs(rows) do
+		entry.t, entry.count = math.max(entry.t, row.t), entry.count + row.count
+		for _, field in ipairs({ "total", "fee", "gain" }) do
+			if row[field] then
+				entry[field] = (entry[field] or 0) + row[field]
+			end
+		end
+		if row.fullName ~= first.fullName then
+			entry.who, entry.fullName = "several", "several"
+		end
+	end
+	entry.each = entry.total and entry.count > 0 and Round(entry.total / entry.count) or nil
+	return entry
+end
+
+function History.Merge(entries)
+	local merged, byItem = {}, {}
+	for _, entry in ipairs(entries) do
+		local id = ("%s|%s"):format(tostring(entry.event.key or entry.name), entry.kind)
+		if not byItem[id] then
+			byItem[id] = {}
+			merged[#merged + 1] = byItem[id]
+		end
+		table.insert(byItem[id], entry)
+	end
+	for index, rows in ipairs(merged) do
+		merged[index] = #rows == 1 and rows[1] or Merged(rows)
+	end
+	return merged
+end
+
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
@@ -1221,6 +1261,11 @@ local function ShowTooltip(row, entry)
 	else
 		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 		GameTooltip_SetTitle(GameTooltip, entry.name)
+	end
+	if entry.merged then
+		GameTooltip_AddDisabledLine(GameTooltip, ("%d rows"):format(#entry.merged))
+		GameTooltip:Show()
+		return
 	end
 	if event.kind == LISTED then
 		GameTooltip_AddHighlightLine(GameTooltip, ("%d sold, %d back, %d up"):format(event.sold or 0,
@@ -1342,9 +1387,25 @@ local function Build(frame)
 		end
 	end)
 
+	local merge = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+	merge:SetSize(24, 24)
+	merge:SetPoint("LEFT", searchBox, "RIGHT", 12, 0)
+	merge.Text:SetText("Merge")
+	merge:SetChecked(ns.db.options.history.merge)
+	merge:SetScript("OnClick", function(self)
+		local checked = self:GetChecked()
+		ns.db.options.history.merge = checked
+		PlaySound(checked and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		UI:Refresh(true)
+	end)
+	merge:SetScript("OnEnter", function(self)
+		W.ShowTip(self, "Merge", "An item's rows as one: sums, and average prices.")
+	end)
+	merge:SetScript("OnLeave", GameTooltip_Hide)
+
 	ownOnly = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
 	ownOnly:SetSize(24, 24)
-	ownOnly:SetPoint("LEFT", searchBox, "RIGHT", 12, 0)
+	ownOnly:SetPoint("LEFT", merge.Text, "RIGHT", 12, 0)
 	ownOnly.Text:SetText("This character only")
 	ownOnly:SetChecked(ns.db.options.history.ownOnly)
 	ownOnly:SetScript("OnClick", function(self)
@@ -1442,6 +1503,9 @@ function History:Refresh(resetScroll)
 		days = filter.days, ownOnly = filter.ownOnly, listings = filter.listings, sales = filter.sales,
 		purchases = filter.purchases, returns = filter.returns, crafts = filter.crafts, mail = filter.mail, search = search,
 	})
+	if filter.merge then
+		entries = History.Merge(entries)
+	end
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
 	UI.SetStatus(("Sold %s   |   Bought %s   |   Gain %s"):format(Money(summary.sold), Money(summary.bought),

@@ -629,6 +629,55 @@ function Trades:List(filter)
 	return entries, summary
 end
 
+-- Rows of one item, way of trading and status as one: units and money summed; the price, the
+-- time held and vs Usual averaged by the unit; the time the newest's. Its rows are in
+-- `merged`. A row alone stays as it is.
+local SAME = { "status", "statusLabel", "how", "howLabel", "key", "name", "item", "link", "house", "listed" }
+local SUMMED = { "units", "cost", "got", "lost", "profit", "deposits", "postage" }
+local AVERAGED = { "price", "each", "held", "vsUsual" }
+local function Merged(rows)
+	local row = { merged = rows, t = rows[1].t }
+	for _, field in ipairs(SAME) do
+		row[field] = rows[1][field]
+	end
+	for _, part in ipairs(rows) do
+		row.t = math.max(row.t, part.t)
+		for _, field in ipairs(SUMMED) do
+			if part[field] then
+				row[field] = (row[field] or 0) + part[field]
+			end
+		end
+	end
+	for _, field in ipairs(AVERAGED) do
+		local total, units = 0, 0
+		for _, part in ipairs(rows) do
+			if part[field] then
+				total, units = total + part[field] * part.units, units + part.units
+			end
+		end
+		row[field] = units > 0 and total / units or nil
+	end
+	row.price, row.each = row.price and Round(row.price), row.each and Round(row.each)
+	row.margin = row.profit and row.cost and row.cost > 0 and row.profit / row.cost or nil
+	return row
+end
+
+function Trades.Merge(entries)
+	local merged, byItem = {}, {}
+	for _, row in ipairs(entries) do
+		local id = ("%s|%s|%s"):format(tostring(row.key or row.name), row.how, row.statusLabel)
+		if not byItem[id] then
+			byItem[id] = {}
+			merged[#merged + 1] = byItem[id]
+		end
+		table.insert(byItem[id], row)
+	end
+	for index, rows in ipairs(merged) do
+		merged[index] = #rows == 1 and rows[1] or Merged(rows)
+	end
+	return merged
+end
+
 -- Each way of trading, summed up: { how, name, icon, about, sales, up, cost, got, lost,
 -- profit, margin, heldCost, heldWorth }, in the order of METHODS. Sales count when their
 -- cost is known; what is held counts when it has a price now. Lost deposits count from
@@ -900,14 +949,19 @@ local function ShowTooltip(row, entry)
 		GameTooltip_AddHighlightLine(GameTooltip, entry.crate)
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 	end
-	local tally = Tally()
-	AccountReturn(entry, tally.add)
-	if entry.how == STOCK and not entry.cost then
-		tally.add(NO_COST, 0, true) -- not known: a dash
-	else
-		AccountCost(entry, tally.add, true)
+	if entry.merged then
+		GameTooltip_AddDisabledLine(GameTooltip, ("%d rows"):format(#entry.merged))
 	end
-	AccountLost(entry, tally.add)
+	local tally = Tally()
+	for _, row in ipairs(entry.merged or { entry }) do
+		AccountReturn(row, tally.add)
+		if row.how == STOCK and not row.cost then
+			tally.add(NO_COST, 0, true) -- not known: a dash
+		else
+			AccountCost(row, tally.add, true)
+		end
+		AccountLost(row, tally.add)
+	end
 	local profit = entry.profit
 	if not profit and entry.how == STOCK and entry.status == SOLD then
 		profit = entry.got - (entry.lost or 0)
@@ -1130,6 +1184,9 @@ end
 function Trades:Refresh(filter, resetScroll)
 	filter.how = chosen
 	local entries, summary = self:List(filter)
+	if ns.db.options.history.merge then
+		entries = Trades.Merge(entries)
+	end
 	Market:Sort(entries, list.sortKey, list.descending)
 	list:SetEntries(entries, resetScroll)
 	UI.SetStatus(("%sProfit %s (%s)   |   Holding %s   |   Listed %s"):format(

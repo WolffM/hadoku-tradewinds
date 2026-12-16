@@ -386,6 +386,19 @@ quantityBox:SetText("10")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
 eq(Buying(), "Buyout | 4 | 1g 0s 0c | 4g 0s 0c", "more than are up: the 4 there are, not the 2 that are yours")
 
+-- Auctions at one price stand by their id, the order they are bought in, so a click marks
+-- rows that stand together: 20, 21, 22 at 50s, 23 at 60s. The second clicked on: 20 and 21,
+-- 2 units for 1g, and the first click buys 20.
+Stub.itemResults[555] = { { 22, 1, 5000 }, { 20, 1, 5000 }, { 23, 1, 6000 }, { 21, 1, 5000 } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+Click(lotBox.rows[2])
+eq(Buying() .. " " .. Marked(lotBox), "Buyout (2) | 2 | 0g 50s 0c | 1g 0s 0c xx..", "one price: the rows down to the click, no other")
+Click(buyButton)
+eq(LastSent(), "bid 20 5000", "and the first of them is bought first")
+Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 20)
+Stub.itemResults[555] = { { 12, 4, 40000 }, { 13, 2, 6000, true } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+
 -- Lists: typed in, taken off, made and dropped.
 local addBox
 for _, frame in ipairs(Stub.frames) do

@@ -86,8 +86,17 @@ local function Open(lot, commodity)
 	return lot.price and not lot.mine and lot.units or 0
 end
 
--- The listings with units to buy, cheapest by the unit first; an item's auctions at one price
--- by their id, so a click and the plan after it agree on the order.
+-- Cheapest by the unit first, an item's auctions at one price by their id: the order buying
+-- goes by, and the list's among rows its sorted column cannot tell apart, so the rows a
+-- click marks stand together.
+local function Before(a, b)
+	if a.each ~= b.each then
+		return b.each == nil or a.each ~= nil and a.each < b.each
+	end
+	return (a.id or 0) < (b.id or 0)
+end
+
+-- The listings with units to buy, in that order.
 local function Cheapest(lots, commodity)
 	local open = {}
 	for _, lot in ipairs(lots) do
@@ -96,12 +105,7 @@ local function Cheapest(lots, commodity)
 			open[#open + 1] = lot
 		end
 	end
-	table.sort(open, function(a, b)
-		if a.each ~= b.each then
-			return a.each < b.each
-		end
-		return (a.id or 0) < (b.id or 0)
-	end)
+	table.sort(open, Before)
 	return open
 end
 
@@ -194,7 +198,7 @@ function ShowChosen()
 	if chosen and not commodity then
 		auctions = { PlanAuctions(lots, Quantity()) }
 	end
-	W.Sort(lotList, lots, LotValue)
+	W.Sort(lotList, lots, LotValue, Before)
 	lotList:SetEntries(lots, true)
 	local message
 	if not chosen then
@@ -755,7 +759,9 @@ local function BuildListings()
 		end,
 		tooltip = function(owner, lot)
 			if ItemTooltip(owner, lot.itemID) then
-				GameTooltip_AddInstructionLine(GameTooltip, "Click to buy this listing and every cheaper one.")
+				GameTooltip_AddInstructionLine(GameTooltip, chosen and chosen.commodity
+					and "Click to buy this listing and every cheaper one."
+					or "Click to mark this auction and every cheaper one. Buyout buys one a click.")
 				GameTooltip:Show()
 			end
 		end,

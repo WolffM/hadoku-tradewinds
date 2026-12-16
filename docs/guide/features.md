@@ -390,6 +390,12 @@ disenchant and fill Waylaid Crates with, and the **Trades** view sets each sale 
 | Held     | How long from buying or crafting to selling, or to today                     |
 | vs Usual | The price against the item's usual one: above 0, it sold at a good time       |
 
+Each sale is a row of its own, so ten of an item sold at four prices are several rows. Tick
+**Merge** at the top to see an item's rows as one: units and money added up, the price,
+the time held and vs Usual averaged over the units. Sold, held and used stay apart, as do
+the ways of trading. In the **Every event** view it merges an item's events of one kind
+the same way.
+
 How you came by the units decides what they cost:
 
 - **Crafted**: made by one of your characters. The cost is the reagents: those
@@ -1061,7 +1067,8 @@ cheapest auctions by the unit that hold it are marked, with their unit and total
 price; **Buyout** buys the cheapest, and the quantity goes down by what it held,
 so the next click buys the next. Click a listing to set the quantity to every
 unit for sale from the cheapest down to it: with 108, 12, 43 and 56 up, a click
-on the second asks for 120 and one on the last for all 219. Your own add nothing.
+on the second asks for 120 and one on the last for all 219. Your own add nothing. Auctions at one
+price stand in the order they are bought, so the marked rows stand together.
 
 **Selling** lists what your bags hold that the house takes, with its price here
 and its value, the dearest first. Click one, or right-click it in your bags, to

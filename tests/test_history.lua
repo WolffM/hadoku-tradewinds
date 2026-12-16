@@ -567,5 +567,19 @@ mailList = final.History:List({ days = 0, ownOnly = false, search = "", listings
 	purchases = true, returns = true, crafts = true, mail = false })
 eq(#mailList, 1, "Options can leave mail out")
 
+-- Merged: an item's rows of one kind as one. Sales of item 5, 1 for 100 and 3 for 600, by
+-- two characters: 4 for 700, 175 each, fees 5 + 30 = 35, gain 95 + 570 = 665, the newer's
+-- time. A purchase of it stays apart.
+local function Sold(count, total, fee, t, who)
+	return { event = { key = 5 }, kind = "sold", name = "Item 5", count = count, total = total, each = total / count,
+		fee = fee, gain = total - fee, t = t, who = who, fullName = who }
+end
+local boughtRow = { event = { key = 5 }, kind = "bought", name = "Item 5", count = 1, total = 50, gain = -50, t = 5, who = "A", fullName = "A" }
+local merged = History.Merge({ Sold(1, 100, 5, 10, "A"), boughtRow, Sold(3, 600, 30, 20, "B") })
+local sum = merged[1]
+eq(#merged .. " " .. tostring(merged[2] == boughtRow), "2 true", "merged: the sales as one row, the purchase as it was")
+eq(("x%d each %d total %d fee %d gain %d t %d %s of %d"):format(sum.count, sum.each, sum.total, sum.fee, sum.gain, sum.t,
+	sum.who, #sum.merged), "x4 each 175 total 700 fee 35 gain 665 t 20 several of 2", "sums, and each over the units")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

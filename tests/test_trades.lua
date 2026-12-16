@@ -480,5 +480,21 @@ craft.last = now - 120
 Stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", 9001)
 eq(#events .. " " .. craft.crafts, "9 3", "a craft long after the last is a new event")
 
+-- Merged: an item's rows of one way and status as one. Two sales of item 5, 1 at 100 and 3
+-- at 200: 4 units at (100 + 3 * 200) / 4 = 175; cost 40 + 150 = 190, return 85 + 510 = 595,
+-- lost 2 + 6 = 8, profit 43 + 354 = 397, 397 / 190 = 208.9%; held (100 + 3 * 500) / 4 = 400;
+-- vs Usual is the one row's that has it; the time the newer's. What is held of it stays apart.
+local function Row(units, each, cost, got, lost, held, t, vsUsual)
+	return { key = 5, name = "Item 5", how = "transfer", status = "sold", statusLabel = "Sold", units = units, price = each,
+		each = each, cost = cost, got = got, lost = lost, profit = got - lost - cost, held = held, t = t, vsUsual = vsUsual }
+end
+local heldRow = { key = 5, name = "Item 5", how = "transfer", status = "holding", statusLabel = "Holding", units = 2, t = 5 }
+local merged = Trades.Merge({ Row(1, 100, 40, 85, 2, 100, 10), heldRow, Row(3, 200, 150, 510, 6, 500, 20, 0.2) })
+local sum = merged[1]
+eq(#merged .. " " .. tostring(merged[2] == heldRow), "2 true", "merged: the sales as one row, what is held as it was")
+eq(("x%d price %d cost %d got %d lost %d profit %d margin %d%% held %d usual %.1f t %d of %d"):format(sum.units, sum.price,
+	sum.cost, sum.got, sum.lost, sum.profit, sum.margin * 100, sum.held, sum.vsUsual, sum.t, #sum.merged),
+	"x4 price 175 cost 190 got 595 lost 8 profit 397 margin 208% held 400 usual 0.2 t 20 of 2", "sums, and averages by the unit")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)
