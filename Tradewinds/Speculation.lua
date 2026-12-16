@@ -32,6 +32,12 @@ local MIN_BUYERS = 10
 -- Big volume: crafters use at least this many a day. Speculating on a reagent pays only
 -- when a lot of it is bought: a high price on a few units a day is pocket change.
 local BIG_VOLUME = 100
+-- A reagent no sold craft pays for is listed all the same once it spiked on this many days
+-- and sells MIN_BUYERS a day itself: Black Vitriol goes only into stones that are kept, never
+-- sold, and was at twice its usual price or more in 43 of 166 hours (2026-12-16). Over 30
+-- days of history 59% of reagents that had spiked twice spiked again within 2.5 days,
+-- against 24% of the rest.
+local SPIKED_DAYS = 2
 -- A faction house keeps 2.5% of what a vendor pays for each hour of an auction, at every
 -- auction length: a day's listing costs 60% of it. A listing never costs less than 1c.
 local DAY_RATE = 0.60
@@ -289,6 +295,8 @@ end
 -- of the account can craft), busy (only what crafters use 100 or more of a day), room (false
 -- also lists what crafters can pay under twice the usual price for, if above it), type (one
 -- of the item types under Options, or nil for any), search (lower case, may be "").
+-- A reagent listed by its spikes alone (bySpikes) has no best use, canPay, room or buying:
+-- its spikes are its room, and busy asks 100 a day of what it sells itself.
 function Speculation:List(filter)
 	local houseKey = ns.Holdings:House()
 	local listings = houseKey and Market:HouseListings(houseKey)
@@ -306,9 +314,11 @@ function Speculation:List(filter)
 		-- What a vendor sells never runs short, so it cannot be cornered.
 		if Market:IsReagent(itemID) and not ns.GetVendorBuyPrice(itemID) then
 			local uses, need, best = Uses(listings, usual, itemID, cut, filter.room == false and 1 or MIN_ROOM)
-			if best then
+			local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
+			local bySpikes = not best and spike ~= nil and spike[2] >= SPIKED_DAYS
+				and row ~= nil and (row[5] or 0) >= MIN_BUYERS
+			if best or bySpikes then
 				counted = counted + 1
-				local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
 				local weeks = supplies[itemID]
 				local multiple = Multiple(listings, usual, itemID)
 				local found, guessed = FoundAt(itemID)
@@ -317,8 +327,9 @@ function Speculation:List(filter)
 					usual = norm[1], now = Now(row), multiple = multiple,
 					spikingNow = multiple ~= nil and multiple >= SPIKING,
 					listed = row and row[4] or 0, sold = row and row[5], found = found, foundGuessed = guessed,
-					uses = uses, bestName = best.use.name, canPay = best.price, room = best.price / norm[1],
-					need = need, buying = best.buying, held = held[itemID], yours = up[itemID],
+					uses = uses, bestName = best and best.use.name, canPay = best and best.price,
+					room = best and best.price / norm[1], bySpikes = bySpikes or nil,
+					need = need, buying = best and best.buying, held = held[itemID], yours = up[itemID],
 					supplyWeek = weeks and weeks[2] > 0 and weeks[1] / weeks[2] - 1 or nil,
 					trend = norm[3], pastSold = past[itemID] and past[itemID].units,
 					pastProfit = past[itemID] and past[itemID].profit,
@@ -349,9 +360,10 @@ function Speculation:List(filter)
 				if sells then
 					entry.vendor = sells
 					entry.deposit = math.max(math.floor(sells * DAY_RATE), LEAST_DEPOSIT)
-					-- What a unit makes, bought now and sold at the best price after the cut, and
-					-- what a day's listing costs for each gold of it.
-					local profit = entry.now and entry.canPay * (1 - cut) - entry.now
+					-- What a unit makes, bought now and sold at the best price after the cut (at what
+					-- a spike brings, listed by its spikes), and what a day's listing costs for each
+					-- gold of it.
+					local profit = entry.now and (entry.canPay or peak) * (1 - cut) - entry.now
 					entry.depositPerGold = profit and profit > 0 and entry.deposit * 10000 / profit or nil
 				else
 					entry.waiting = true
@@ -360,10 +372,10 @@ function Speculation:List(filter)
 					and (not filter.notYet or (multiple ~= nil and multiple < NOT_YET))
 					and (not filter.wave or entry.waveTop ~= nil)
 					and (not filter.craftable or offer ~= nil)
-					and (not filter.busy or need >= BIG_VOLUME)
+					and (not filter.busy or (bySpikes and entry.sold or need) >= BIG_VOLUME)
 					and (not filter.type or entry.type == filter.type)
 					and (filter.search == "" or entry.name:lower():find(filter.search, 1, true)
-						or entry.bestName:lower():find(filter.search, 1, true)) then
+						or (entry.bestName or ""):lower():find(filter.search, 1, true)) then
 					entries[#entries + 1] = entry
 				end
 			end
@@ -409,7 +421,7 @@ local COLUMNS = {
 	{ key = "deposit", label = "Deposit", width = 56, view = "price",
 		tip = "A day's listing, per unit." },
 	{ key = "depositPerGold", label = "Dep/1g", width = 52, view = "price",
-		tip = "Deposit per 1g a unit makes: bought at Now, sold at Room's price, after the cut." },
+		tip = "Deposit per 1g a unit makes: bought at Now, sold at Room's price (Peak's without one), after the cut." },
 	{ key = "found", label = "Level", width = 44, view = "volume",
 		tip = "Level it is mostly found at: 1, 20, 30, 40, 50 or 60 and up. Grey: by its item level." },
 	{ key = "listed", label = "Listed", width = 56, view = "volume",
@@ -491,7 +503,9 @@ local MAX_USES = 6
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	GameTooltip_AddNormalLine(GameTooltip, "Used in")
+	if #entry.uses > 0 then
+		GameTooltip_AddNormalLine(GameTooltip, "Used in")
+	end
 	for index, use in ipairs(entry.uses) do
 		if index > MAX_USES then
 			Line(("and %d more"):format(#entry.uses - MAX_USES))
@@ -501,8 +515,12 @@ local function ShowTooltip(row, entry)
 			Money(use.canPay),
 			use.multiple and use.multiple >= WAVE and (", %s now (%s)"):format(Money(use.canPayNow), Times(use.multiple)) or ""))
 	end
-	GameTooltip_AddBlankLineToTooltip(GameTooltip)
-	Line(("At %s: %s a day"):format(Money(entry.canPay), PerDay(entry.buying)))
+	if entry.bySpikes then
+		Line(("By its spikes: no craft that sells pays for it. Sells %s a day."):format(PerDay(entry.sold)))
+	else
+		GameTooltip_AddBlankLineToTooltip(GameTooltip)
+		Line(("At %s: %s a day"):format(Money(entry.canPay), PerDay(entry.buying)))
+	end
 	if entry.need > 0 then
 		Line(("Need %s a day; %s listed (%.1f |4day:days;)"):format(
 			PerDay(entry.need), FormatLargeNumber(entry.listed), entry.supply))
@@ -761,7 +779,7 @@ local function UpdateStatus(counted)
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	UI.SetStatus(("%s · %s   |   %s |4reagent:reagents; with room to rise   |   %s"):format(
+	UI.SetStatus(("%s · %s   |   %s |4reagent:reagents; with room to rise or spikes   |   %s"):format(
 		ns.RealmsLabel(), HomeLabel(), FormatLargeNumber(counted or 0), UI.PricesAge(house)))
 end
 

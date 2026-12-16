@@ -519,7 +519,7 @@ you have not opened since moving things around reads as it was.
 ## Speculation
 
 The **Speculation** tab, or `/tw spec`, lists cheap reagents that dear goods
-are made from. A crafter of a dear good can pay far more for a cheap reagent of
+are made from, and reagents that keep spiking whatever is made from them. A crafter of a dear good can pay far more for a cheap reagent of
 it than the reagent usually costs, and when the good is in demand, they do. On
 2026-12-09 Fire Oil, usually 55c, sold for 32s and more within hours, because
 Elixir of Holy Power is made from it. The tab is for buying low and waiting for
@@ -539,10 +539,10 @@ and **Held**, the units your characters hold, which come first on every tab:
 | Price  | vs usual   | How far Now is above (+) or below (-) the usual price                           |
 | Price  | Trend      | Its price's steady change a week, when the days agree on a direction            |
 | Price  | Peak       | What a spike brings, as a multiple of the usual price (below)                   |
-| Price  | Room       | The best price to sell at (below) as a multiple of the usual: how far it can rise |
+| Price  | Room       | The best price to sell at (below) as a multiple of the usual: how far it can rise; empty for what is listed by its spikes |
 | Price  | Spikes     | Days this month it spiked, at three times the usual price or more               |
 | Price  | Deposit    | What keeping one listed for a day costs, rounded down, at least 1c              |
-| Price  | Dep/1g     | That deposit for each gold a unit makes, bought at Now and sold at the best price after the cut |
+| Price  | Dep/1g     | That deposit for each gold a unit makes, bought at Now and sold at the best price (at Peak without one) after the cut |
 | Volume | Level      | The levels it is mostly found at, by the lowest of the band: 1, 20, 30, 40, 50 or 60 and up |
 | Volume | Listed     | Units listed now                                                                |
 | Volume | Need/day   | Units crafters use a day to keep up with what its products sell                 |
@@ -596,6 +596,17 @@ and still finds at least 10 buyers a day, when **Only room to double the
 price** is ticked under Options; as it starts, any reagent crafters can pay more
 than its usual price for is listed. Reagents a vendor sells never run short, so they are never listed.
 Each recipe's own figures are under the list when you click a reagent.
+
+**Listed by its spikes.** Some reagents spike though no craft that sells pays
+for them: what they make is kept, not sold, or sells under once a day. Black
+Vitriol goes into the Philosopher's Stone, which never reaches the auction
+house, and was at twice its usual price or more in 43 of 166 hours of the week
+to 2026-12-16. A reagent with no best price is listed all the same when it
+spiked on two days or more of the month and sells at least 10 a day itself. Its
+Room is empty, its Peak is what a spike brought, Dep/1g counts a sale at that
+peak, and its tooltip says it is listed by its spikes. Only big volume asks 100
+a day of what it sells itself, since no craft's need is counted for it. Who
+buys it is not known: the price moved before, and that is all the row says.
 
 **The wave**, under Options, is the early signal: a reagent whose products are spiking now, at
 twice their usual price or more, while it is still under one and a half times

@@ -192,28 +192,35 @@ end
 if homeKey and Market:House(homeKey) then
 	local rows, counted = ns.Speculation:List({ cheaperThan = 0, notYet = false, wave = false, craftable = false, busy = false, search = "" })
 	check(counted > 0, homeKey .. ": some cheap reagents have room to rise")
+	local bySpikes = 0
 	for _, entry in ipairs(rows) do
-		check(entry.room >= 2 and entry.buying >= 10, entry.name .. ": its best price is at least twice its usual, to 10 a day or more")
-		local need, buying, pays = 0, 0, false
-		for _, use in ipairs(entry.uses) do
-			check(use.canPay >= entry.usual and use.sold >= 1, entry.name .. ": a use pays at its usual price, and its product sells")
-			need = need + use.need
-			if use.canPay >= entry.canPay then
-				buying = buying + use.need
+		if entry.bySpikes then
+			bySpikes = bySpikes + 1
+			check(entry.room == nil and entry.canPay == nil and entry.buying == nil and entry.spikeDays >= 2 and entry.sold >= 10,
+				entry.name .. ": listed by its spikes, on two days or more, selling 10 a day or more, with no best price")
+		else
+			check(entry.room >= 2 and entry.buying >= 10, entry.name .. ": its best price is at least twice its usual, to 10 a day or more")
+			local need, buying, pays = 0, 0, false
+			for _, use in ipairs(entry.uses) do
+				check(use.canPay >= entry.usual and use.sold >= 1, entry.name .. ": a use pays at its usual price, and its product sells")
+				need = need + use.need
+				if use.canPay >= entry.canPay then
+					buying = buying + use.need
+				end
+				pays = pays or use.canPay == entry.canPay
 			end
-			pays = pays or use.canPay == entry.canPay
-		end
-		check(pays and math.abs(need - entry.need) < 1e-6 and math.abs(buying - entry.buying) < 1e-6,
-			entry.name .. ": its best price is what a use can pay, and need and buyers add up")
-		-- No other price a use can pay earns more a day above the usual one.
-		local upside = entry.buying * (entry.canPay - entry.usual)
-		for _, use in ipairs(entry.uses) do
-			local at = 0
-			for _, other in ipairs(entry.uses) do
-				if other.canPay >= use.canPay then at = at + other.need end
+			check(pays and math.abs(need - entry.need) < 1e-6 and math.abs(buying - entry.buying) < 1e-6,
+				entry.name .. ": its best price is what a use can pay, and need and buyers add up")
+			-- No other price a use can pay earns more a day above the usual one.
+			local upside = entry.buying * (entry.canPay - entry.usual)
+			for _, use in ipairs(entry.uses) do
+				local at = 0
+				for _, other in ipairs(entry.uses) do
+					if other.canPay >= use.canPay then at = at + other.need end
+				end
+				check(use.canPay < entry.usual * 2 or at < 10 or at * (use.canPay - entry.usual) <= upside + 1e-3,
+					entry.name .. ": no better price than " .. ns.Widgets.Money(entry.canPay))
 			end
-			check(use.canPay < entry.usual * 2 or at < 10 or at * (use.canPay - entry.usual) <= upside + 1e-3,
-				entry.name .. ": no better price than " .. ns.Widgets.Money(entry.canPay))
 		end
 		check(entry.waveTop == nil or entry.multiple < 1.5, entry.name .. ": a wave reagent has not spiked yet")
 		check((entry.peakTimes == nil) == (entry.spike == nil and entry.paid == nil)
@@ -223,12 +230,13 @@ if homeKey and Market:House(homeKey) then
 	end
 	local big = ns.Speculation:List({ cheaperThan = 1000, notYet = false, wave = false, craftable = false, busy = true, search = "" })
 	Market:Sort(big, "peakTimes", true)
-	say(("\n%s speculation: %d cheap reagents with room to rise, %d under 10s with big volume"):format(homeKey, counted, #big))
+	say(("\n%s speculation: %d cheap reagents with room to rise or spikes, %d of them by spikes alone, %d under 10s with big volume"):format(
+		homeKey, counted, bySpikes, #big))
 	for index = 1, math.min(10, #big) do
 		local entry = big[index]
 		say(("  %-26s usual %7.2fs now %5.1fx peak %5.1fx on %2d days room %5.1fx need %6d/day supply %4.1fd held %d"):format(
 			entry.name:sub(1, 26), entry.usual / 100, entry.multiple or 0, entry.peakTimes or 0, entry.spikeDays or 0,
-			entry.room, entry.need, entry.supply or 0, entry.held or 0))
+			entry.room or 0, entry.need, entry.supply or 0, entry.held or 0))
 	end
 	ns.UI:OpenSpeculation()
 	check(Stub.FindByTemplate("WowScrollBoxList", 5).provider ~= nil, "the Speculation page fills its list") -- after Holdings and its weekly pane

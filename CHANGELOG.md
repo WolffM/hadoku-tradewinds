@@ -3,6 +3,14 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Speculation** also lists reagents that keep spiking though no craft that sells pays
+  for them: Black Vitriol, which goes only into stones alchemists keep, and Frostsaber
+  Leather were missing. A reagent that spiked on two days or more this month and sells 10
+  a day is listed with Room empty and its Peak filled in; its tooltip says it is there by
+  its spikes. With Only big volume ticked it must sell 100 a day itself.
+
 ## v3.7.1
 
 - **Gathering**: a route no longer shrinks to a single spot when the zone's richest spot

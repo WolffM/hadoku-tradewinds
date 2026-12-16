@@ -125,6 +125,32 @@ eq(Items(List({ wave = true })), "103", "only reagents of what is spiking now")
 eq(Items(List({ craftable = true })), "103", "only what a character can craft")
 eq(Items(List({ search = "elixir" })), "103", "search finds a reagent by its best use too")
 eq(Items(List({ notYet = true })), "103 100", "neither has spiked yet")
+-- A reagent no sold craft pays enough for, listed by its own spikes. 106 at a usual 1s 20c:
+-- Mystery M pays 1s 90c, under twice that, so it has no best price. With two spike days, the
+-- middle one at 4s, and 60 sold a day itself, it is listed all the same: no room, no best use,
+-- a peak of 400 / 120. One spike day is no record; nor is one that sells 9 a day.
+-- Its vendor price of 2c makes a day's deposit 1.2c, 1c rounded down. Bought at 37c and sold
+-- at the 4s a spike brings, less a 5% cut, a unit makes 380 - 37 = 343: 1 x 10000 / 343 a gold.
+usual106[1] = 120
+local spikes = ns.Market:HouseSpikes("us-rppvp-alliance")
+spikes[106] = { 300, 2, 400, 500, 1, 1 }
+local bySpikes = List({ busy = false, cheaperThan = 0 })
+eq(Items(bySpikes), "103 100 106", "a reagent that spiked on two days is listed without room")
+local spiker = bySpikes[3]
+eq(tostring(spiker.bySpikes) .. " " .. tostring(spiker.room) .. " " .. tostring(spiker.canPay) .. " " .. tostring(spiker.bestName),
+	"true nil nil nil", "by its spikes: no room, no price crafters pay, no best use")
+eq(spiker.peakTimes .. " " .. spiker.spikeDays .. " " .. spiker.need, 400 / 120 .. " 2 30", "its peak, its spike days, and the need of the use that pays")
+eq(spiker.deposit .. " " .. spiker.depositPerGold, "1 " .. 10000 / 343, "the deposit against a sale at what a spike brings")
+eq(Items(List({ busy = false, cheaperThan = 0, search = "elixir" })), "103", "a search passes over a row with no best use")
+eq(Items(List({ cheaperThan = 0 })), "103 100", "with big volume asked, 60 sold a day is too few")
+alliance[106][5] = 100
+eq(Items(List({ cheaperThan = 0 })), "103 100 106", "100 sold a day is big volume, counted on what it sells itself")
+alliance[106][5] = 9
+eq(Items(List({ busy = false, cheaperThan = 0 })), "103 100", "9 sold a day: too few buyers to list it")
+alliance[106][5] = 60
+spikes[106][2] = 1
+eq(Items(List({ busy = false, cheaperThan = 0 })), "103 100", "one spike day is no record")
+spikes[106], usual106[1] = nil, 40
 eq(herb.type .. ", " .. oil.type, "Herbs, Gems, dyes & other", "item types from the game's classes")
 eq(Items(List({ type = "Herbs" })), "100", "only herbs")
 -- Where each is found: Oil O at 30 as the classic world has it; Herb A, which it lacks, by its
@@ -178,6 +204,28 @@ eq(tip, "Used in / "
 	.. "Spiked 6 |4day:days; this month: usually 0g 2s 50c, peak 0g 3s 0c / "
 	.. "4 of 5 spikes gone the next day",
 	"the tooltip: its uses, what sells at the best price, how short the supply is, what buying it all costs, the deposit against a sale, its spikes")
+-- A row listed by its spikes: no room, and a tooltip that says why it is there. 106 usually 2s,
+-- more than the 1s 90c Mystery M's crafters can pay, so no use counts; selling 100 a day to
+-- pass the page's big volume. Its middle spike day's 4s is twice its usual price; all 300
+-- listed at a market value of 38c cost 1g 14s.
+usual106[1], spikes[106], alliance[106][5] = 200, { 300, 2, 400, 500, 1, 1 }, 100
+ns.UI:Refresh(true)
+eq(#box.provider.list, 3, "the page lists the spiker too")
+local spikeRow
+for _, row in ipairs(box.rows) do
+	if row.cells[2].text == ns.Market:ItemName(106) then spikeRow = row end
+end
+eq(spikeRow.cells[7].text .. " | " .. spikeRow.cells[8].text .. " | " .. spikeRow.cells[9].text, "2.0x | " .. DASH .. " | 2",
+	"its peak, no room, its spike days")
+spikeRow.scripts.OnEnter(spikeRow)
+eq(table.concat(Stub.tooltip, " / "), "By its spikes: no craft that sells pays for it. Sells 100 a day. / "
+	.. "Buy all: 1g 14s 0c / "
+	.. "Deposit: 0g 0s 1c a day / "
+	.. "Spiked 2 |4day:days; this month: usually 0g 4s 0c, peak 0g 5s 0c / "
+	.. "1 of 1 spikes gone the next day",
+	"its tooltip: why it is listed, buying it all, the deposit, its spikes")
+usual106[1], spikes[106], alliance[106][5] = 40, nil, 60
+ns.UI:Refresh(true)
 
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
@@ -429,7 +477,8 @@ local function UsesWithTransmute(cooldown)
 end
 local free = UsesWithTransmute(nil)
 eq(free[108], "Elixir E", "without a cooldown the transmute makes Elixir E, from Cloth C")
-eq(free[103], nil, "and Oil O makes none, so it has no room left")
+-- Oil O has no use left, and no room: it stays listed only by its six spike days.
+eq(free[103], "", "and Oil O makes none: listed by its spikes alone, with no use")
 local capped, loaded = UsesWithTransmute(3600)
 eq(loaded.Market:RecipeOfSpell(9010).cooldown, 3600, "the transmute's cooldown is read")
 eq(capped[108], nil, "with a cooldown of an hour, Cloth C gets no use from it")
