@@ -260,5 +260,17 @@ for _, stop in ipairs(grown) do
 end
 eq(#grown .. " " .. far, "30 0", "a short lap fills with the near spots, not the rich one far off")
 
+-- The richest spot with no way to another (3,000 yards off, legs being 1,000 at most): the
+-- route starts among the three that have ways between them, worth 60 together to its 50.
+local apart = { { x = 100, y = 100, n = 1, parts = { { value = 50, respawn = 300 } } } }
+for index = 1, 3 do
+	apart[#apart + 1] = { x = 900, y = 800 + index * 10, n = 1, parts = { { value = 20, respawn = 300 } } }
+end
+local joined, alone = ns.Gathering.Route(apart, { 4000, 4000 }, "herb"), 0
+for _, stop in ipairs(joined) do
+	if stop.x == 100 then alone = alone + 1 end
+end
+eq(#joined .. " " .. alone, "3 0", "a route starts where spots have ways between them, not at a rich one alone")
+
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -882,7 +882,7 @@ to theirs, the more of them come at you and the longer each takes, so a spot in
 a crowd is worth less and the note under the map says how much of a lap is
 fighting. Under **Options**, the way of gathering.
 
-The route is grown from the zone's richest spot: each step adds the spot, at the
+The route is grown from the richest spot of those with ways between them (the richest of all may stand on ground with no way off it): each step adds the spot, at the
 place in the loop, that most raises what an hour gives, and it stops when none
 does, or at thirty. While a lap is shorter than the five minutes a node takes to
 come back, a further stop costs nothing, so the near ones are taken before a

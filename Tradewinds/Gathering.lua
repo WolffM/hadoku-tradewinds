@@ -537,7 +537,9 @@ end
 
 local routes = {}
 
--- A closed route through a zone's spots, grown from the richest: each step adds the spot,
+-- A closed route through a zone's spots, grown from the richest of those that have ways
+-- between them (on 2026-12-15 Alterac Mountains' richest herb spot stood on ground with no
+-- way off it, and the route was that spot alone): each step adds the spot,
 -- at the place in the loop, that most raises what an hour gives, its two new legs only
 -- over the ground (Walk) and no longer than MAX_LEG; it stops when none raises it, or at MAX_STOPS. While a lap is shorter than the respawn a stop
 -- costs nothing, so of those the one whose own time pays best comes first, not the richest far off. stops are the
@@ -575,12 +577,42 @@ function Gathering.Route(stops, size, kind, ground)
 		return fastValue * 3600 / LapOf(length, nodes, kind) + slowHour
 	end
 	local speed = UnitLevel("player") >= RIDE_LEVEL and RIDE or RUN
-	local route, used = { 1 }, { [1] = true }
-	local length, nodes, fastValue, slowHour = 0, Busy(stops[1], kind), fast[1], slow[1]
+	-- Spots with a way between them are a group. The route starts at the richest spot of the
+	-- group whose spots are worth the most together: the richest of all may stand alone.
+	local group = {}
+	for index = 1, count do
+		group[index] = index
+	end
+	local function GroupOf(index)
+		while group[index] ~= index do
+			index = group[index]
+		end
+		return index
+	end
+	for i = 1, count do
+		for j = i + 1, count do
+			if clear[i][j] then
+				group[GroupOf(j)] = GroupOf(i)
+			end
+		end
+	end
+	local worth = {}
+	for index = 1, count do
+		local of = GroupOf(index)
+		worth[of] = (worth[of] or 0) + fast[index] * 3600 / RESPAWN + slow[index]
+	end
+	local seed = 1
+	for index = 2, count do
+		if worth[GroupOf(index)] > worth[GroupOf(seed)] then
+			seed = index
+		end
+	end
+	local route, used = { seed }, { [seed] = true }
+	local length, nodes, fastValue, slowHour = 0, Busy(stops[seed], kind), fast[seed], slow[seed]
 	local hour = Hour(length, nodes, fastValue, slowHour)
 	while #route < MAX_STOPS do
 		local best, bestAt, bestPlace, bestLength, bestPays, bestFree
-		for candidate = 2, count do
+		for candidate = 1, count do
 			if not used[candidate] then
 				for place = 1, #route do
 					local a, b = route[place], route[place % #route + 1]

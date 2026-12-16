@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering**: a route no longer shrinks to a single spot when the zone's richest spot
+  stands on ground with no way off it (Alterac Mountains' herbs, and ore in four other
+  zones). It starts among the spots that have ways between them.
 - **Selling** goes to the row under the one you posted, however the list is sorted: it
   could skip a row when prices seen since had moved the posted item's place.
 
