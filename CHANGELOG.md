@@ -3,6 +3,11 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## Unreleased
+
+- **Selling** goes to the row under the one you posted, however the list is sorted: it
+  could skip a row when prices seen since had moved the posted item's place.
+
 ## v3.7.0
 
 - **Selling**'s Profit counts what you hold past what you bought or crafted as own stock,

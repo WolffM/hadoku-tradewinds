@@ -110,38 +110,48 @@ local function BagValue(item, key)
 	end
 end
 
--- The item chosen as the bags' list last showed it: once all of it is posted, the one after
--- it is chosen next.
-local chosenItem, lastShown = nil, {}
+-- The bags' list as it last showed the item chosen, by key: once all of it is posted, the
+-- row under it is chosen next.
+local chosenOrder, lastShown = {}, {}
 
--- Notes the item chosen as the list shows it.
+-- Notes the list as it shows the item chosen.
 local function NoteChosenAt()
 	for _, item in ipairs(lastShown) do
 		if item.key == selectedKey then
-			chosenItem = item
+			chosenOrder = {}
+			for index, each in ipairs(lastShown) do
+				chosenOrder[index] = each.key
+			end
+			return
 		end
 	end
 end
 
--- The item after the one chosen as the list is sorted now, the one chosen put back where it
--- would stand, or the one before it when it would stand last. Not the one now where it stood:
--- prices seen since can sort the others anew.
+-- The item that stood under the one chosen when the list last showed it, or the nearest
+-- under that still in the bags; with none under, the nearest over it. However the list is
+-- sorted, and wherever prices seen since would put the one chosen: until 2026-12-15 it was
+-- put back where it would stand now, and a player saw the choice skip a row.
 local function NextAfterChosen(shown)
-	if not chosenItem then
+	local at
+	for index, key in ipairs(chosenOrder) do
+		if key == selectedKey then
+			at = index
+		end
+	end
+	if not at then
 		return shown[1]
 	end
-	local placed = { chosenItem }
-	for _, item in ipairs(shown) do
-		if item.key ~= chosenItem.key then
-			placed[#placed + 1] = item
+	for index = at + 1, #chosenOrder do
+		if items[chosenOrder[index]] then
+			return items[chosenOrder[index]]
 		end
 	end
-	W.Sort(bagList, placed, BagValue)
-	for index, item in ipairs(placed) do
-		if item == chosenItem then
-			return placed[index + 1] or placed[index - 1]
+	for index = at - 1, 1, -1 do
+		if items[chosenOrder[index]] then
+			return items[chosenOrder[index]]
 		end
 	end
+	return shown[1]
 end
 
 local function ShowBags()

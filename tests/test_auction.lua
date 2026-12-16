@@ -671,15 +671,15 @@ end
 Stub.Fire("BAG_UPDATE_DELAYED")
 eq(LastSent(), "search 555", "the last gone: the one now last, the recipe")
 
--- The next is the one after it as the list is sorted now, not the one now where it stood.
+-- The next is the row that stood under it, wherever the list's order has since put either.
 Stub.containers[0] = { Stub.Slot(100, 20), Stub.Slot(103, 3), false, false, false, Stub.Slot(102, 1), Stub.Slot(555, 1) }
 Stub.commodityDeposit[102] = 5
 Stub.Fire("BAG_UPDATE_DELAYED")
 eq(Rows(bagBox), "Recipe: Elixir E | 1 | 70s | 70s / Herb A | 20 | 1.5s | 30s / Oil O | 3 | 5s | 15s / Potion P | 1 | 10s | 10s",
 	"four in the bags, by value")
 -- Herb A chosen; meanwhile Oil O is seen at 30s, 90s for its 3, which the list sorts by at
--- the next post. All of Herb A posted: by value it would stand after the recipe's 70s, so
--- Potion P is next, not the recipe that now stands second, where Herb A stood.
+-- the next post. All of Herb A posted: Oil O stood under it, so Oil O is next, though it
+-- now stands first; not Potion P, which would follow Herb A as the list is sorted now.
 Click(bagBox.rows[2])
 Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 100)
 ns.Tooltip:SeenAll("us-rppvp-alliance", { [103] = { time(), 3000, 3000, 3 } })
@@ -687,7 +687,7 @@ Click(postButton)
 Stub.containers[0][1] = false
 Stub.Fire("AUCTION_HOUSE_AUCTION_CREATED", 5)
 eq(Rows(bagBox), "Oil O | 3 | 30s | 90s / Recipe: Elixir E | 1 | 70s | 70s / Potion P | 1 | 10s | 10s", "sorted anew")
-eq(LastSent(), "search 102", "the one after Herb A as sorted now: Potion P")
+eq(LastSent(), "search 103", "the row that stood under Herb A: Oil O")
 
 -- An item the game never gives the item key's info for (Elixir E, none up): the search waits
 -- for it a while, then goes anyway, as the game's own sell frame never waits, and none is up.

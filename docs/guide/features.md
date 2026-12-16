@@ -1086,8 +1086,8 @@ the units cost where History knows it: what you hold past what it saw you buy or
 own stock, costs nothing and is posted first, so only units past it carry a cost); and the
 usual price, with how far yours is from it in brackets. **Post**
 puts it up; the quantity then follows what is left in your bags, and once all
-of it is posted, the item after it in the list is chosen, as the list is sorted
-then, so the next post is one click on. A quantity you type stays while your bags hold that many. When the game asks you to confirm a post, its own
+of it is posted, the row that stood under it is chosen, however the list is sorted,
+so the next post is one click on. A quantity you type stays while your bags hold that many. When the game asks you to confirm a post, its own
 dialog asks, and accepting it posts. History notes the listing as it does any other.
 
 **Cancelling** lists your auctions in this house: units, your price for one, how
