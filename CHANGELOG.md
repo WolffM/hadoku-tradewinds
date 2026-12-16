@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.8.0
 
 - **Speculation** also lists reagents that keep spiking though no craft that sells pays
   for them: Black Vitriol, which goes only into stones alchemists keep, and Frostsaber
