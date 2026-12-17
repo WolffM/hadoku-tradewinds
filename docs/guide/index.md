@@ -16,7 +16,7 @@ waiting in the bank pay off. The third, Crafting, lists every recipe of a
 profession with what its reagents cost, what the product sells for, the profit
 and how fast it sells. The fourth, Blackwater, puts your faction's auction house
 beside the neutral one and shows what carrying an item across would earn. The
-fifth, Speculation, lists cheap reagents that dear goods are made from, with how
+fifth, Speculation, opens on what to sell or buy now, and lists cheap reagents that dear goods are made from, with how
 far their price could rise and how much of them is used. The sixth, Disenchant,
 sets gear on the auction house or in your banks beside what disenchanting it
 should give.

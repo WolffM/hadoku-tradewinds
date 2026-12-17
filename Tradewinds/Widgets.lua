@@ -196,12 +196,20 @@ function W.ShowTip(owner, title, text)
 end
 
 -- Tabs at the top of a page that show one group of a list's columns at a time, as Crafting
--- has Profit and Advance: a column's view says which tab it is on, one without on all.
+-- has Profit and Advance: a column's view says which tab it is on (a set of them when on
+-- more than one, { price = true, ... }), one without on all.
 -- config: parent, columns, views = { { key, label }, ... }, options() (the table whose view
 -- keeps the tab chosen), hidden() (the columns switched off under Options), onSelect(view),
 -- and x, where the tabs start (290 when not given).
 -- Returns the tabs, and the set of columns to give the list as hidden: the other tabs' and
 -- those switched off; what is switched on or off writes through to hidden().
+local function InView(view, shown)
+	if type(view) == "table" then
+		return view[shown] == true
+	end
+	return view == nil or view == shown
+end
+
 function W.ColumnViews(config)
 	local viewOf = {}
 	for _, column in ipairs(config.columns) do
@@ -209,7 +217,7 @@ function W.ColumnViews(config)
 	end
 	local hidden = setmetatable({}, {
 		__index = function(_, key)
-			if viewOf[key] and viewOf[key] ~= config.options().view then
+			if not InView(viewOf[key], config.options().view) then
 				return true
 			end
 			return config.hidden()[key]
@@ -517,7 +525,7 @@ function List:AddColumnsMenu(root)
 	local view = self.config.view and self.config.view()
 	local menu = root:CreateButton("Columns")
 	for _, column in ipairs(self.columns) do
-		if not column.left and (not view or not column.view or column.view == view) then
+		if not column.left and (not view or InView(column.view, view)) then
 			menu:CreateCheckbox(column.label, function()
 				return not hidden[column.key]
 			end, function()

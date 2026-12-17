@@ -38,6 +38,25 @@ local BIG_VOLUME = 100
 -- days of history 59% of reagents that had spiked twice spiked again within 2.5 days,
 -- against 24% of the rest.
 local SPIKED_DAYS = 2
+-- The Signals tab. What you have is to sell from RISEN times its usual price. What to buy has
+-- at most LOW_STOCK of the units usually listed, costs no more than FAIR times its usual price,
+-- spiked on REPEATS days of the month or more, sells MIN_BUYERS a day and costs at most
+-- LOW_DEPOSIT of its price to keep listed a day. Checked on the Alliance house's hourly scans of
+-- 2026-12-12 to 17: 22% of those reached twice their usual price within 12 hours and 52%
+-- within two days, against 8% and 28% of everything not risen yet; about nine items a scan.
+local RISEN = 2
+local LOW_STOCK = 0.35
+local FAIR = 1.1
+local REPEATS = 3
+local LOW_DEPOSIT = 0.10
+-- Fewer units than this usually listed is no market: one listing moves its price and stock.
+local LEAST_STOCK = 20
+-- Stock moves by the hour, and half of all spikes are over in six: an older price signals
+-- nothing. A publish is up to two hours old when the next one is read.
+local FRESH = 3 * 3600
+-- Weapons, armor and recipes, by item class: left out of the check above, so of the signals.
+local UNSIGNALED = { [2] = true, [4] = true, [9] = true }
+local SELL, LISTED, BUY = "Sell", "Listed", "Buy?"
 -- A faction house keeps 2.5% of what a vendor pays for each hour of an auction, at every
 -- auction length: a day's listing costs 60% of it. A listing never costs less than 1c.
 local DAY_RATE = 0.60
@@ -288,6 +307,76 @@ function Speculation:Recipes(itemID)
 	return found
 end
 
+-- All that the rows of a house are made from, read once for a list; nil when the house has
+-- no prices.
+local function ReadHouse()
+	local houseKey = ns.Holdings:House()
+	local listings = houseKey and Market:HouseListings(houseKey)
+	if not listings then
+		return nil
+	end
+	return {
+		key = houseKey, listings = listings, usual = Market:HouseUsual(houseKey),
+		spiked = Market:HouseSpikes(houseKey), ceilings = Market:HouseCeilings(houseKey),
+		supplies = Market:HouseSupply(houseKey), past = ns.Trades:FlipSales(),
+		held = ns.Holdings:Held(houseKey), up = ns.History:Up(houseKey), cut = Market:CutIn(false),
+	}
+end
+
+-- One item's row. uses, need, best: as Uses gives them; bySpikes: listed by its spikes alone.
+local function Entry(house, itemID, uses, need, best, bySpikes)
+	local norm, row = house.usual[itemID], house.listings[itemID]
+	local spike, ceiling, weeks = house.spiked[itemID], house.ceilings[itemID], house.supplies[itemID]
+	local past = house.past[itemID]
+	local multiple = Multiple(house.listings, house.usual, itemID)
+	local found, guessed = FoundAt(itemID)
+	local entry = {
+		key = itemID, item = itemID, name = Market:ItemName(itemID), type = TypeOf(itemID),
+		usual = norm[1], now = Now(row), multiple = multiple,
+		spikingNow = multiple ~= nil and multiple >= SPIKING,
+		listed = row and row[4] or 0, sold = row and row[5], found = found, foundGuessed = guessed,
+		uses = uses, bestName = best and best.use.name, canPay = best and best.price,
+		room = best and best.price / norm[1], bySpikes = bySpikes or nil,
+		need = need, buying = best and best.buying, held = house.held[itemID], yours = house.up[itemID],
+		supplyWeek = weeks and weeks[2] > 0 and weeks[1] / weeks[2] - 1 or nil,
+		trend = norm[3], pastSold = past and past.units, pastProfit = past and past.profit,
+		spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
+		spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
+		hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
+		-- The units usually listed: of two weeks for what spiked, else of the last one.
+		normal = spike and spike[1] or weeks and weeks[1] or nil,
+	}
+	entry.stock = entry.normal and entry.normal > 0 and entry.listed / entry.normal or nil
+	-- What a spike brings: the middle spike day's market value, or the dearest units
+	-- left at within an hour if that is more. Not the highest spike day: a market
+	-- value is what is listed, not what sold, and Grave Moss, usually 5s 42c, had a
+	-- day at 41g while the dearest it sold for in an hour was 24s.
+	local peak = math.max(entry.spike or 0, entry.paid or 0)
+	entry.peakTimes = peak > 0 and peak / norm[1] or nil
+	entry.supply = need > 0 and entry.listed / need or nil
+	entry.buyAll = row and row[1] and row[1] * entry.listed
+	for _, use in ipairs(uses) do
+		entry.canPayNow = math.max(entry.canPayNow or 0, use.canPayNow or 0)
+		if multiple and multiple < NOT_YET and use.multiple and use.multiple >= WAVE
+			and need > 0 and use.need / need >= WAVE_SHARE then
+			entry.waveTop = math.max(entry.waveTop or 0, use.multiple)
+		end
+	end
+	local sells = ns.GetVendorSellPrice(itemID)
+	if sells then
+		entry.vendor = sells
+		entry.deposit = math.max(math.floor(sells * DAY_RATE), LEAST_DEPOSIT)
+		entry.depositShare = entry.deposit / norm[1]
+		-- What a unit makes, bought now and sold at the best price after the cut (at what
+		-- a spike brings without one), and what a day's listing costs for each gold of it.
+		local profit = entry.now and (entry.canPay or peak) * (1 - house.cut) - entry.now
+		entry.depositPerGold = profit and profit > 0 and entry.deposit * 10000 / profit or nil
+	else
+		entry.waiting = true
+	end
+	return entry
+end
+
 -- Cheap reagents of what sells, in this character's house, that pass the filter. Returns
 -- nil when the house has no prices; the second value counts the reagents before filtering.
 -- filter: cheaperThan (copper, 0 for any), notYet (only what is under 1.5 times its usual
@@ -298,78 +387,27 @@ end
 -- A reagent listed by its spikes alone (bySpikes) has no best use, canPay, room or buying:
 -- its spikes are its room, and busy asks 100 a day of what it sells itself.
 function Speculation:List(filter)
-	local houseKey = ns.Holdings:House()
-	local listings = houseKey and Market:HouseListings(houseKey)
-	if not listings then
+	local house = ReadHouse()
+	if not house then
 		return nil
 	end
-	local usual = Market:HouseUsual(houseKey)
-	local spiked, ceilings = Market:HouseSpikes(houseKey), Market:HouseCeilings(houseKey)
-	local supplies = Market:HouseSupply(houseKey)
-	local past = ns.Trades:FlipSales()
-	local held, up = ns.Holdings:Held(houseKey), ns.History:Up(houseKey)
-	local cut = Market:CutIn(false)
 	local entries, counted = {}, 0
-	for itemID, norm in pairs(usual) do
+	for itemID, norm in pairs(house.usual) do
 		-- What a vendor sells never runs short, so it cannot be cornered.
 		if Market:IsReagent(itemID) and not ns.GetVendorBuyPrice(itemID) then
-			local uses, need, best = Uses(listings, usual, itemID, cut, filter.room == false and 1 or MIN_ROOM)
-			local row, spike, ceiling = listings[itemID], spiked[itemID], ceilings[itemID]
+			local uses, need, best = Uses(house.listings, house.usual, itemID, house.cut, filter.room == false and 1 or MIN_ROOM)
+			local row, spike = house.listings[itemID], house.spiked[itemID]
 			local bySpikes = not best and spike ~= nil and spike[2] >= SPIKED_DAYS
 				and row ~= nil and (row[5] or 0) >= MIN_BUYERS
 			if best or bySpikes then
 				counted = counted + 1
-				local weeks = supplies[itemID]
-				local multiple = Multiple(listings, usual, itemID)
-				local found, guessed = FoundAt(itemID)
-				local entry = {
-					key = itemID, item = itemID, name = Market:ItemName(itemID), type = TypeOf(itemID),
-					usual = norm[1], now = Now(row), multiple = multiple,
-					spikingNow = multiple ~= nil and multiple >= SPIKING,
-					listed = row and row[4] or 0, sold = row and row[5], found = found, foundGuessed = guessed,
-					uses = uses, bestName = best and best.use.name, canPay = best and best.price,
-					room = best and best.price / norm[1], bySpikes = bySpikes or nil,
-					need = need, buying = best and best.buying, held = held[itemID], yours = up[itemID],
-					supplyWeek = weeks and weeks[2] > 0 and weeks[1] / weeks[2] - 1 or nil,
-					trend = norm[3], pastSold = past[itemID] and past[itemID].units,
-					pastProfit = past[itemID] and past[itemID].profit,
-					spikeDays = spike and spike[2], spike = spike and spike[3], peak = spike and spike[4],
-					spikesAfter = spike and spike[5], spikesGone = spike and spike[6],
-					hourHigh = ceiling and ceiling[1], paid = ceiling and ceiling[2],
-				}
-				-- What a spike brings: the middle spike day's market value, or the dearest units
-				-- left at within an hour if that is more. Not the highest spike day: a market
-				-- value is what is listed, not what sold, and Grave Moss, usually 5s 42c, had a
-				-- day at 41g while the dearest it sold for in an hour was 24s.
-				local peak = math.max(entry.spike or 0, entry.paid or 0)
-				entry.peakTimes = peak > 0 and peak / norm[1] or nil
-				entry.supply = need > 0 and entry.listed / need or nil
-				entry.buyAll = row and row[1] and row[1] * entry.listed
-				for _, use in ipairs(uses) do
-					entry.canPayNow = math.max(entry.canPayNow or 0, use.canPayNow or 0)
-					if multiple and multiple < NOT_YET and use.multiple and use.multiple >= WAVE
-						and need > 0 and use.need / need >= WAVE_SHARE then
-						entry.waveTop = math.max(entry.waveTop or 0, use.multiple)
-					end
-				end
+				local entry = Entry(house, itemID, uses, need, best, bySpikes)
 				local offer = Market:CraftOffer(itemID)
 				if offer then
 					entry.craftCost, entry.crafters = offer.each, offer.who
 				end
-				local sells = ns.GetVendorSellPrice(itemID)
-				if sells then
-					entry.vendor = sells
-					entry.deposit = math.max(math.floor(sells * DAY_RATE), LEAST_DEPOSIT)
-					-- What a unit makes, bought now and sold at the best price after the cut (at what
-					-- a spike brings, listed by its spikes), and what a day's listing costs for each
-					-- gold of it.
-					local profit = entry.now and (entry.canPay or peak) * (1 - cut) - entry.now
-					entry.depositPerGold = profit and profit > 0 and entry.deposit * 10000 / profit or nil
-				else
-					entry.waiting = true
-				end
 				if (filter.cheaperThan == 0 or norm[1] < filter.cheaperThan)
-					and (not filter.notYet or (multiple ~= nil and multiple < NOT_YET))
+					and (not filter.notYet or (entry.multiple ~= nil and entry.multiple < NOT_YET))
 					and (not filter.wave or entry.waveTop ~= nil)
 					and (not filter.craftable or offer ~= nil)
 					and (not filter.busy or (bySpikes and entry.sold or need) >= BIG_VOLUME)
@@ -382,6 +420,56 @@ function Speculation:List(filter)
 		end
 	end
 	return entries, counted
+end
+
+-- Whether an item's price is recent enough to act on: the house's, or one seen there since.
+local function Fresh(houseKey, itemID, since)
+	local seen = ns.db.live[houseKey] and ns.db.live[houseKey][itemID]
+	return Market:House(houseKey).ts >= since or (seen ~= nil and seen[1] >= since)
+end
+
+-- The Signals tab: what to act on now, of everything the house trades but gear and recipes,
+-- reagent or not. Each row has a label: SELL for what you hold that has risen, LISTED when all you have
+-- of it is up for auction already (at what may be the old price), BUY for what is short, still
+-- at its usual price, and spiked before; and a signal to sort by, those three in that order,
+-- what rose the most and what is shortest first. Returns nil when the house has no prices;
+-- then how many rows have each label, whether a vendor price that decides a row is still
+-- loading, and whether the house's own prices are too old. filter: type, search.
+function Speculation:Signals(filter)
+	local house = ReadHouse()
+	if not house then
+		return nil
+	end
+	local since = time() - FRESH
+	local entries, counts, waiting = {}, { [SELL] = 0, [LISTED] = 0, [BUY] = 0 }, false
+	for itemID, norm in pairs(house.usual) do
+		local row, spike, weeks = house.listings[itemID], house.spiked[itemID], house.supplies[itemID]
+		local normal = spike and spike[1] or weeks and weeks[1] or 0
+		if row and not UNSIGNALED[Market:ItemClass(itemID) or 0] and norm[1] > 0 and normal >= LEAST_STOCK and Fresh(house.key, itemID, since) then
+			local multiple, stock = Now(row) / norm[1], (row[4] or 0) / normal
+			local label, signal
+			if multiple >= RISEN then
+				label = (house.held[itemID] or 0) > 0 and SELL or (house.up[itemID] or 0) > 0 and LISTED or nil
+				signal = (label == SELL and 3 or 2) + multiple / (multiple + 1)
+			elseif stock <= LOW_STOCK and multiple <= FAIR and spike and spike[2] >= REPEATS
+				and (row[5] or 0) >= MIN_BUYERS and not ns.GetVendorBuyPrice(itemID) then
+				label, signal = BUY, 2 - stock
+			end
+			if label then
+				local entry = Entry(house, itemID, Uses(house.listings, house.usual, itemID, house.cut, 1))
+				entry.label, entry.signal = label, signal
+				if label == BUY and entry.waiting then
+					waiting = true
+				elseif (label ~= BUY or entry.depositShare <= LOW_DEPOSIT)
+					and (not filter.type or entry.type == filter.type)
+					and (filter.search == "" or entry.name:lower():find(filter.search, 1, true)) then
+					counts[label] = counts[label] + 1
+					entries[#entries + 1] = entry
+				end
+			end
+		end
+	end
+	return entries, counts, waiting, Market:House(house.key).ts < since
 end
 
 ------------------------------------------------------------------------
@@ -397,27 +485,36 @@ local function HomeLabel()
 	return ns.FACTION_LABEL[ns.home.faction]
 end
 
--- The list's columns, each on one of the tabs at the top (view), what is held and the item on
--- all of them: what it costs and can reach, how much of it there is, and what you did with it.
-local VIEWS = { { "price", "Price" }, { "volume", "Volume" }, { "yours", "Yours" } }
+-- The list's columns, on the tabs at the top they are for (view), what is held and the item on
+-- all of them: what to do now, what it costs and can reach, how much of it there is, and what
+-- you did with it. Signals lists other rows than the rest: Speculation:Signals.
+local SIGNALS = "signals"
+local ON_BOTH = { signals = true, price = true }
+local VIEWS = { { SIGNALS, "Signals" }, { "price", "Price" }, { "volume", "Volume" }, { "yours", "Yours" } }
 local COLUMNS = {
 	{ key = "held", label = "Held", width = 44,
 		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "name", label = "Item", width = 220, left = true },
-	{ key = "usual", label = "Usual", width = 60, view = "price",
+	{ key = "signal", label = "Signal", width = 56, view = SIGNALS,
+		tip = "Sell: yours, at 2x usual or more. Listed: the same, all of it up. Buy?: short, at its usual price, spiked before." },
+	{ key = "stock", label = "Stock", width = 50, view = SIGNALS,
+		tip = "Units listed now against usual. Green: 35% or less." },
+	{ key = "usual", label = "Usual", width = 60, view = ON_BOTH,
 		tip = "Median daily market value, last 14 days." },
-	{ key = "now", label = "Now", width = 60, view = "price",
+	{ key = "now", label = "Now", width = 60, view = ON_BOTH,
 		tip = "Cheapest listed now. Green: 3x usual or more." },
-	{ key = "multiple", label = "vs usual", width = 56, view = "price",
+	{ key = "multiple", label = "vs usual", width = 56, view = ON_BOTH,
 		tip = "Now against usual. Below 0: cheap today." },
 	{ key = "trend", label = "Trend", width = 62, view = "price",
 		tip = "Its price's steady change a week, when the days agree on a direction." },
-	{ key = "peakTimes", label = "Peak", width = 50, view = "price",
+	{ key = "peakTimes", label = "Peak", width = 50, view = ON_BOTH,
 		tip = "A spike over usual: the middle spike day, or the dearest hourly sale." },
 	{ key = "room", label = "Room", width = 50, view = "price",
 		tip = "Can pay over usual price." },
-	{ key = "spikeDays", label = "Spikes", width = 46, view = "price",
+	{ key = "spikeDays", label = "Spikes", width = 46, view = ON_BOTH,
 		tip = "Days this month at 3x usual or more." },
+	{ key = "depositShare", label = "Dep/day", width = 56, view = SIGNALS,
+		tip = "A day's listing, of its usual price. Green: 10% or less. Red: 25% or more." },
 	{ key = "deposit", label = "Deposit", width = 56, view = "price",
 		tip = "A day's listing, per unit." },
 	{ key = "depositPerGold", label = "Dep/1g", width = 52, view = "price",
@@ -458,6 +555,23 @@ local function Count(units)
 	return units and units > 0 and FormatLargeNumber(units) or DASH
 end
 
+-- A share as a percent, green up to `low` and red from `high`.
+local function Share(share, low, high)
+	if not share then
+		return DASH
+	end
+	local text = ("%d%%"):format(share * 100 + 0.5)
+	if share <= low then
+		return GREEN_FONT_COLOR:WrapTextInColorCode(text)
+	elseif high and share >= high then
+		return RED_FONT_COLOR:WrapTextInColorCode(text)
+	end
+	return text
+end
+
+local HIGH_DEPOSIT = 0.25
+local LABEL_COLOR = { [SELL] = GREEN_FONT_COLOR, [LISTED] = ORANGE_FONT_COLOR, [BUY] = NORMAL_FONT_COLOR }
+
 -- Each column's text, by its key.
 local CELL = {
 	name = function(entry) return W.ColoredItemName(entry.item, entry.name) end,
@@ -465,7 +579,16 @@ local CELL = {
 	now = function(entry)
 		return entry.spikingNow and GREEN_FONT_COLOR:WrapTextInColorCode(ShortMoney(entry.now)) or ShortMoney(entry.now)
 	end,
-	multiple = function(entry) return VsUsual(entry.multiple) end,
+	-- What you are to sell is green for being dear; everything else, for being cheap.
+	multiple = function(entry)
+		if entry.label == SELL or entry.label == LISTED then
+			return W.SignedPercent(entry.multiple - 1)
+		end
+		return VsUsual(entry.multiple)
+	end,
+	signal = function(entry) return entry.label and LABEL_COLOR[entry.label]:WrapTextInColorCode(entry.label) or DASH end,
+	stock = function(entry) return Share(entry.stock, LOW_STOCK) end,
+	depositShare = function(entry) return Share(entry.depositShare, LOW_DEPOSIT, HIGH_DEPOSIT) end,
 	trend = function(entry) return W.Trend(entry.trend) end,
 	peakTimes = function(entry) return Times(entry.peakTimes) end,
 	room = function(entry) return Times(entry.room) end,
@@ -503,6 +626,9 @@ local MAX_USES = 6
 local function ShowTooltip(row, entry)
 	UI.ShowItemTooltip(row, entry.item)
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	if entry.label then
+		Line(("%s listed, usually %s"):format(FormatLargeNumber(entry.listed), FormatLargeNumber(entry.normal)))
+	end
 	if #entry.uses > 0 then
 		GameTooltip_AddNormalLine(GameTooltip, "Used in")
 	end
@@ -517,7 +643,7 @@ local function ShowTooltip(row, entry)
 	end
 	if entry.bySpikes then
 		Line(("By its spikes: no craft that sells pays for it. Sells %s a day."):format(PerDay(entry.sold)))
-	else
+	elseif entry.canPay then
 		GameTooltip_AddBlankLineToTooltip(GameTooltip)
 		Line(("At %s: %s a day"):format(Money(entry.canPay), PerDay(entry.buying)))
 	end
@@ -559,8 +685,31 @@ local function CheaperLabel(copper)
 	return copper == 0 and "Any price" or ("Cheaper than %s"):format(Money(copper))
 end
 
+local function AddTypes(root, filter)
+	local types = root:CreateButton("Type")
+	local kinds = { false }
+	for _, kind in ipairs(TYPES) do
+		kinds[#kinds + 1] = kind[1]
+	end
+	kinds[#kinds + 1] = OTHER_TYPE
+	for _, kind in ipairs(kinds) do
+		types:CreateRadio(kind or "Any type", function()
+			return (filter.type or false) == kind
+		end, function()
+			filter.type = kind or nil
+			UI:Refresh(true)
+		end)
+	end
+end
+
 local function BuildOptionsMenu(_, root)
 	local filter = ns.db.options.speculation
+	-- Signals asks the same of every item: only the type narrows it.
+	if filter.view == SIGNALS then
+		AddTypes(root, filter)
+		W.AddColumnsMenu(root, list)
+		return
+	end
 	root:CreateTitle("Usual price")
 	for _, copper in ipairs(CHEAPER_THAN) do
 		root:CreateRadio(CheaperLabel(copper), function()
@@ -587,20 +736,7 @@ local function BuildOptionsMenu(_, root)
 		end)
 	end
 	root:CreateDivider()
-	local types = root:CreateButton("Type")
-	local kinds = { false }
-	for _, kind in ipairs(TYPES) do
-		kinds[#kinds + 1] = kind[1]
-	end
-	kinds[#kinds + 1] = OTHER_TYPE
-	for _, kind in ipairs(kinds) do
-		types:CreateRadio(kind or "Any type", function()
-			return (filter.type or false) == kind
-		end, function()
-			filter.type = kind or nil
-			UI:Refresh(true)
-		end)
-	end
+	AddTypes(root, filter)
 	W.AddColumnsMenu(root, list)
 end
 
@@ -652,6 +788,11 @@ local function RefreshRecipes()
 	recipeList:SetMessage(not selected and "Click a reagent above to see the recipes made from it." or nil)
 end
 
+-- The column a tab is sorted by at first.
+local function FirstSort(view)
+	return view == SIGNALS and "signal" or "peakTimes"
+end
+
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
@@ -696,7 +837,8 @@ local function Build(frame)
 		onSort = RefreshRecipes,
 	})
 
-	-- Price, Volume and Yours, at the top.
+	-- Signals, Price, Volume and Yours, at the top.
+	local shownView = ns.db.options.speculation.view
 	local _, shownInView = W.ColumnViews({
 		parent = page, columns = COLUMNS, views = VIEWS,
 		options = function()
@@ -705,9 +847,15 @@ local function Build(frame)
 		hidden = function()
 			return ns.db.options.hiddenSpeculationColumns
 		end,
-		onSelect = function()
+		onSelect = function(view)
+			-- Signals and the others list other rows: each starts by its own column.
+			local first = FirstSort(view)
+			if first ~= FirstSort(shownView) then
+				list.sortKey, list.descending = first, true
+			end
+			shownView = view
 			list:ApplyColumns()
-			UI:Refresh()
+			UI:Refresh(true)
 		end,
 	})
 
@@ -715,7 +863,7 @@ local function Build(frame)
 	-- its name needs, the rest shared by the tab's own up to half as wide again, and what
 	-- is left over empty: the Yours tab's four columns would stretch to three times.
 	list = W.CreateList({
-		parent = page, inset = inset, columns = COLUMNS, sortKey = "peakTimes",
+		parent = page, inset = inset, columns = COLUMNS, sortKey = FirstSort(shownView),
 		width = UI.LIST_WIDTH, maxText = 260, maxGrow = 1.5,
 		hidden = function()
 			return shownInView
@@ -761,43 +909,57 @@ function Speculation:SetShown(shown, frame)
 	end
 end
 
-local function Message(entries)
+local function Message(entries, old)
 	if not ns.Holdings:House() then
 		return "No faction yet, so no auction house."
 	elseif not entries then
 		return ("No prices for %s · %s yet.\n/reload, wait two minutes, then /reload again.")
 			:format(ns.RealmsLabel(), HomeLabel())
+	elseif #entries == 0 and old then
+		return "Signals need prices under 3 hours old.\n/reload for newer ones, or run a full scan at the auction house."
+	elseif #entries == 0 and ns.db.options.speculation.view == SIGNALS then
+		return "Nothing to sell or buy right now."
 	elseif #entries == 0 then
 		return "Nothing matches.\nClear the search or loosen Options."
 	end
 end
 
-local function UpdateStatus(counted)
+-- summary: what the list found, in words.
+local function UpdateStatus(summary)
 	local houseKey = ns.Holdings:House()
 	local house = houseKey and Market:House(houseKey)
 	if not house then
 		UI.SetStatus(ns.RealmsLabel())
 		return
 	end
-	UI.SetStatus(("%s · %s   |   %s |4reagent:reagents; with room to rise or spikes   |   %s"):format(
-		ns.RealmsLabel(), HomeLabel(), FormatLargeNumber(counted or 0), UI.PricesAge(house)))
+	UI.SetStatus(("%s · %s   |   %s   |   %s"):format(ns.RealmsLabel(), HomeLabel(), summary, UI.PricesAge(house)))
 end
 
 -- Returns whether a vendor price is still loading, so the window redraws when it arrives.
 function Speculation:Refresh(resetScroll)
 	local filter = ns.db.options.speculation
-	local entries, counted = self:List({
-		cheaperThan = filter.cheaperThan, notYet = filter.notYet, wave = filter.wave, craftable = filter.craftable,
-		busy = filter.busy, room = filter.room, type = filter.type, search = search,
-	})
-	local waiting = false
+	local entries, waiting, old, summary = nil, false, false, ""
+	if filter.view == SIGNALS then
+		local counts
+		entries, counts, waiting, old = self:Signals({ type = filter.type, search = search })
+		if counts then
+			summary = ("%d to sell, %d listed, %d to buy?"):format(counts[SELL], counts[LISTED], counts[BUY])
+		end
+	else
+		local counted
+		entries, counted = self:List({
+			cheaperThan = filter.cheaperThan, notYet = filter.notYet, wave = filter.wave, craftable = filter.craftable,
+			busy = filter.busy, room = filter.room, type = filter.type, search = search,
+		})
+		summary = ("%s |4reagent:reagents; with room to rise or spikes"):format(FormatLargeNumber(counted or 0))
+	end
 	for _, entry in ipairs(entries or {}) do
 		waiting = waiting or entry.waiting == true
 	end
 	Market:Sort(entries or {}, list.sortKey, list.descending)
 	list:SetEntries(entries or {}, resetScroll)
-	UpdateStatus(counted)
-	list:SetMessage(Message(entries))
+	UpdateStatus(summary)
+	list:SetMessage(Message(entries, old))
 	RefreshRecipes()
-	return waiting
+	return waiting or false
 end

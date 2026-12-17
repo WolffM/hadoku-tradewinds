@@ -61,7 +61,7 @@ local SPECULATION_DEFAULTS = {
 	craftable = false,  -- only what a character of the account knows a recipe for
 	busy = true,        -- only what crafters use 100 or more of a day
 	room = false,       -- only what crafters can pay twice the usual price for; else any rise
-	view = "price",     -- which of the tabs at the top: price, volume or yours
+	view = "signals",   -- which of the tabs at the top: signals, price, volume or yours
 }
 
 -- The Writs tab's own; with no tier, every tier shows.
@@ -479,6 +479,10 @@ local function InitSavedVariables()
 	-- The Speculation tab: what to leave out, and its hidden columns. The Spikes tab it
 	-- grew out of kept its own; those settings no longer mean anything.
 	db.options.speculation = FillDefaults(db.options.speculation or {}, SPECULATION_DEFAULTS)
+	-- The Signals tab came later, and is the one to open on: once, over a tab chosen before it.
+	if not db.options.speculation.signalsFirst then
+		db.options.speculation.view, db.options.speculation.signalsFirst = "signals", true
+	end
 	db.options.hiddenSpeculationColumns = db.options.hiddenSpeculationColumns or {}
 	db.options.spikes, db.options.hiddenSpikesColumns = nil, nil
 	-- The Writs tab: what to leave out, and its hidden columns.

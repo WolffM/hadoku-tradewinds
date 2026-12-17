@@ -173,8 +173,109 @@ eq(mine[1].held .. " " .. mine[1].yours, "55 12", "Oil O held and listed")
 eq(mine[1].pastSold .. " " .. mine[1].pastProfit, "10 270", "and bought and sold here before: 10, for 2s 70c")
 eq(mine[2].held == nil and mine[2].yours == nil, true, "none of Herb A")
 
--- The page ------------------------------------------------------------------------------
+-- Signals ---------------------------------------------------------------------------------
+-- What to act on now. The house's prices are from 1970 in the fixture: too old to signal.
+local house = houses["us-rppvp-alliance"]
+local function Signals(filter)
+	filter = filter or {}
+	local rows, counts, waiting, old = Speculation:Signals({ type = filter.type, search = filter.search or "" })
+	ns.Market:Sort(rows, "signal", true)
+	local texts = {}
+	for index, entry in ipairs(rows) do texts[index] = entry.label .. " " .. entry.name end
+	return table.concat(texts, ", "), rows, counts, waiting, old
+end
+local scannedAt = house.ts
+local _, _, _, _, tooOld = Signals()
+eq((Signals()) .. " " .. tostring(tooOld), " true", "prices over three hours old signal nothing")
+-- Oil O, usually 55c with 1200 listed, spiked on six days. With 420 listed (35%) at 60c (1.09
+-- times), it is to buy, but for its deposit: 7c a day of 55c is 13%, over the 10% allowed.
+-- Usually 70c it is 10%, and 60c is under that.
+house.ts = time() - 3600
+local oilUsual = ns.Market:HouseUsual("us-rppvp-alliance")[103]
+local oilHeld = ns.db.holdings.characters["Player-91-00000001"]
+alliance[103] = { 62, 60, 64, 420, 800 }
+eq((Signals()), "", "short, at its usual price, a repeat spiker: but the deposit is too dear")
+oilUsual[1] = 70
+local text, rows, counts = Signals()
+eq(text .. " " .. rows[1].stock .. " " .. rows[1].depositShare .. " " .. counts["Buy?"], "Buy? Oil O 0.35 0.1 1",
+	"with a deposit of 10% of its price it is to buy: 35% of its usual stock")
+alliance[103][4] = 421
+eq((Signals()), "", "a unit over 35% of its usual stock is not short")
+alliance[103][4], alliance[103][2] = 420, 78
+eq((Signals()), "", "at 1.11 times its usual price it has begun to rise")
+alliance[103][2], alliance[103][5] = 60, 9
+eq((Signals()), "", "selling 9 a day: too few buyers")
+alliance[103][5] = 800
+local oilSpikes = ns.Market:HouseSpikes("us-rppvp-alliance")[103]
+oilSpikes[2] = 2
+eq((Signals()), "", "two spike days are too few")
+oilSpikes[2] = 6
+local vendorPays = ns.GetVendorSellPrice -- it remembers what it was told
+ns.GetVendorSellPrice = function() end
+local none, _, _, loading = Signals()
+eq(none .. " " .. tostring(loading), " true", "a vendor price still loading: not yet, and the window is to look again")
+ns.GetVendorSellPrice = vendorPays
+-- At 1s 40c, twice its usual 70c: to sell if held, already up if all of it is listed, else
+-- nothing. Held and listed are as above: 55 and 12.
+alliance[103][2] = 140
+eq((Signals()), "Sell Oil O", "held, at twice its usual price: sell")
+alliance[103][2] = 139
+eq((Signals()), "", "under twice: not yet")
+alliance[103][2] = 140
+oilHeld.bank[103], oilHeld.bags[103], ns.db.holdings.account.items[103] = nil, nil, nil
+eq((Signals()), "Listed Oil O", "none held but 12 up for auction")
+local event = ns.db.history.events[#ns.db.history.events - 2]
+event.open = 0
+eq((Signals()), "", "what you have none of only spikes")
+event.open = 12
+oilHeld.bank[103], oilHeld.bags[103], ns.db.holdings.account.items[103] = 40, 5, 10
+-- Elixir E is no reagent, and is listed here all the same: 10 held, at 380s against 65s; 20 are
+-- usually listed. 5.8 times its usual price, it goes before Oil O's 2.0.
+local supplies = ns.Market:HouseSupply("us-rppvp-alliance")
+supplies[104] = { 20, 20 }
+oilHeld.bank[104] = 10
+local both, sells = Signals()
+eq(both, "Sell Elixir E, Sell Oil O", "what rose the most first, reagent or not")
+eq(tostring(sells[1].canPay) .. " " .. sells[1].stock, "nil 7.5", "no craft pays for it; 150 listed against 20")
+eq((Signals({ search = "elixir" })) .. " / " .. (Signals({ type = "Consumables" })), "Sell Elixir E / Sell Elixir E",
+	"search and type narrow it")
+-- Recipe: Elixir E, usually 1s, now 3s, five held: a recipe signals nothing.
+alliance[555], supplies[555], oilHeld.bank[555] = { 300, 300, 300, 30, 20 }, { 30, 30 }, 5
+ns.Market:HouseUsual("us-rppvp-alliance")[555] = { 100, 14, 0 }
+eq((Signals()), "Sell Elixir E, Sell Oil O", "a recipe signals nothing")
+alliance[555], supplies[555], oilHeld.bank[555], ns.Market:HouseUsual("us-rppvp-alliance")[555] = nil, nil, nil, nil
+supplies[104] = { 19, 19 }
+eq((Signals()), "Sell Oil O", "fewer than 20 usually listed is no market")
+supplies[104] = { 20, 20 }
+-- Old prices, but Oil O seen at the auction house an hour ago.
+house.ts = scannedAt
+ns.db.live["us-rppvp-alliance"] = { [103] = { time() - 3600, 62, 140, 420 } }
+eq((Signals()), "Sell Oil O", "seen at the auction house since, an item signals again")
+ns.db.live["us-rppvp-alliance"] = nil
+house.ts = time() - 3600
+
+-- The page opens on Signals.
+eq(options.speculation.view, "signals", "the page opens on Signals")
 SlashCmdList.TRADEWINDS("spec")
+local signalBox
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowScrollBoxList" then signalBox = frame end
+end
+eq(#signalBox.provider.list, 2, "it lists what signals")
+local signalCells = {}
+for index = 1, 9 do signalCells[index] = signalBox.rows[2].cells[index].text end
+-- Oil O: 420 of 1200 listed; 1s 40c against 70c, 100% over; its middle spike day 250 / 70.
+eq(table.concat(signalCells, " | "), "55 | Oil O | Sell | 35% | 70c | 1.4s | +100% | " .. ns.Widgets.Trend(0) .. " | 3.6x",
+	"a row: held, the item, what to do, its stock, usual, now, how far over, (trend, on Price), peak")
+signalBox.rows[1].scripts.OnEnter(signalBox.rows[1])
+eq(Stub.tooltip[1], "150 listed, usually 20", "its tooltip starts with the stock, and a row no craft pays for has one")
+
+-- As it was, on the Price tab.
+supplies[104], oilHeld.bank[104], oilUsual[1], alliance[103], house.ts = nil, nil, 55, oilRow, scannedAt
+local views = Stub.FindByTemplate("TabSystemTemplate", 4)
+views:SetTab(2, true)
+
+-- The other tabs --------------------------------------------------------------------------
 eq(TradewindsFrame.selectedTab, 5, "/tw spec opens the fifth tab")
 local box
 for _, frame in ipairs(Stub.frames) do
@@ -185,12 +286,13 @@ local cells = {}
 for index, cell in ipairs(box.rows[1].cells) do cells[index] = cell.text end
 -- Now 48c against a usual 55c: 0.873 of it, 13% under; no steady trend. Supply: 12 a day
 -- against 8, 50% more.
+-- 1300 listed against the usual 1200: 108%. 7c of 55c: 13% a day.
 -- A unit bought at 48c and sold at the 30s 85.5c crafters can pay, less a 5% cut, makes
 -- 2931.2 - 48 = 2883.2: the 7c deposit is 7 x 10000 / 2883.2 = 24c for each gold of it.
-eq(table.concat(cells, " | "), "55 | Oil O | 55c | 48c | -13% | " .. ns.Widgets.Trend(0) .. " | 4.5x | 56.1x | 6 | 7c | 24c | "
+eq(table.concat(cells, " | "), "55 | Oil O | " .. DASH .. " | 108% | 55c | 48c | -13% | " .. ns.Widgets.Trend(0) .. " | 4.5x | 56.1x | 6 | 13% | 7c | 24c | "
 	.. "30 | 1300 | 380 | 3.4d | " .. ns.Widgets.SignedPercent(0.5, true) .. " | 6.5g | 12 | 10 | "
 	.. ns.Widgets.ShortSignedMoney(270),
-	"a row: held and the item on every tab; Price's usual, now, against usual, trend, peak, room, spike days, deposit, "
+	"a row: held and the item on every tab; Signals' signal (none here), stock and deposit a day; Price's usual, now, against usual, trend, peak, room, spike days, deposit, "
 	.. "deposit per gold; Volume's level found at, listed, need, supply, supply a week, buy all; Yours' listed, past sold and profit")
 box.rows[1].scripts.OnEnter(box.rows[1])
 local tip = table.concat(Stub.tooltip, " / ")
@@ -215,7 +317,7 @@ local spikeRow
 for _, row in ipairs(box.rows) do
 	if row.cells[2].text == ns.Market:ItemName(106) then spikeRow = row end
 end
-eq(spikeRow.cells[7].text .. " | " .. spikeRow.cells[8].text .. " | " .. spikeRow.cells[9].text, "2.0x | " .. DASH .. " | 2",
+eq(spikeRow.cells[9].text .. " | " .. spikeRow.cells[10].text .. " | " .. spikeRow.cells[11].text, "2.0x | " .. DASH .. " | 2",
 	"its peak, no room, its spike days")
 spikeRow.scripts.OnEnter(spikeRow)
 eq(table.concat(Stub.tooltip, " / "), "By its spikes: no craft that sells pays for it. Sells 100 a day. / "
@@ -234,12 +336,11 @@ for _, frame in ipairs(Stub.frames) do
 	end
 end
 eq(table.concat(headers, ", "), "Made from it, Profession, Takes, Makes, Usual, Now, Sold/day, Can pay, Need/day, Counted, "
-	.. "Held, Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g, Level, Listed, Need/day, Supply, Supply/wk, "
+	.. "Held, Item, Signal, Stock, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Dep/day, Deposit, Dep/1g, Level, Listed, Need/day, Supply, Supply/wk, "
 	.. "Buy all, Yours, Past sold, Past profit",
 	"its columns: the recipes of the selected item, then the list")
 
--- Tabs at the top show one group of columns at a time: Price first.
-local views = Stub.FindByTemplate("TabSystemTemplate", 4)
+-- Tabs at the top show one group of columns at a time.
 local function Shown()
 	local labels = {}
 	for _, frame in ipairs(Stub.frames) do
@@ -250,14 +351,18 @@ local function Shown()
 	end
 	return table.concat(labels, ", ")
 end
-eq(table.concat(views.tabLabels, ", ") .. " / " .. views.selectedTabID, "Price, Volume, Yours / 1", "three tabs, on Price")
+eq(table.concat(views.tabLabels, ", ") .. " / " .. views.selectedTabID, "Signals, Price, Volume, Yours / 2", "four tabs, on Price")
 eq(Shown():match("Held.*"), "Held, Item, Usual, Now, vs usual, Trend, Peak, Room, Spikes, Deposit, Dep/1g",
 	"Price: what it costs and can reach, and what waiting costs, after what you hold")
-views:SetTab(2, true)
+views:SetTab(1, true)
+eq(Shown():match("Held.*"), "Held, Item, Signal, Stock, Usual, Now, vs usual, Peak, Spikes, Dep/day",
+	"Signals: what to do now, and why")
+eq(#box.provider.list, 0, "with old prices it lists nothing")
+views:SetTab(3, true)
 eq(Shown():match("Held.*") .. " / " .. ns.db.options.speculation.view,
 	"Held, Item, Level, Listed, Need/day, Supply, Supply/wk, Buy all / volume",
 	"Volume: how much there is, remembered")
-views:SetTab(3, true)
+views:SetTab(4, true)
 eq(Shown():match("Held.*"), "Held, Item, Yours, Past sold, Past profit", "Yours: what you did with it")
 local columnBoxes = {}
 local optionsMenu
@@ -270,11 +375,10 @@ for _, element in ipairs(optionsMenu:GenerateMenu().elements) do
 	end
 end
 eq(table.concat(columnBoxes, ", "), "Held, Yours, Past sold, Past profit", "Columns lists the tab's own")
-views:SetTab(1, true)
 -- Each tab within the window's width: the item no wider than 260, each other column from
 -- its base (its width, or its label's room: in the stub 6 a character and 24 for the margins
 -- and sort arrow) to half as wide again, what is left empty. Yours' four columns leave room.
-for tab = 1, 3 do
+for tab = 1, 4 do
 	views:SetTab(tab, true)
 	local total, item, row = 0, nil, nil
 	for _, frame in ipairs(Stub.frames) do
@@ -294,11 +398,16 @@ for tab = 1, 3 do
 	end
 	eq(item .. " " .. tostring(within) .. " " .. tostring(total <= ns.UI.LIST_WIDTH), "260 true true",
 		("tab %d: the item 260, each column between its base and half again, within the window"):format(tab))
-	if tab == 3 then
+	if tab == 4 then
 		eq(total < ns.UI.LIST_WIDTH - 200, true, "Yours: room left empty on the right, not stretched into")
 	end
 end
+-- Options on Signals: the type and the columns, no limits it does not ask.
 views:SetTab(1, true)
+local offered = {}
+for _, element in ipairs(optionsMenu:GenerateMenu().elements) do offered[#offered + 1] = element.text end
+eq(table.concat(offered, ", "), "Type, Columns", "Signals offers only what narrows it")
+views:SetTab(2, true)
 
 
 -- The recipes panel under the list: empty until a reagent is clicked.
@@ -416,6 +525,7 @@ local ceiled = hourly.Speculation:List({ cheaperThan = 1000, notYet = false, wav
 hourly.Market:Sort(ceiled, "canPay", true)
 eq(ceiled[1].hourHigh .. " " .. ceiled[1].paid, "400 300", "the hourly ceilings are read")
 eq(ceiled[1].peakTimes, 300 / 55, "a sale within the hour at 3s, over the middle spike day's 2s 50c, is the peak")
+TradewindsDB.options.speculation.view = "price"
 SlashCmdList.TRADEWINDS("spec")
 local hourBox
 for _, frame in ipairs(Stub.frames) do

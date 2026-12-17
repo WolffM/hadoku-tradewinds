@@ -238,6 +238,24 @@ if homeKey and Market:House(homeKey) then
 			entry.name:sub(1, 26), entry.usual / 100, entry.multiple or 0, entry.peakTimes or 0, entry.spikeDays or 0,
 			entry.room or 0, entry.need, entry.supply or 0, entry.held or 0))
 	end
+	-- Signals: each row is what its label says.
+	local signals, counts, _, old = ns.Speculation:Signals({ search = "" })
+	for _, entry in ipairs(signals) do
+		check(entry.normal >= 20, entry.name .. ": signals with a market of 20 units or more")
+		if entry.label == "Buy?" then
+			check(entry.stock <= 0.35 and entry.multiple <= 1.1 and entry.spikeDays >= 3 and entry.depositShare <= 0.1 and entry.sold >= 10,
+				entry.name .. ": to buy, it is short, at its usual price, a repeat spiker and cheap to list")
+		else
+			check(entry.multiple >= 2, entry.name .. ": to sell, it is at twice its usual price")
+		end
+	end
+	Market:Sort(signals, "signal", true)
+	say(("\n%s signals: %d to sell, %d listed, %d to buy%s"):format(homeKey, counts["Sell"], counts["Listed"], counts["Buy?"],
+		old and " (prices too old)" or ""))
+	for _, entry in ipairs(signals) do
+		say(("  %-6s %-30s stock %3d%% usual %7.2fs now %5.1fx on %2d days"):format(
+			entry.label, entry.name:sub(1, 30), entry.stock * 100, entry.usual / 100, entry.multiple, entry.spikeDays or 0))
+	end
 	ns.UI:OpenSpeculation()
 	check(Stub.FindByTemplate("WowScrollBoxList", 5).provider ~= nil, "the Speculation page fills its list") -- after Holdings and its weekly pane
 end

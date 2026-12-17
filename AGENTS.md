@@ -328,6 +328,14 @@ agent needs that those do not say.
   band, never rows of the database, and the credit in `THIRD-PARTY-NOTICES.md`. The dump is
   read as text by `sql_rows`, never loaded into a database. An item it lacks shows its item
   level's band, grey. Whether Forever's world matches classic's is unverified.
+- **Speculation's Signals rule is measured, on little** (`Speculation:Signals`). On 2026-12-17, over
+  the archive's hourly scans of the Alliance house (Dec 12-17), Buy?'s picks reached twice their
+  usual price within 12 hours 22% of the time and within two days 52%, against 8% and 28% of all
+  that had not risen. Stock against usual carries it; the weekday does nothing (16 houses, five
+  weeks: 5% either way, but for one jump everywhere on Dec 9-10), nor is there a weekly cycle.
+  Judge spikes by the hourly archive, never by the daily history: its `minp` is the day's lowest
+  hour and its `mkt` a mean. A backtest that buys at the cheapest listing flatters every rule, as
+  that is often one mispriced unit: pay the market value. Redo the check before moving a threshold.
 - **The Gathering tab's world is classic-db's, and its hour an empty world's, unseen in Forever**
   (`gathering_of` in `build_sources.py`, `Gathering.lua`). A node spawn's zone is the one its
   pool's description names (fuzzily: "Stranglehorn Vale"), else the nearest named spawn's within

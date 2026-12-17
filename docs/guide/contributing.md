@@ -62,7 +62,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
 | `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |
 | `Tradewinds/Trades.lua`     | The History page's Trades view: the history replayed into sales against cost   |
-| `Tradewinds/Speculation.lua` | The Speculation page: cheap reagents of dear goods, their room and volume     |
+| `Tradewinds/Speculation.lua` | The Speculation page: what to sell or buy now, cheap reagents of dear goods, their room and volume |
 | `Tradewinds/Advance.lua`    | The Crafting tab's Advance page: the cheapest way up a profession, step by step |
 | `Tradewinds/Writs.lua`      | The Writs page: each Craftsman's Writ, its price and what filling it costs     |
 | `Tradewinds/Crates.lua`     | The Crates page: each Waylaid Crate, its cheapest fill, its cost per Favor     |

@@ -523,17 +523,21 @@ are made from, and reagents that keep spiking whatever is made from them. A craf
 it than the reagent usually costs, and when the good is in demand, they do. On
 2026-12-09 Fire Oil, usually 55c, sold for 32s and more within hours, because
 Elixir of Holy Power is made from it. The tab is for buying low and waiting for
-a spike: it opens sorted by Peak, what a reagent's spikes bring, and vs usual
-tells what is cheap today.
+a spike. It opens on **Signals**, the few items to act on now; the other tabs
+list every reagent worth watching, sorted by Peak, what its spikes bring.
 
 Tabs at the top of the list show one group of columns at a time, beside the item
 and **Held**, the units your characters hold, which come first on every tab:
-**Price**, what it costs and can reach; **Volume**, how much of it there is; and
+**Signals**, what to do now and why; **Price**, what it costs and can reach; **Volume**, how much of it there is; and
 **Yours**, what you have done with it. The tab you last chose stays.
 
 | Tab    | Column     | What it is                                                                      |
 | ------ | ---------- | ------------------------------------------------------------------------------- |
 | All    | Held       | Units your characters hold, in banks, bags and the account bank                 |
+| Signals | Signal    | Sell, Listed or Buy? (below)                                                    |
+| Signals | Stock     | Units listed now as a share of those usually listed; green at 35% or less       |
+| Signals | Dep/day   | A day's deposit as a share of the usual price; green at 10% or less, red from 25% |
+| Signals | Usual, Now, vs usual, Peak, Spikes | As on Price                                            |
 | Price  | Usual      | What it usually goes for in your faction's auction house                        |
 | Price  | Now        | Its cheapest listing now; green when spiking, at three times the usual or more  |
 | Price  | vs usual   | How far Now is above (+) or below (-) the usual price                           |
@@ -552,6 +556,31 @@ and **Held**, the units your characters hold, which come first on every tab:
 | Yours  | Yours      | Units you have listed now                                                       |
 | Yours  | Past sold  | Units you bought and sold in this house, as History's Speculation flips count them |
 | Yours  | Past profit | What those sales made: after the cut, less what they cost and the deposits lost |
+
+**Signals** lists everything your house trades but gear and recipes, reagent or not, that has
+one of three signals:
+
+- **Sell**: your characters hold it and its cheapest listing is at twice its usual
+  price or more. Half of all spikes are over within six hours, so sell soon.
+- **Listed**: the same, but all you have of it is up for auction already, perhaps
+  at the old price.
+- **Buy?**: it is short, with 35% or less of its usual stock listed, still costs
+  about its usual price (1.1 times at most), spiked on three days or more this
+  month, sells 10 a day or more, and costs at most 10% of its price a day to keep
+  listed.
+
+An item with fewer than 20 units usually listed has no signal. The rule comes from
+a look at 1,128 items of one Alliance house, hour by hour from 2026-12-11 to 17:
+what comes before a spike is stock running out, far more than the day of the week
+or the hour. Of the items it would have picked, 22% reached twice their usual price
+within 12 hours and 52% within two days, against 8% and 28% of everything else
+that had not risen. So most still do not spike in time, which is what the question
+mark is for, and six days of one house is a short record. Keep what you buy
+in the bank until it spikes: a listing that waits costs its deposit every day.
+
+Signals needs prices under three hours old, the updater's or a full scan's. With
+older ones it lists nothing and says so. The price limits under Options do not
+apply to it; Type and the search do.
 
 Peak is the higher of two: the middle one of the item's spike days, and the
 dearest it sold for within an hour. The daily history averages an hour's spike
@@ -617,7 +646,7 @@ few dear listings can drag far above it. Point at a row for every use, with what
 price of a spiking product, how short the supply is, the deposit against one
 sale, and how often it spiked.
 
-Under **Options**: the usual price to stay under (1s, 10s at first, 1g, or
+Under **Options**, on the other tabs: the usual price to stay under (1s, 10s at first, 1g, or
 any), only what has not spiked yet, only reagents of what is spiking now, only
 what you can craft, and only big volume, where crafters use 100 or more a day.
 That last one is on at first. **Type** narrows the list to one kind of item:
