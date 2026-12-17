@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Cancelling**: clicking **Cancel undercut** quickly no longer leaves the page stuck. A
+  cancelled auction leaves the list at once, the house is not asked for the whole list
+  after each one, and a cancel that gets no answer is let go after five seconds.
 - **Power-up › Consumables** is laid out as Gear is: **Best for each stat** on the left,
   up to four a stat, and **Most efficient** on the right, the most power per gold first.
   The four lists by kind are gone; the kind is a column now.

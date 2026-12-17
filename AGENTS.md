@@ -225,6 +225,11 @@ agent needs that those do not say.
   the stub only: not yet seen in the game, nor whether Forever's house takes copper
   (`SupportsCopperValues`). Cancelling reads an owned commodity's `buyoutAmount` as one
   unit's price and an item's as the whole auction's, as retail does; unseen here.
+  On 2026-12-17 the user found Cancel undercut, clicked fast, left the page unusable. Not
+  reproduced: it asked for the whole owned list after every cancel, which the game's page does
+  not (it redraws on `AUCTION_CANCELED`), so the next click met a busy house or the auction just
+  gone, and a cancel left unanswered held the buttons for good. Now the auction leaves the list
+  at once, nothing is asked, and an unanswered cancel is let go after 5 seconds. Unseen cured.
   Shopping and Selling ask what is up through `Pages:Search` (`Auction.lua`), as
   Auctionator 358 asks on Forever (`SearchScan.lua`, `Throttling.lua`): only once the
   server takes messages and the item key is known, again when an answer has nothing loaded

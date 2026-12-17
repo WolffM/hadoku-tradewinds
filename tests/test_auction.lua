@@ -769,12 +769,16 @@ eq(Rows(auctionBox), "Herb A | 10 | 1.5s | 1.4s | undercut | 2h / Cloth C | 2 | 
 eq(cancelUndercut.text .. " " .. tostring(cancelUndercut:IsEnabled()), "Cancel undercut (1) true", "one to cancel")
 Click(cancelUndercut)
 eq(LastSent() .. " " .. tostring(cancelUndercut:IsEnabled()), "cancel auction 11 false", "a click cancels it, one at a time")
-table.remove(Stub.owned, 1)
 Stub.Fire("AUCTION_CANCELED", 11)
 eq(Printed(), "|cffffd100Tradewinds|r cancelled 10 Herb A.", "and says so")
-eq(LastSent(), "owned", "then reads your auctions again")
+-- It leaves the list at once, and the house is not asked again, so it stays free for the
+-- next click.
+eq(LastSent() .. " " .. cancelUndercut.text, "cancel auction 11 Cancel undercut (0)", "gone from the list, the house not asked again")
+-- The house's list read late still has it: it stays gone.
 Stub.Fire("OWNED_AUCTIONS_UPDATED")
-eq(cancelUndercut.text, "Cancel undercut (0)", "nothing left undercut")
+eq(Rows(auctionBox):find("Herb A", 1, true), nil, "a list read late does not bring it back")
+table.remove(Stub.owned, 1)
+Stub.Fire("OWNED_AUCTIONS_UPDATED")
 
 Stub.cancelCost[13] = 250
 Click(auctionBox.rows[2])
@@ -782,13 +786,42 @@ eq(cancelOne.text .. " " .. tostring(cancelOne:IsEnabled()), "Cancel (0g 2s 50c)
 Click(cancelOne)
 eq(LastSent(), "cancel auction 13", "Cancel takes down the one chosen")
 Stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
-eq(cancelOne:IsEnabled(), true, "an error from the house lets go of it")
+eq(tostring(cancelOne:IsEnabled()) .. " " .. LastSent(), "true owned", "an error from the house lets go of it, and the list is read again")
+-- No answer at all: after the wait the buttons work again.
+Click(cancelOne)
+eq(LastSent() .. " " .. tostring(cancelOne:IsEnabled()), "cancel auction 13 false", "asked again, and held")
+Stub.RunTimers()
+eq(tostring(cancelOne:IsEnabled()) .. " " .. LastSent(), "true owned", "no answer: let go of after the wait, the list read again")
 Click(auctionBox.rows[3])
 eq(cancelOne:IsEnabled(), false, "a sold auction cannot be cancelled")
 local popupsBefore = #Stub.popups
 Click(auctionBox.rows[3], "RightButton")
 eq(#Stub.popups, popupsBefore, "right-click gives no page")
 eq(Stub.printed[#Stub.printed]:match("shopping list.*: Oil O$") ~= nil, true, "but shops for the item: " .. Stub.printed[#Stub.printed])
+
+-- Clicked fast: Cloth C (yours 300, another's 250) and the recipe (yours 5000, another's
+-- 4000) are both undercut now. Each click takes the next, without the house's list between.
+-- The right-click went to Shopping: back on the page, which reads the auctions again.
+Click(cancellingTab)
+Stub.Fire("OWNED_AUCTIONS_UPDATED")
+Click(checkPrices)
+Stub.commodityResults[108] = { { 2, 300, true }, { 5, 250 } }
+Stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 108)
+Stub.itemResults[555] = { { 1, 1, 5000, true }, { 2, 1, 4000 } }
+Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
+eq(cancelUndercut.text, "Cancel undercut (2)", "two undercut")
+Click(cancelUndercut)
+Click(cancelUndercut)
+eq(LastSent(), "cancel auction 12", "a second click before the answer sends nothing")
+Stub.Fire("AUCTION_CANCELED", 12)
+eq(cancelUndercut.text .. " " .. tostring(cancelUndercut:IsEnabled()), "Cancel undercut (1) true", "answered: the next is ready")
+Click(cancelUndercut)
+eq(LastSent(), "cancel auction 13", "and the next click takes the next, not the one just gone")
+Stub.Fire("AUCTION_CANCELED", 13)
+eq(cancelUndercut.text .. " " .. Rows(auctionBox), "Cancel undercut (0) Oil O | 3 | 4s | - | [sold] | -", "only what sold is left")
+-- Timers of cancels long answered do nothing.
+Stub.RunTimers()
+eq(LastSent(), "cancel auction 13", "an answered cancel's wait asks nothing")
 
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 eq(sellingTab:GetParent():IsShown(), false, "the tabs go with the auction house")

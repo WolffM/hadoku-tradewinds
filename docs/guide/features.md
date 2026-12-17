@@ -1137,8 +1137,10 @@ long each has left, and which sold. **Check prices** searches each item once and
 sets beside it the cheapest one up that is not yours: **undercut** when that is
 cheaper than yours, **lowest** when it is not. Undercut auctions sort first.
 **Cancel undercut** takes down the first of them, one auction a click, since the
-house takes a cancel only from a click; **Cancel** takes down the one chosen, and
-shows what cancelling costs when it does. Post them again from Selling.
+house takes a cancel only from a click; a cancelled auction leaves the list at
+once, so the next click takes the next. **Cancel** takes down the one chosen, and
+shows what cancelling costs when it does. A cancel the house does not answer
+within five seconds is let go, and the buttons work again. Post them again from Selling.
 
 What they do not do: bid, or post several items in one go.
 These pages are checked against the game's interface code and the stand-in the

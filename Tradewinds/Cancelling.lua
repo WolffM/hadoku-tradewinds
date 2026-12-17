@@ -1,7 +1,10 @@
 -- The Cancelling page at the auction house: the character's own auctions, each against the
 -- cheapest unit of its item up now that is not theirs, so that what was undercut can be taken
 -- down and posted again. Check prices searches each item in turn, one search an item. A
--- cancel is one click an auction, as the house asks; History notes it from the mail.
+-- cancel is one click an auction, as the house asks; History notes it from the mail. A
+-- cancelled auction leaves the list at once and the house is not asked for the list again,
+-- as the game's own page does not (it only redraws on AUCTION_CANCELED), so the next click
+-- finds the next auction and the house free to take it.
 -- A commodity's buyout in the list of one's own auctions is taken as the price of one unit,
 -- as retail has it, and an item's as the whole auction's: unseen in this client.
 local _, ns = ...
@@ -12,6 +15,8 @@ ns.Cancelling = Cancelling
 
 -- How long the server may take over one search before it is passed over.
 local ANSWER_WAIT = 10
+-- How long a cancel may go unanswered before the page lets go of it.
+local CANCEL_WAIT = 5
 local DASH = W.DASH
 
 local page, list, statusText, checkButton, cancelButton, undercutButton
@@ -20,6 +25,7 @@ local cheapest = {}  -- item key text -> the cheapest unit up that is not yours;
 local check          -- the price check under way: { keys, index, sentAt, waiting }
 local selectedID     -- the auction chosen
 local cancelling     -- the auction asked to be cancelled, until the house answers
+local gone = {}      -- auction id -> true: cancelled, whatever a list read late may say
 
 local function Sorts()
 	return { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
@@ -124,12 +130,12 @@ local function ReadOwned()
 		local key = info.itemKey
 		local keyInfo = C_AuctionHouse.GetItemKeyInfo(key)
 		local buyout = info.buyoutAmount
-		auctions[#auctions + 1] = {
+		auctions[#auctions + 1] = not gone[info.auctionID] and {
 			id = info.auctionID, itemKey = key, itemID = key.itemID, link = info.itemLink,
 			name = Market:ListingName(Market:LinkKey(key.itemID, info.itemLink)), units = info.quantity,
 			sold = info.status == Enum.AuctionStatus.Sold, timeLeftSeconds = info.timeLeftSeconds, timeLeft = info.timeLeft,
 			each = buyout and (keyInfo and keyInfo.isCommodity and buyout or buyout / info.quantity),
-		}
+		} or nil
 	end
 	if selectedID and not Find(selectedID) then
 		selectedID = nil
@@ -255,12 +261,47 @@ local function Cancel(auction)
 		return
 	end
 	if not C_AuctionHouse.IsThrottledMessageSystemReady() then
-		ns.Print("the auction house is busy: cancel again in a moment.")
+		Status("The house is busy: click again.")
 		return
 	end
 	cancelling = auction
+	Status("")
 	C_AuctionHouse.CancelAuction(auction.id)
 	UpdateButtons()
+	-- No answer, neither cancelled nor an error: the buttons work again, on the list as
+	-- the house has it now.
+	C_Timer.After(CANCEL_WAIT, function()
+		if cancelling == auction then
+			cancelling = nil
+			Status("No answer from the auction house.")
+			UpdateButtons()
+			if page:IsShown() and C_AuctionHouse.IsThrottledMessageSystemReady() then
+				Query()
+			end
+		end
+	end)
+end
+
+-- The house took an auction down: it leaves the list here and now.
+local function Cancelled(auctionID)
+	local auction = cancelling
+	cancelling = nil
+	gone[auctionID] = true
+	for index, each in ipairs(auctions) do
+		if each.id == auctionID then
+			table.remove(auctions, index)
+			break
+		end
+	end
+	if selectedID == auctionID then
+		selectedID = nil
+	end
+	if auction and auction.id == auctionID then
+		ns.Print(("cancelled %d %s."):format(auction.units, auction.name))
+	end
+	if page and page:IsShown() then
+		ShowAuctions()
+	end
 end
 
 ------------------------------------------------------------------------
@@ -359,6 +400,7 @@ function Cancelling:SetShown(shown)
 	end
 	page:SetShown(shown)
 	if shown then
+		gone = {}
 		ShowAuctions()
 		Query()
 	end
@@ -374,7 +416,12 @@ for _, event in ipairs({ "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED", "AUCTION_
 end
 events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "AUCTION_HOUSE_CLOSED" then
-		check, cancelling = nil, nil
+		check, cancelling, gone = nil, nil, {}
+		return
+	end
+	-- Whatever page shows: an auction cancelled is gone from the list.
+	if event == "AUCTION_CANCELED" then
+		Cancelled(arg1)
 		return
 	end
 	if check then
@@ -392,18 +439,14 @@ events:SetScript("OnEvent", function(_, event, arg1)
 	end
 	if event == "OWNED_AUCTIONS_UPDATED" or event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
 		ReadOwned()
-	elseif event == "AUCTION_CANCELED" then
-		local auction = cancelling
-		cancelling = nil
-		if auction and auction.id == arg1 then
-			ns.Print(("cancelled %d %s."):format(auction.units, auction.name))
-		end
-		Query()
-		UpdateButtons()
 	elseif event == "AUCTION_HOUSE_SHOW_ERROR" then
+		-- The auction may have sold or gone meanwhile: the list is read again.
 		if cancelling then
 			cancelling = nil
 			UpdateButtons()
+			if C_AuctionHouse.IsThrottledMessageSystemReady() then
+				Query()
+			end
 		end
 	elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
 		Query()
