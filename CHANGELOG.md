@@ -5,6 +5,9 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Shopping**: buying several auctions of gear or other single items no longer waits for
+  the house between clicks. The game asks a click for each auction, so the button now
+  reads "Buyout 1 of 12" instead of "Buyout (12)", and the next is ready at once.
 - **Gathering** knows that most nodes come back somewhere else in their pool, not where
   they were taken: a tight loop of a few rich spots no longer counts them as back every
   lap. It also counts the nodes you pass within 100 yards of the way, shown as small dots.

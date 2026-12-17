@@ -367,19 +367,21 @@ eq(Buying(), "Buyout (off) | 0 | - | -", "the auction bought, none left wanted")
 -- The dearest clicked on, 12 (4 at 1g each): every auction up to it, 5 + 3 + 4 = 12 for
 -- 2g 50s + 1g 80s + 4g = 8g 30s, 69s 17c each; your own 13, the cheapest, is not among them.
 Click(lotBox.rows[4])
-eq(Buying() .. " " .. Marked(lotBox), "Buyout (3) | 12 | 0g 69s 17c | 8g 30s 0c .xxx", "a click: every auction up to it")
+eq(Buying() .. " " .. Marked(lotBox), "Buyout 1 of 3 | 12 | 0g 69s 17c | 8g 30s 0c .xxx", "a click: every auction up to it")
 quantityBox:SetText("7")
 quantityBox.scripts.OnTextChanged(quantityBox, true)
-eq(Buying() .. " " .. Marked(lotBox), "Buyout (2) | 7 | 0g 53s 75c | 4g 30s 0c .xx.", "7 typed: two auctions, marked, their cost")
+eq(Buying() .. " " .. Marked(lotBox), "Buyout 1 of 2 | 7 | 0g 53s 75c | 4g 30s 0c .xx.", "7 typed: two auctions, marked, their cost")
 Click(buyButton)
 eq(LastSent(), "bid 10 25000", "a click buys the cheapest")
 Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
-Stub.itemResults[555] = { { 11, 3, 18000 }, { 12, 4, 40000 }, { 13, 2, 6000, true } }
-Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
-eq(Buying(), "Buyout | 2 | 0g 60s 0c | 1g 80s 0c", "2 left wanted: the next, for the next click")
+-- The next is ready at once, the house not asked again: 7 - 5 = 2 left wanted, auction 11.
+eq(LastSent() .. " " .. Buying() .. " " .. Marked(lotBox), "bid 10 25000 Buyout | 2 | 0g 60s 0c | 1g 80s 0c .x.",
+	"2 left wanted: the next, for the next click, without a search")
 Click(buyButton)
 eq(LastSent(), "bid 11 18000", "and buys it")
-Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 11)
+-- The auction gone to another meanwhile: the house says so, and is asked again.
+Stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
+eq(LastSent(), "search 555", "an error: the list asked for again")
 Stub.itemResults[555] = { { 12, 4, 40000 }, { 13, 2, 6000, true } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 quantityBox:SetText("10")
@@ -392,7 +394,7 @@ eq(Buying(), "Buyout | 4 | 1g 0s 0c | 4g 0s 0c", "more than are up: the 4 there 
 Stub.itemResults[555] = { { 22, 1, 5000 }, { 20, 1, 5000 }, { 23, 1, 6000 }, { 21, 1, 5000 } }
 Stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(555))
 Click(lotBox.rows[2])
-eq(Buying() .. " " .. Marked(lotBox), "Buyout (2) | 2 | 0g 50s 0c | 1g 0s 0c xx..", "one price: the rows down to the click, no other")
+eq(Buying() .. " " .. Marked(lotBox), "Buyout 1 of 2 | 2 | 0g 50s 0c | 1g 0s 0c xx..", "one price: the rows down to the click, no other")
 Click(buyButton)
 eq(LastSent(), "bid 20 5000", "and the first of them is bought first")
 Stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 20)

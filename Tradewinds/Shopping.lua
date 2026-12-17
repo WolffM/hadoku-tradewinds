@@ -236,7 +236,8 @@ function ShowChosen()
 		local tooFew = not cost and Quantity() > 0 and #lots > 0
 		ShowPrice(units, cost, tooFew and "Too few up" or nil)
 		if count and count > 1 then
-			buyButton:SetText(("%s (%d)"):format(AUCTION_HOUSE_BUYOUT_BUTTON, count))
+			-- A click buys one auction, as the game asks a click for each.
+			buyButton:SetText(("%s 1 of %d"):format(AUCTION_HOUSE_BUYOUT_BUTTON, count))
 		end
 		buyButton:SetEnabled(state == nil and chosen.next ~= nil)
 	end
@@ -353,13 +354,27 @@ end
 
 local function Bought(units, cost)
 	ns.Print(("bought %d %s for %s."):format(units, chosen.row.name, W.Money(cost)))
-	if not chosen.commodity then
-		-- Auctions go a click each: what is left of the units typed, for the next.
-		quantityBox:SetText(tostring(math.max(0, Quantity() - units)))
-	end
+	local bought = chosen.bidOn
 	chosen.state, chosen.quote, chosen.bidOn = nil, nil, nil
 	Status("")
-	SearchChosen()
+	if chosen.commodity then
+		SearchChosen()
+		return
+	end
+	-- Auctions go a click each: what is left of the units typed, for the next, which is
+	-- ready at once. The house is asked again only when none is left of those it gave.
+	quantityBox:SetText(tostring(math.max(0, Quantity() - units)))
+	for index, lot in ipairs(chosen.lots) do
+		if lot == bought then
+			table.remove(chosen.lots, index)
+			break
+		end
+	end
+	if Buyable(chosen.lots, false) == 0 then
+		SearchChosen()
+	else
+		ShowChosen()
+	end
 end
 
 local function Failed(why)
@@ -761,7 +776,7 @@ local function BuildListings()
 			if ItemTooltip(owner, lot.itemID) then
 				GameTooltip_AddInstructionLine(GameTooltip, chosen and chosen.commodity
 					and "Click to buy this listing and every cheaper one."
-					or "Click to mark this auction and every cheaper one. Buyout buys one a click.")
+					or "Click to mark this auction and every cheaper one. Buyout buys one a click, the next ready at once.")
 				GameTooltip:Show()
 			end
 		end,
@@ -938,9 +953,10 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
 			Bought(chosen.bidOn.units, chosen.bidOn.price)
 		end
 	elseif event == "AUCTION_HOUSE_SHOW_ERROR" then
+		-- The auction may be gone: the list is asked for again.
 		if chosen.bidOn then
 			chosen.state, chosen.bidOn = nil, nil
-			ShowChosen()
+			SearchChosen()
 		end
 	end
 end)
