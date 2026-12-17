@@ -3,7 +3,7 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
-## Unreleased
+## v3.9.0
 
 - **Cancelling**: clicking **Cancel undercut** quickly no longer leaves the page stuck. A
   cancelled auction leaves the list at once, the house is not asked for the whole list
