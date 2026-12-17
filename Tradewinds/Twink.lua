@@ -841,12 +841,13 @@ local function Build(frame)
 	page:SetAllPoints()
 
 	local classDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
-	classDropdown:SetWidth(170)
+	-- The row ends before the Gear and Consumables tabs, which start 500 from the left.
+	classDropdown:SetWidth(150)
 	classDropdown:SetPoint("TOPLEFT", 70, -30)
 	classDropdown:SetupMenu(BuildClassMenu)
 
 	local capLabel = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	capLabel:SetPoint("LEFT", classDropdown, "RIGHT", 12, 0)
+	capLabel:SetPoint("LEFT", classDropdown, "RIGHT", 8, 0)
 	capLabel:SetText("Level")
 	-- The least level an item may need, to leave out what a lower character would use;
 	-- empty for any.
@@ -900,8 +901,8 @@ local function Build(frame)
 	end)
 
 	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
-	searchBox:SetSize(150, 20)
-	searchBox:SetPoint("LEFT", capBox, "RIGHT", 16, 0)
+	searchBox:SetSize(120, 20)
+	searchBox:SetPoint("LEFT", capBox, "RIGHT", 12, 0)
 	searchBox:HookScript("OnTextChanged", function(self)
 		local text = self:GetText():lower()
 		if text ~= search then
