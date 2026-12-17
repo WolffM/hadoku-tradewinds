@@ -363,13 +363,15 @@ function Twink:Defaults()
 end
 
 -- The filter the options make, the same on both pages: view (GEAR or CONSUMABLES), class,
--- role, cap, bestOnly, upgrades, professions, search.
+-- role, cap, from (the least level an item may need, 0 for any), bestOnly, upgrades,
+-- professions, search.
 function Twink:Filter(search, view)
 	local options = ns.db.options.twink
 	local class, cap = self:Defaults()
 	class = options.class or class
 	return {
 		view = view or GEAR, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
+		from = options.from or 0,
 		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions, search = search or "",
 	}
 end
@@ -426,7 +428,7 @@ function Twink:Candidates(filter, classes, only)
 			loading = loading + 1
 			return
 		end
-		if shown.req > filter.cap then
+		if shown.req > filter.cap or shown.req < (filter.from or 0) then
 			return
 		end
 		if filter.professions and shown.skill and (skills[shown.skill] or -1) < shown.skillRank then
@@ -600,9 +602,9 @@ end
 ------------------------------------------------------------------------
 -- The page
 ------------------------------------------------------------------------
-local page, capBox
+local page, capBox, fromBox
 local view = GEAR -- the page shown: GEAR or CONSUMABLES
-local pages = {} -- view -> { holder, lists }: Gear's best and most efficient, Consumables' one for each kind
+local pages = {} -- view -> { holder, lists }: each page's best and most efficient
 local search = ""
 local shown = {} -- the rows on the page
 
@@ -766,18 +768,14 @@ local function CreateHolder()
 end
 
 -- Each inset's top left and bottom right, as points of the page's area and offsets from them:
--- two side by side, or four two by two.
+-- two side by side.
 local HALVES = {
 	{ { "TOPLEFT", 0, 0 }, { "BOTTOM", -2, 0 } }, { { "TOP", 2, 0 }, { "BOTTOMRIGHT", 0, 0 } },
 }
-local QUARTERS = {
-	{ { "TOPLEFT", 0, 0 }, { "CENTER", -2, 2 } }, { { "TOP", 2, 0 }, { "RIGHT", 0, 2 } },
-	{ { "LEFT", 0, -2 }, { "BOTTOM", -2, 0 } }, { { "CENTER", 2, -2 }, { "BOTTOMRIGHT", 0, 0 } },
-}
 
 -- A page of lists, each in an inset of its own at `corners`, made from `configs`: a column
--- switched on one is on all; a sort too when `sameSort`.
-local function BuildPanes(frame, corners, configs, sameSort)
+-- switched on one is on all.
+local function BuildPanes(frame, corners, configs)
 	local holder = CreateHolder()
 	local area = CreateFrame("Frame", nil, holder)
 	area:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
@@ -801,13 +799,6 @@ local function BuildPanes(frame, corners, configs, sameSort)
 				list:ApplyColumns()
 			end)
 		end
-		if sameSort then
-			config.onSort = function(sorted)
-				Each(function(list)
-					list.sortKey, list.descending = sorted.sortKey, sorted.descending
-				end)
-			end
-		end
 		lists[index] = CreatePageList(holder, inset, config)
 	end
 	return { holder = holder, lists = lists }
@@ -827,21 +818,22 @@ local function BuildGear(frame)
 	})
 end
 
--- The Consumables page: a list for each kind, two by two, the kind its name column's label.
--- A sort on one is on all four.
+-- The Consumables page, as the Gear page: the best for each stat on the left, by stat; on
+-- the right what gives the most power for its price, the most first. Each sorts on its own.
 local function BuildConsumables(frame)
 	local Consumables = ns.Consumables
-	local configs = {}
-	for index, group in ipairs(Consumables.GROUPS) do
-		configs[index] = {
-			columns = Consumables:Columns(group), sortKey = "value", descending = true,
-			fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
-			hidden = function()
-				return ns.db.options.hiddenConsumableColumns
-			end,
-		}
+	local function Hidden()
+		return ns.db.options.hiddenConsumableColumns
 	end
-	pages[CONSUMABLES] = BuildPanes(frame, QUARTERS, configs, true)
+	pages[CONSUMABLES] = BuildPanes(frame, HALVES, {
+		{ columns = Consumables:Columns("Best for each stat", "Stat", "The stat it is among the best for."),
+			sortKey = "rank", descending = false, fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
+			hidden = Hidden },
+		{ columns = Consumables:Columns("Most efficient", "Kind",
+			"Food, what enchants gear, an elixir (30 minutes or more) or a potion (less)."),
+			sortKey = "value", descending = true, fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
+			hidden = Hidden },
+	})
 end
 
 local function Build(frame)
@@ -856,9 +848,38 @@ local function Build(frame)
 	local capLabel = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	capLabel:SetPoint("LEFT", classDropdown, "RIGHT", 12, 0)
 	capLabel:SetText("Level")
+	-- The least level an item may need, to leave out what a lower character would use;
+	-- empty for any.
+	fromBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+	fromBox:SetSize(28, 20)
+	fromBox:SetPoint("LEFT", capLabel, "RIGHT", 8, 0)
+	fromBox:SetAutoFocus(false)
+	fromBox:SetNumeric(true)
+	fromBox:SetMaxLetters(2)
+	fromBox:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+	end)
+	fromBox:SetScript("OnTextChanged", function(self, userInput)
+		if not userInput then
+			return
+		end
+		local from = tonumber(self:GetText())
+		ns.db.options.twink.from = from and from >= 1 and math.min(from, 60) or nil
+		UI:Refresh(true)
+	end)
+	fromBox:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, "From level")
+		GameTooltip_AddNormalLine(GameTooltip, "Leaves out what needs a lower level. Empty: any.", true)
+		GameTooltip:Show()
+	end)
+	fromBox:SetScript("OnLeave", GameTooltip_Hide)
+	local toLabel = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	toLabel:SetPoint("LEFT", fromBox, "RIGHT", 4, 0)
+	toLabel:SetText("to")
 	capBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
 	capBox:SetSize(28, 20)
-	capBox:SetPoint("LEFT", capLabel, "RIGHT", 8, 0)
+	capBox:SetPoint("LEFT", toLabel, "RIGHT", 8, 0)
 	capBox:SetAutoFocus(false)
 	capBox:SetNumeric(true)
 	capBox:SetMaxLetters(2)
@@ -938,17 +959,19 @@ local function Message(entries, loading)
 	end
 end
 
--- What the rows shown cost together.
+-- What the rows shown cost together, an item in two rows (a consumable under two stats) once.
 function Twink:Total(entries)
-	local total = 0
+	local total, counted = 0, {}
 	for _, entry in ipairs(entries or {}) do
-		total = total + entry.price
+		if not counted[entry.key] then
+			counted[entry.key] = true
+			total = total + entry.price
+		end
 	end
 	return total
 end
 
--- The status line: for whom, and what the rows cost: on Gear each list's, as either is a way
--- to spend; on Consumables all of them.
+-- The status line: for whom, and what the rows cost: each list's, as either is a way to spend.
 local function UpdateStatus(filter, tables, loading, wearing)
 	local homeKey = ns.Transfer:Houses()
 	local home = homeKey and Market:House(homeKey)
@@ -957,14 +980,11 @@ local function UpdateStatus(filter, tables, loading, wearing)
 		return
 	end
 	local role = Twink:Role(filter)
-	local cost
-	if view == GEAR then
-		cost = ("Best upgrades %s   |   Most efficient %s"):format(Money(Twink:Total(tables[1])), Money(Twink:Total(tables[2])))
-	else
-		cost = "All " .. Money(Twink:Total(shown))
-	end
-	UI.SetStatus(("%s · %s   |   Level %d %s, %s%s   |   %s   |   %s%s"):format(
-		ns.RealmsLabel(), HomeLabel(), filter.cap, CLASS_LABEL[filter.class], role.any and "any role" or role.label:lower(),
+	local cost = ("%s %s   |   Most efficient %s"):format(view == GEAR and "Best upgrades" or "Best for each stat",
+		Money(Twink:Total(tables[1])), Money(Twink:Total(tables[2])))
+	local levels = filter.from > 0 and ("%d-%d"):format(filter.from, filter.cap) or tostring(filter.cap)
+	UI.SetStatus(("%s · %s   |   Level %s %s, %s%s   |   %s   |   %s%s"):format(
+		ns.RealmsLabel(), HomeLabel(), levels, CLASS_LABEL[filter.class], role.any and "any role" or role.label:lower(),
 		wearing and ", against what you wear" or "", cost, UI.PricesAge(home),
 		loading > 0 and ("   |   Reading %d items"):format(loading) or ""))
 end
@@ -976,24 +996,17 @@ function Twink:Refresh(resetScroll)
 	if capBox and not capBox:HasFocus() then
 		capBox:SetText(tostring(filter.cap))
 	end
-	-- Each list's rows: Gear's best and most efficient, Consumables' a kind each.
-	local entries, loading, wearing, tables
-	if view == CONSUMABLES then
-		entries, loading = ns.Consumables:List(filter)
-		tables = {}
-		for index, group in ipairs(ns.Consumables.GROUPS) do
-			tables[index] = {}
-			for _, entry in ipairs(entries or {}) do
-				if entry.group == group then
-					table.insert(tables[index], entry)
-				end
-			end
-		end
-	else
-		local efficient
-		entries, loading, wearing, efficient = self:List(filter)
-		tables = { entries or {}, efficient or {} }
+	if fromBox and not fromBox:HasFocus() then
+		fromBox:SetText(filter.from > 0 and tostring(filter.from) or "")
 	end
+	-- Each list's rows: the page's best and most efficient.
+	local entries, loading, wearing, efficient
+	if view == CONSUMABLES then
+		entries, loading, efficient = ns.Consumables:List(filter)
+	else
+		entries, loading, wearing, efficient = self:List(filter)
+	end
+	local tables = { entries or {}, efficient or {} }
 	local message = Message(entries, loading)
 	-- What the page shows, each item once though both Gear lists have it.
 	shown = {}

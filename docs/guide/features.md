@@ -959,9 +959,12 @@ The **Power-up** tab (switched on under Options › AddOns) is what to buy to be
 stronger, for a class at a level cap, in your faction's auction house. It has two
 pages, chosen at its top: **Gear** (`/tw gear`) and **Consumables**
 (`/tw consumables`); `/tw powerup` opens the one last open. The row above them is
-both pages': pick a class and a role, and type the cap beside them; the list
-follows as you type. It starts at your character's class and the bracket of its
-level: 19, 29, and so on, and an empty box goes back to that. The role **Any**
+both pages': pick a class and a role, and type the levels beside them, from and
+to; the list follows as you type. The second box is the cap. It starts at your
+character's class and the bracket of its level: 19, 29, and so on, and an empty
+box goes back to that. The first is the least level an item may need, to leave
+out what a lower character would use: 30 to 39 lists only what asks for level 30
+or more. Empty, it leaves nothing out. The role **Any**
 counts each item for the role it suits best. The search box and Options hold on
 both pages too.
 
@@ -1003,10 +1006,10 @@ worn, so it is the whole score. Point at a row for the stats behind the score.
 ### Consumables
 
 Consumables are the potions, elixirs, flasks, scrolls, food, armor kits, weapon
-stones, oils and scopes your faction's house has up that the cap allows, in four
-lists, two by two: **Food**, what is eaten or drunk; **Enhancement**, what
-enchants gear (stones, oils, kits, scopes); **Elixir**, the rest that lasts half
-an hour or more, flasks and scrolls among them; and **Potion**, what lasts less.
+stones, oils and scopes your faction's house has up that the levels allow. Each
+is of a kind: **Food**, what is eaten or drunk; **Enhancement**, what enchants
+gear (stones, oils, kits, scopes); **Elixir**, the rest that lasts half an hour
+or more, flasks and scrolls among them; and **Potion**, what lasts less.
 What each gives comes from the game's own spell tables: an elixir's Agility, a
 scroll's Stamina, the Well Fed buff a food gives after ten seconds of eating, a
 stone's weapon damage. Its **Power** is those stats weighted for the role, as
@@ -1015,6 +1018,7 @@ seconds. What only restores health or mana adds no power and is not listed.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
+| Stat, Kind  | The stat it is among the best for; in the other list, its kind      |
 | Effect      | What it gives                                                       |
 | Power       | Its stats weighted for the role                                     |
 | Per 1g      | Power per gold                                                      |
@@ -1023,17 +1027,24 @@ seconds. What only restores health or mana adds no power and is not listed.
 
 Per 1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
 gives twice its power for its price, and a 15-minute food a quarter. What lasts
-less, a potion for one fight, counts once. Each list starts with the most power
-per gold; a click on a column sorts all four by it. Only the best of each keeps
-six of each list, no two whose power comes from the same stats: of two potions
-that give only Strength, the one with more per gold. Point at a row for the stats behind its power and how long it
-lasts.
+less, a potion for one fight, counts once.
+
+The page has two lists side by side, as Gear has. **Best for each stat**, on the
+left, goes by the stats the role counts, the heaviest first, and under each the
+consumables that give the most of it; one that gives two stats stands under both.
+Only the best of each keeps four a stat: the best of each kind first, as a food,
+an elixir, a potion and a stone mostly hold together, then the most of the rest.
+**Most efficient**, on the right, is the most power per gold first. There, only
+the best of each keeps six of each kind, no two whose power comes from the same
+stats: of two potions that give only Strength, the one with more per gold. Each
+list sorts on its own; a column switched off is off in both. Point at a row for
+the stats behind its power, its kind and how long it lasts.
 
 ### Both pages
 
 **Shopping list** puts every row shown on the shopping list, once each, though
 both Gear lists show it; right-click puts one. The bottom line says what the rows
-cost together: on Gear, each list's own total, as either is a way to spend. Under **Options**:
+cost together: each list's own total, as either is a way to spend. Under **Options**:
 the buy price, only the best of each, only upgrades (gear only), and only what
 your professions allow. That last one is on at first: what asks for a profession
 on its tooltip, such as engineers' goggles, shows only when the character you are

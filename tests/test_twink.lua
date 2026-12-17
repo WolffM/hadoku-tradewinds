@@ -243,6 +243,7 @@ eq(Keys((List({ cap = 29, class = "MAGE", role = "caster" }))), "803 806 805", "
 eq(Keys((List({ cap = 40 }))):find("802", 1, true) ~= nil, true, "plate for a warrior at 40")
 
 -- Consumables -----------------------------------------------------------------------------------
+-- The most efficient list first, a kind at a time; the best for each stat with the page below.
 -- The game's names for the stats, as its global strings give them.
 ITEM_MOD_STRENGTH_SHORT, ITEM_MOD_STAMINA_SHORT, ITEM_MOD_AGILITY_SHORT = "Strength", "Stamina", "Agility"
 RESISTANCE0_NAME = "Armor"
@@ -251,12 +252,12 @@ local GROUP_ORDER = { Food = 1, Enhancement = 2, Elixir = 3, Potion = 4 }
 local function Consume(filter)
 	local base = Twink:Filter("", "consumables")
 	for key, value in pairs(filter or {}) do base[key] = value end
-	local entries, loading = Consumables:List(base)
+	local best, loading, entries = Consumables:List(base)
 	table.sort(entries, function(a, b)
 		if a.group ~= b.group then return GROUP_ORDER[a.group] < GROUP_ORDER[b.group] end
 		return a.value > b.value
 	end)
-	return entries, loading
+	return entries, loading, best
 end
 -- A warrior's strength: Strength 1, Agility 0.9, Stamina 0.8, armor 0.02 a point, melee weapon
 -- damage a second 7. Per gold: an hour of what lasts 10 minutes or more, one use of the rest.
@@ -312,13 +313,13 @@ SlashCmdList.TRADEWINDS("twink")
 eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.twinkTab), "9 true", "/tw twink opens the ninth tab, and switches it on")
 SlashCmdList.TRADEWINDS("gear")
 eq(ns.char.tab, 9, "/tw gear opens it on the Gear page")
--- The page's lists, the last made: Gear's two, then Consumables' four, one for each kind.
+-- The page's lists, the last made: Gear's two, then Consumables' two.
 local boxes = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then boxes[#boxes + 1] = frame end
 end
-local box, efficientBox = boxes[#boxes - 5], boxes[#boxes - 4]
-local foodBox, enhancementBox, elixirBox, potionBox = boxes[#boxes - 3], boxes[#boxes - 2], boxes[#boxes - 1], boxes[#boxes]
+local box, efficientBox = boxes[#boxes - 3], boxes[#boxes - 2]
+local statBox, valueBox = boxes[#boxes - 1], boxes[#boxes]
 eq(#box.provider.list .. " " .. #efficientBox.provider.list, "8 7", "the page lists the best gear, and the most efficient")
 local efficientRows = {}
 for index, entry in ipairs(efficientBox.provider.list) do efficientRows[index] = tostring(entry.key) end
@@ -342,9 +343,9 @@ eq(StatusText() and StatusText():find("Alliance   |   Level 19 Warrior, melee, s
 	.. "Most efficient 2g 78s 50c", 1, true) ~= nil,
 	true, "the status line: for whom, and what it all costs")
 
-local capBox
+local fromBox, capBox -- the page's two level boxes, the last made: from, then the cap
 for _, frame in ipairs(Stub.frames) do
-	if frame.template == "InputBoxTemplate" then capBox = frame end
+	if frame.template == "InputBoxTemplate" then fromBox, capBox = capBox, frame end
 end
 capBox:SetText("10")
 capBox.scripts.OnTextChanged(capBox, true)
@@ -427,46 +428,59 @@ SlashCmdList.TRADEWINDS("consumables")
 local powerTabs = Stub.FindByTemplate("TabSystemTemplate", 3)
 eq(("%d %d %s %d"):format(TradewindsFrame.selectedTab, ns.char.tab, table.concat(powerTabs.tabLabels, ", "),
 	powerTabs.selectedTabID), "9 11 Gear, Consumables 2", "/tw consumables opens Power-up on its second page")
-eq(tostring(box.parent.shown) .. " " .. tostring(foodBox.parent.shown), "false true", "its lists in place of the gear")
+eq(tostring(box.parent.shown) .. " " .. tostring(statBox.parent.shown), "false true", "its lists in place of the gear")
 local function Rows(list)
 	local rows = {}
 	for index, entry in ipairs(list.provider.list) do rows[index] = tostring(entry.key) end
 	return table.concat(rows, " ")
 end
 local function AllRows()
-	return ("%s / %s / %s / %s"):format(Rows(foodBox), Rows(enhancementBox), Rows(elixirBox), Rows(potionBox))
+	return ("%s / %s"):format(Rows(statBox), Rows(valueBox))
 end
-eq(AllRows(), "826 / 827 828 / 813 / 812 810", "a list for each kind, the most power per gold first")
+-- Two lists, as the gear's. The best for each stat, the stats by a warrior's weight (weapon
+-- damage 7 / 2.5 = 2.8 a point, Strength 1, Agility 0.9, Stamina 0.8, armor 0.02), each
+-- one's the most of it first: the stone's damage; Strength 20, 10, 8 and 8 (the elixir
+-- before the Giant Potion at one price, by its id); Agility 10 and 5; Stamina 4 and 1; the
+-- kit's armor. The most efficient: by power per gold, as worked above.
+eq(AllRows(), "827 810 812 813 830 826 810 813 828 828 / 812 810 813 827 826 828",
+	"the best for each stat, and the most power per gold first")
 local headers = {}
 for _, frame in ipairs(Stub.frames) do
-	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == foodBox.parent then
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == statBox.parent then
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Food, Effect, Power, Per 1g, Price, Usual, Enhancement, Effect, Power, Per 1g, "
-	.. "Price, Usual, Elixir (30m+), Effect, Power, Per 1g, Price, Usual, Potion (<30m), Effect, Power, Per 1g, "
-	.. "Price, Usual", "each list's columns, its kind over the names")
+eq(table.concat(headers, ", "), "Stat, Best for each stat, Effect, Power, Per 1g, Price, Usual, Kind, Most efficient, "
+	.. "Effect, Power, Per 1g, Price, Usual", "each list's columns, its kind over the names")
 local function RowOf(list, index)
 	local cells = {}
 	for column, cell in ipairs(list.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(RowOf(elixirBox, 1), "Elixir of Might | +8 Strength, +4 Stamina | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
-	"a row: item, what it gives, power, power per gold, price, against its usual (green: cheaper)")
-eq(RowOf(potionBox, 1), "Minor Rage Potion | +10 Strength | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
+eq(RowOf(statBox, 1), "Weapon damage | Rough Stone | +2 Weapon damage | 6 | 1400 | 20c | " .. ns.Widgets.DASH,
+	"a row of the best: the stat, the item, what it gives, power, power per gold, price, no usual price")
+eq(RowOf(statBox, 7), "Agility | Rage Potion | +20 Strength, +5 Agility | 25 | 4900 | 50c | " .. ns.Widgets.DASH,
+	"an item under each stat it adds to: the Rage Potion under Agility too")
+eq(RowOf(valueBox, 3), "Elixir | Elixir of Might | +8 Strength, +4 Stamina | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
+	"a row of the most efficient: its kind first; against its usual (green: cheaper)")
+eq(RowOf(valueBox, 1), "Potion | Minor Rage Potion | +10 Strength | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
 	"per use for a potion; dearer than usual, red")
-elixirBox.rows[1].scripts.OnEnter(elixirBox.rows[1])
-eq(Stub.tooltip[#Stub.tooltip - 1] .. " / " .. Stub.tooltip[#Stub.tooltip], "Power 11: Strength 8: 8, Stamina 4: 3 / Lasts 1h",
-	"the tooltip: the power's sum, and how long it lasts")
-eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   All 0g 8s 10c", 1, true) ~= nil, true,
-	"the status line: for whom, and what it all costs, nothing worn counted")
+valueBox.rows[3].scripts.OnEnter(valueBox.rows[3])
+eq(Stub.tooltip[#Stub.tooltip - 1] .. " / " .. Stub.tooltip[#Stub.tooltip], "Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h",
+	"the tooltip: the power's sum, its kind and how long it lasts")
+-- Each list's cost, an item counted once: the best 20 + 50 + 10 + 30 + 30 + 200 + 500 = 840c,
+-- the most efficient 10 + 50 + 30 + 20 + 200 + 500 = 810c.
+eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   Best for each stat 0g 8s 40c   |   "
+	.. "Most efficient 0g 8s 10c", 1, true) ~= nil, true,
+	"the status line: for whom, and what each list costs, an item under two stats once")
 
--- The row at the top is both pages': the level, the search, the class and Options.
+-- The row at the top is both pages': the levels, the search, the class and Options.
 capBox:SetText("4")
 capBox.scripts.OnTextChanged(capBox, true)
-eq(AllRows(), " / 827 828 / 813 / 812", "the level here")
+-- At 4: the stone, the Minor Rage Potion, the elixir and the kit.
+eq(AllRows(), "827 812 813 813 828 828 / 812 813 827 828", "the level here")
 powerTabs:SetTab(1, true)
-eq(("%d %s %s"):format(ns.char.tab, tostring(box.parent.shown), tostring(foodBox.parent.shown)), "9 true false",
+eq(("%d %s %s"):format(ns.char.tab, tostring(box.parent.shown), tostring(statBox.parent.shown)), "9 true false",
 	"the first tab at the top goes back to the gear")
 local status4
 for _, frame in ipairs(Stub.frames) do
@@ -475,6 +489,28 @@ end
 eq(status4 ~= nil and #box.provider.list == 0, true, "the same level there: no gear at 4")
 capBox:SetText("")
 capBox.scripts.OnTextChanged(capBox, true)
+
+-- The box before it: the least level an item may need. Gear from 13: the vest (15), the
+-- gloves (14), the three swords (13) and the axe (17); the helm and mantle (7), the bracers
+-- (12) and the rings (10) go. Consumables from 5: the Rage Potion (12), the steak and the
+-- Giant Potion (5); the rest need 1 or 2.
+fromBox:SetText("13")
+fromBox.scripts.OnTextChanged(fromBox, true)
+eq(Rows(box), "800 814 821 820 822 804", "from 13: no gear a lower level could wear")
+fromBox:SetText("5")
+fromBox.scripts.OnTextChanged(fromBox, true)
+eq(ns.db.options.twink.from, 5, "a level typed in the first box is kept")
+powerTabs:SetTab(2, true)
+eq(AllRows(), "810 830 826 810 / 810 830 826", "from 5: nothing a lower level could use")
+local status5
+for _, frame in ipairs(Stub.frames) do
+	if frame.kind == "FontString" and frame.text and frame.text:find("Level 5-19 Warrior", 1, true) then status5 = true end
+end
+eq(status5, true, "and the status line says from where")
+fromBox:SetText("")
+fromBox.scripts.OnTextChanged(fromBox, true)
+eq(tostring(ns.db.options.twink.from) .. " " .. Rows(valueBox), "nil 812 810 813 827 826 828", "an empty box: any level again")
+powerTabs:SetTab(1, true)
 
 local searchBox, classMenu, optionsMenu
 for _, frame in ipairs(Stub.frames) do
@@ -488,15 +524,12 @@ searchBox:SetText("ring")
 searchBox.scripts.OnTextChanged(searchBox)
 eq(Rows(box), "806 807", "a search on the gear")
 powerTabs:SetTab(2, true)
-eq(AllRows(), " /  /  / ", "holds on the consumables: no ring there")
+eq(AllRows(), " / ", "holds on the consumables: no ring there")
 searchBox:SetText("potion")
 searchBox.scripts.OnTextChanged(searchBox)
-eq(AllRows(), " /  /  / 812 810", "and searches them")
-local nones = 0
-for _, frame in ipairs(Stub.frames) do
-	if frame.kind == "FontString" and frame.text == "None." and frame.shown ~= false then nones = nones + 1 end
-end
-eq(nones, 3, "a kind with none says so")
+-- The three potions of Strength, and the Rage Potion's Agility; the Giant Potion's Strength
+-- alone is the Minor Rage Potion's, which gives more for the gold.
+eq(AllRows(), "810 812 830 810 / 812 810", "and searches them")
 searchBox:SetText("")
 searchBox.scripts.OnTextChanged(searchBox)
 
@@ -506,15 +539,17 @@ local function Element(menu, text)
 	end
 end
 Element(classMenu:GenerateMenu(), "Mage").setSelected()
-eq(AllRows(), " / 828 / 829 813 / ", "a mage's consumables")
+-- Mana a 5 seconds 1, Stamina 0.8, armor 0.01: the Mageblood Potion; Stamina 4 and 1; the kit.
+eq(AllRows(), "829 813 828 828 / 829 813 828", "a mage's consumables")
 powerTabs:SetTab(1, true)
 eq(Rows(box), "806 805", "and a mage's gear")
 Element(classMenu:GenerateMenu(), "Warrior").setSelected()
 Element(classMenu:GenerateMenu(), "Any").setSelected()
 eq(Twink:Filter().role, "any", "any role, from the class menu")
 powerTabs:SetTab(2, true)
--- The Mageblood Potion at a healer's 9 for 40c: 2250 a gold, under the elixir's 3733.
-eq(Rows(elixirBox), "813 829", "the Mageblood Potion's mana counts for any role")
+-- Each at the role it suits best. The Mageblood Potion at a healer's 9 for 40c: 2250 a gold.
+-- The steak's Agility at 1.2: 12 / 0.02 x 0.25 = 150; the kit a tank's 8 x 0.05 + 1.2 = 1.6: 32.
+eq(Rows(valueBox), "812 810 813 829 827 826 828", "the Mageblood Potion's mana counts for any role")
 Element(classMenu:GenerateMenu(), "Melee, strength").setSelected()
 powerTabs:SetTab(1, true)
 
@@ -524,7 +559,8 @@ powerTabs:SetTab(2, true)
 local consumableOptions = optionsMenu:GenerateMenu()
 eq(Element(consumableOptions, "Only upgrades on what you wear") == nil, true, "which consumables have not")
 Element(consumableOptions, "Only the best of each").setSelected()
-eq(AllRows(), "826 / 827 828 / 813 / 812 810 830", "all of each kind: the Giant Potion too")
+eq(AllRows(), "827 810 812 813 830 826 810 813 828 828 / 812 810 813 830 827 826 828",
+	"all of them: the Giant Potion among the most efficient too")
 powerTabs:SetTab(1, true)
 -- The ten of before and the four swords; the best of them eight and three swords.
 eq(#box.provider.list, 14, "and every piece of gear")
@@ -534,32 +570,35 @@ local columns = {}
 for _, element in ipairs(Element(consumableOptions, "Columns").elements) do columns[#columns + 1] = element.text end
 eq(table.concat(columns, ", "), "Power, Per 1g, Price, Usual", "each page's own columns")
 
--- A sort or a column switched in one list is in all four.
+-- Each list sorts on its own; a column switched off in one is off in both.
 powerTabs:SetTab(2, true)
-local priceHeaders = {}
+local priceHeaders, statHeader = {}, nil
 for _, frame in ipairs(Stub.frames) do
-	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == foodBox.parent
-		and frame.column.key == "price" then
-		priceHeaders[#priceHeaders + 1] = frame
+	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == statBox.parent then
+		if frame.column.key == "price" then priceHeaders[#priceHeaders + 1] = frame end
+		if frame.column.label == "Stat" then statHeader = frame end
 	end
 end
 priceHeaders[1].scripts.OnClick(priceHeaders[1])
-eq(AllRows(), "826 / 828 827 / 813 / 810 812", "a click on the food's Price sorts every kind by price")
-priceHeaders[1].scripts.OnClick(priceHeaders[1])
-eq(AllRows(), "826 / 827 828 / 813 / 812 810", "and again, the other way")
+-- The dearest first, the kit (5s) down to the Minor Rage Potion (10c), by name at one price.
+eq(AllRows(), "828 828 826 810 810 813 813 830 827 812 / 812 810 813 827 826 828",
+	"a click on the best's Price sorts that list by price, not the other")
+statHeader.scripts.OnClick(statHeader)
+statHeader.scripts.OnClick(statHeader)
+eq(AllRows(), "827 810 812 813 830 826 810 813 828 828 / 812 810 813 827 826 828", "and by its stats again")
 Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 local hiddenPrices = 0
 for _, header in ipairs(priceHeaders) do
 	if header.shown == false then hiddenPrices = hiddenPrices + 1 end
 end
-eq(hiddenPrices, 4, "Price switched off in all four")
+eq(hiddenPrices, 2, "Price switched off in both")
 Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 
 powerTabs:SetTab(2, true)
 shopButton.scripts.OnClick(shopButton)
-eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Tasty Steak, Rough Stone, "
-	.. "Light Kit, Elixir of Might, Minor Rage Potion, Rage Potion",
-	"the Shopping list button takes the page's rows, a kind at a time, as they are sorted")
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Rough Stone, Rage Potion, "
+	.. "Minor Rage Potion, Elixir of Might, Giant Potion, Tasty Steak, Light Kit",
+	"the Shopping list button takes the page's rows, once each, as they are sorted")
 
 -- Power-up, asked for by name, opens on the page last open.
 TradewindsFrame:Hide()

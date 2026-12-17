@@ -5,6 +5,11 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Power-up › Consumables** is laid out as Gear is: **Best for each stat** on the left,
+  up to four a stat, and **Most efficient** on the right, the most power per gold first.
+  The four lists by kind are gone; the kind is a column now.
+- **Power-up** has a second level box, before the cap: the least level an item may need,
+  so 30 to 39 leaves out what a lower character would use. It holds on Gear too.
 - **Shopping**: buying several auctions of gear or other single items no longer waits for
   the house between clicks. The game asks a click for each auction, so the button now
   reads "Buyout 1 of 12" instead of "Buyout (12)", and the next is ready at once.
