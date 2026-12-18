@@ -83,7 +83,7 @@ local state = {
 -- Writs and Crates, and Power-up's two (Gear and Consumables), each two sharing one and
 -- chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
-	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES, TAB_SETTINGS, TAB_GATHERING = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES, TAB_SETTINGS, TAB_GATHERING, TAB_GAMBLE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 -- Pages that share a tab under the window: their labels at its top, where those stand, and
 -- the field of ns.char keeping the one last open. The tab opens on that one. Crafting's are
 -- each 72 wide, so each page's controls after them, from UI.CRAFT_CONTROLS_X, stand clear.
@@ -119,6 +119,7 @@ local TABS = {
 	{ "Gathering", TAB_GATHERING, "gatheringTab" },
 	{ "Writs & Crates", WRITS_GROUP, "writsTab" },
 	{ "Power-up", POWERUP_GROUP, "twinkTab" },
+	{ "Gamble", TAB_GAMBLE, "gambleTab" },
 	{ "Settings", TAB_SETTINGS },
 }
 -- page -> its tab under the window.
@@ -1302,6 +1303,7 @@ function UI:SelectTab(tab)
 	ns.Crates:SetShown(tab == TAB_CRATES, frame)
 	ns.Disenchant:SetShown(tab == TAB_DISENCHANT, frame)
 	ns.Gathering:SetShown(tab == TAB_GATHERING, frame)
+	ns.Gamble:SetShown(tab == TAB_GAMBLE, frame)
 	ns.Twink:SetShown(BUTTON_OF[tab] == POWERUP_GROUP.button, frame,
 		tab == TAB_CONSUMABLES and ns.Twink.CONSUMABLES or ns.Twink.GEAR)
 	UI:ShowSettingsPage(tab == TAB_SETTINGS)
@@ -1341,6 +1343,10 @@ function UI:Refresh(resetScroll)
 	elseif CurrentTab() == TAB_GATHERING then
 		awaitingItems = false
 		ns.Gathering:Refresh(resetScroll)
+		return
+	elseif CurrentTab() == TAB_GAMBLE then
+		awaitingItems = false
+		ns.Gamble:Refresh(resetScroll)
 		return
 	elseif CurrentTab() == TAB_TWINK or CurrentTab() == TAB_CONSUMABLES then
 		awaitingItems = ns.Twink:Refresh(resetScroll)
@@ -1483,6 +1489,10 @@ end
 
 function UI:OpenGathering()
 	OpenTab(TAB_GATHERING)
+end
+
+function UI:OpenGamble()
+	OpenTab(TAB_GAMBLE)
 end
 
 function UI:OpenTwink()

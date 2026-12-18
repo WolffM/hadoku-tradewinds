@@ -41,6 +41,7 @@ Writs.lua
 Crates.lua
 Disenchant.lua
 Gathering.lua
+Gamble.lua
 Twink.lua
 Consumables.lua
 Tooltip.lua

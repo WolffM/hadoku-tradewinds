@@ -150,8 +150,8 @@ for _, frame in ipairs(Stub.frames) do
 end
 local labels = {}
 for index, tab in ipairs(tabs) do labels[index] = tab:GetText() end
-eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Gathering, Writs & Crates, Power-up, Settings",
-	"ten tabs under the window, Writs and Crates sharing one")
+eq(table.concat(labels, ", "), "Holdings, History, Crafting, Blackwater, Speculation, Disenchant, Gathering, Writs & Crates, Power-up, Gamble, Settings",
+	"eleven tabs under the window, Writs and Crates sharing one")
 tabs[3].scripts.OnClick(tabs[3])
 eq(shared.shown, false, "another tab hides Writs and Crates' own tabs")
 tabs[8].scripts.OnClick(tabs[8])
@@ -199,7 +199,7 @@ eq(tostring(ns.db.options.leveling) .. " " .. tostring(crafting.tabShown[2]) .. 
 local panelSwitches = {}
 for option, check in pairs(switches) do panelSwitches[option] = check end
 SlashCmdList.TRADEWINDS("settings")
-eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab, "12 10", "/tw settings opens the Settings tab, the tenth")
+eq(ns.char.tab .. " " .. TradewindsFrame.selectedTab, "12 11", "/tw settings opens the Settings tab, the eleventh")
 local inWindow = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") and frame ~= panelSwitches[frame.option] then
@@ -213,7 +213,7 @@ end
 eq(table.concat(shownSwitches, " / "), "Show the Holdings tab true / Show the History tab true / Show the Crafting tab true / "
 	.. "Show the Blackwater tab true / Show the Speculation tab true / Show the Disenchant tab true / "
 	.. "Show the Gathering tab true / Show the Writs & Crates tab false / Show the Power-up tab true / "
-	.. "Profession leveling: the Advance page, and leveling apart in History true / "
+	.. "Show the Gamble tab false / Profession leveling: the Advance page, and leveling apart in History true / "
 	.. "Keep every way of trading in History's summary, even with none in two weeks false / Show a minimap button true"
 	.. " / Show what disenchanting gives in item tooltips false",
 	"each switch, ticked as the setting is")
@@ -228,11 +228,11 @@ inWindow[3]:SetChecked(false)
 inWindow[3].scripts.OnClick(inWindow[3])
 eq(tostring(tabs[3].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[4].points[1][2] == tabs[2]), "false 3 true",
 	"Crafting's tab goes, the window opens Holdings, and Blackwater's follows History")
-for index = 1, 9 do
+for index = 1, 10 do
 	inWindow[index]:SetChecked(false)
 	inWindow[index].scripts.OnClick(inWindow[index])
 end
-eq(tostring(tabs[10].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[10].points[1][2] == TradewindsFrame),
+eq(tostring(tabs[11].shown) .. " " .. ns.char.tab .. " " .. tostring(tabs[11].points[1][2] == TradewindsFrame),
 	"true 12 true", "with every other tab off, Settings is first and open")
 SlashCmdList.TRADEWINDS("bank")
 eq(tostring(ns.db.options.holdingsTab) .. " " .. ns.char.tab, "true 3", "/tw bank brings Holdings back")

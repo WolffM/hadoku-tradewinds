@@ -179,24 +179,29 @@ def cooldowns_of(cooldowns, spells):
 
 def extract(lua, database, item_ids, work_dir):
     """Runs att_extract.lua; returns one dict per place an item is found, the skill at which
-    each recipe is learned, by spell, and the quests items start."""
+    each recipe is learned, by spell, the quests items start, and the turn-ins that can be
+    made again ({"turnins": [...], "after": {quest: the quests it comes after}})."""
     ids_file = work_dir / "recipe_items.txt"
     ids_file.parent.mkdir(parents=True, exist_ok=True)
     ids_file.write_text("\n".join(str(item) for item in sorted(item_ids)), encoding="utf-8")
     script = Path(__file__).with_name("att_extract.lua")
     result = subprocess.run([lua, str(script), str(database), str(ids_file)],
                             check=True, capture_output=True, text=True)
-    found, learned, quests = [], {}, []
+    found, learned, quests, again = [], {}, [], {"turnins": [], "after": {}}
     for line in result.stdout.splitlines():
         entry = json.loads(line)
         if "quest" in entry:
             quests.append(entry)
+        elif "turnin" in entry:
+            again["turnins"].append(entry)
+        elif "after" in entry:
+            again["after"][entry["after"]] = entry["sourceQuests"]
         elif "spell" in entry:
             # Listed in several places, a recipe has one level; take the lowest if they differ.
             learned[entry["spell"]] = min(entry["learnedAt"], learned.get(entry["spell"], entry["learnedAt"]))
         else:
             found.append(entry)
-    return found, learned, quests
+    return found, learned, quests, again
 
 
 WRIT = "Craftsman's Writ: "
@@ -879,6 +884,109 @@ def map_overlays(art_of_map, overlays, tiles):
     return out
 
 
+# item_template.bonding of what can go on the auction house: none, on equip, on use.
+TRADEABLE = {0, 2, 3}
+# AllTheThings' r of a quest only one side may take, and classic-db's RequiredRaces.
+ATT_SIDE = {1: "H", 2: "A"}
+RACES_SIDE = {77: "A", 178: "H"}
+# AllTheThings' u of what was never in the game, or is gone from it.
+ATT_GONE = {1, 2}
+REPEATABLE = 1  # quest_template.SpecialFlags
+CHAIN_MOST = 12
+
+
+def box_rolls(entries, references, sellable, scale=1.0, depth=0):
+    """What opening a box rolls, from its loot table: [[[item, chance, units], ...], ...],
+    each roll giving one of its outcomes at most, the rolls apart from each other. An entry
+    of no group is a roll of its own; a group gives one of its members (a chance of 0 shares
+    what the set chances leave). A reference is read as the rolls of its table, each at the
+    reference's chance, as often as it is read (maxcount): what it gives together is taken
+    as apart. Only what `sellable` knows (items that can go on the auction house) is kept."""
+    groups = {}
+    for entry in entries:
+        groups.setdefault(entry[2], []).append(entry)
+    rolls = []
+    for group, members in groups.items():
+        set_chance = sum(chance for _, chance, _, _, _ in members if chance > 0)
+        unset = sum(1 for _, chance, _, _, _ in members if chance == 0)
+        outcomes = []
+        for item, chance, _, count, most in members:
+            if chance < 0:
+                continue
+            share = chance if chance > 0 else (max(0.0, 100 - set_chance) / unset if group else 100)
+            odds = scale * share / 100
+            if count < 0:
+                if depth < 3:
+                    rolls += box_rolls(references.get(-count, []), references, sellable, odds, depth + 1) * max(most, 1)
+            elif item in sellable and odds >= 0.0005:
+                outcomes.append([item, round(odds, 4), round((count + max(most, count)) / 2, 2)])
+        if group:
+            rolls += [outcomes] if outcomes else []
+        else:
+            rolls += [[outcome] for outcome in outcomes]
+    return rolls
+
+
+def gambles_of(dump, again):
+    """The turn-ins that are a gamble: a quest that can be done again, takes items the
+    auction house sells and gives a box of this and that. {
+      bets = {quest: {name, box, cost = [[item, count]], side (A or H when only one may),
+              npc (who takes it), at = [map, x, y] (percent across and down), level,
+              after = [quests to do first, the earliest first]}},
+      boxes = {box: its rolls (box_rolls), of what the auction house takes},
+      quests = {quest: title} of the quests named in after }.
+    Which turn-ins Forever has, what they take, where and after which quests is
+    AllTheThings' (again: extract's fourth); what a box holds and how often is classic-db's
+    item_loot_template, and the titles are its quest_template's. A turn-in asking for
+    anything bound, or whose box holds nothing that can be sold, is left out; of several
+    alike (the same cost, box and side) the first is kept."""
+    bonding = {int(r["entry"]): int(r["bonding"]) for r in sql_rows(dump, "item_template")}
+    sellable = {item for item, bound in bonding.items() if bound in TRADEABLE}
+    quests = {int(r["entry"]): r for r in sql_rows(dump, "quest_template")}
+    loot = loot_tables(dump, "item_loot_template")
+    references = loot_tables(dump, "reference_loot_template")
+    after = {int(quest): sources for quest, sources in again["after"].items()}
+
+    def chain(quest):
+        before = []
+        while after.get(quest) and len(before) < CHAIN_MOST and after[quest][0] not in before:
+            quest = after[quest][0]
+            before.insert(0, quest)
+        return before
+
+    bets, boxes, seen = {}, {}, set()
+    for turnin in sorted(again["turnins"], key=lambda t: t["turnin"]):
+        quest, classic = turnin["turnin"], quests.get(turnin["turnin"])
+        if turnin.get("u") in ATT_GONE or (classic and not int(classic["SpecialFlags"]) & REPEATABLE):
+            continue
+        # Gold or a currency among what it takes is no item to buy: left out with the turn-in.
+        cost = [[part[1], part[2]] for part in turnin["cost"] if part[0] == "i" and len(part) == 3]
+        if len(cost) != len(turnin["cost"]):
+            continue
+        given = list(turnin.get("rewards") or [])
+        if classic:
+            asked = [[int(classic[f"ReqItemId{n}"]), int(classic[f"ReqItemCount{n}"])] for n in range(1, 5)]
+            cost = [pair for pair in asked if pair[0]] or cost
+            given += [int(classic[f"RewItemId{n}"]) for n in range(1, 5)]
+        box = next((item for item in given if item in loot), None)
+        if not box or not cost or any(item not in sellable for item, _ in cost):
+            continue
+        rolls = boxes.get(box) or box_rolls(loot[box], references, sellable)
+        side = ATT_SIDE.get(turnin.get("r")) or (classic and RACES_SIDE.get(int(classic["RequiredRaces"]))) or None
+        alike = (tuple(map(tuple, cost)), box, side)
+        if not rolls or alike in seen:
+            continue
+        seen.add(alike)
+        boxes[box] = rolls
+        bet = {"name": classic["Title"] if classic else None, "box": box, "cost": cost, "side": side,
+               "npc": (turnin.get("qgs") or [None])[0], "at": turnin.get("at"), "level": turnin.get("lvl"),
+               "after": chain(quest) or None}
+        bets[quest] = {key: value for key, value in bet.items() if value is not None}
+    named = {before for bet in bets.values() for before in bet.get("after", [])}
+    return {"bets": bets, "boxes": boxes,
+            "quests": {quest: quests[quest]["Title"] for quest in sorted(named) if quest in quests}}
+
+
 # Forever's hotfix of 2026-12-17: "The average number of herbs harvested per node has been
 # increased by 100%", but for "scarce resources or special resources that are specific to a
 # zone or quest", and the high-level herbs "have a 1-3% chance to also contain 1 bonus Black
@@ -1140,7 +1248,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
 
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
            no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None,
-           gathering=None, conversions=None):
+           gathering=None, conversions=None, gambles=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -1202,6 +1310,18 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += [f"  {lua_key(name)}={lua_value(node)}," for name, node in (gathering.get("nodes") or {}).items()]
     out += ["},", "places = {"]
     out += [f"  {lua_key(zone)}={lua_value(place)}," for zone, place in (gathering.get("places") or {}).items()]
+    out += ["},", "},", "-- Turn-ins that are a gamble: a quest done again and again for a box. bets by quest (what it",
+            "-- takes: { item, count }; its box; side; who takes it, at = { map, x, y }; after: the quests",
+            "-- before it), which Forever has by AllTheThings; boxes by item: its rolls, each a list of",
+            "-- { item, chance, units } of which it gives one at most, from the same classic-db, only what",
+            "-- the auction house takes; quests: the titles of those named in after.",
+            "gambles = {", "bets = {"]
+    gambles = gambles or {}
+    out += [f"  [{quest}]={lua_value(bet)}," for quest, bet in sorted((gambles.get("bets") or {}).items())]
+    out += ["},", "boxes = {"]
+    out += [f"  [{box}]={lua_value(rolls)}," for box, rolls in sorted((gambles.get("boxes") or {}).items())]
+    out += ["},", "quests = {"]
+    out += [f"  [{quest}]={lua_value(title)}," for quest, title in sorted((gambles.get("quests") or {}).items())]
     out += ["},", "},", "-- Gear the game's flags say cannot be disenchanted.", "noDisenchant = {"]
     ids = list(no_disenchant or [])
     out += ["  " + ",".join(f"[{item}]=true" for item in ids[i:i + 10]) + "," for i in range(0, len(ids), 10)]
@@ -1232,7 +1352,7 @@ def main():
 
     database, commit = fetch_database(cache_dir)
     names, builds = fetch_names(cache_dir)
-    found, learned, quests = extract(args.lua, database, item_ids, cache_dir / "att")
+    found, learned, quests, again = extract(args.lua, database, item_ids, cache_dir / "att")
     items = sources_by_item(found, names)
     # Umbral Market has the level of every recipe an item teaches; only the trainer's are missing.
     trainer_spells = {recipe["spell"] for recipe in recipes if not recipe.get("taught_by")}
@@ -1288,10 +1408,11 @@ def main():
                               wago_table(cache_dir, "WorldMapOverlay", builds["forever"]),
                               wago_table(cache_dir, "WorldMapOverlayTile", builds["forever"])),
                              wago_table(cache_dir, "Achievement", builds["forever"]))
+    gambles = gambles_of(dump, again)
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
                                       no_disenchant, starters, tools, consumables, found, found_commit, gathering,
-                                      conversions))
+                                      conversions, gambles))
 
     kinds = {}
     for sources in items.values():
@@ -1306,7 +1427,8 @@ def main():
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted, "
           f"{len(consumables)} consumables' effects, where {len(found)} of {len(reagents)} reagents are found, "
-          f"{len(gathering['nodes'])} kinds of node in {len(gathering['places'])} zones "
+          f"{len(gathering['nodes'])} kinds of node in {len(gathering['places'])} zones, "
+          f"{len(gambles['bets'])} turn-ins for {len(gambles['boxes'])} boxes "
           f"-> {args.out}")
     return 0
 

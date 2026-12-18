@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- A new tab, **Gamble** (`/tw gamble`): turn-ins you can make again and again for a box of
+  this and that, such as Morrowgrain in Darnassus. Each shows what it takes at auction
+  against what the box holds on average, the chance a box pays for itself, its dearest
+  find, where to hand it in and the quest to do first. The boxes are as classic had them.
 - **Gathering** counts herbs as the December 17 hotfix left them: twice the herbs a node,
   and a Black Lotus 2% of the time from high-level herbs. Herbs your loops gathered before
   it price a node as it gives now. Loops now also price Arthas' Tears and Khadgar's Whisker

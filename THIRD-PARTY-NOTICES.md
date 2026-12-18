@@ -61,10 +61,11 @@ The names in `tools/recipe_sources.lua` come from the game client's own tables
 (`UiMap`, `Map`, `Faction`, `CurrencyTypes`, `JournalInstance`) as published by
 [wago.tools](https://wago.tools).
 
-## cmangos classic-db: the level a reagent is found at, and where to gather
+## cmangos classic-db: the level a reagent is found at, where to gather, and what a box holds
 
-The `found` table of `tools/recipe_sources.lua`, one level band per reagent, and
-its `gathering` table are derived by `tools/build_sources.py` from [cmangos classic-db](https://github.com/cmangos/classic-db),
+The `found` table of `tools/recipe_sources.lua`, one level band per reagent,
+its `gathering` table and its `gambles` table (what each of a few quest rewards'
+boxes holds and how often, and those quests' titles) are derived by `tools/build_sources.py` from [cmangos classic-db](https://github.com/cmangos/classic-db),
 the classic world database of the CMaNGOS project: its creatures' levels,
 spawns and loot, its gathering nodes, its pools and its fishing. Only sums are
 kept: the band, a node kind's expected loot and respawn, the nodes up at once in

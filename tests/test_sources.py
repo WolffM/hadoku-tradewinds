@@ -29,7 +29,7 @@ class Sources(unittest.TestCase):
         lua = build_sources.find_lua()
         assert lua, "no Lua 5.1: tests/run_tests.sh builds one"
         with tempfile.TemporaryDirectory() as work:
-            found, cls.learned, cls.quests = build_sources.extract(lua, ROOT / "tests" / "fixture" / "att", WANTED, Path(work))
+            found, cls.learned, cls.quests, cls.again = build_sources.extract(lua, ROOT / "tests" / "fixture" / "att", WANTED, Path(work))
         cls.items = build_sources.sources_by_item(found, NAMES)
 
     def test_forever_doubles_a_nodes_herb_and_adds_a_lotus(self):
@@ -49,6 +49,53 @@ class Sources(unittest.TestCase):
             "Black Lotus": {"kind": "herb", "skill": 300, "loot": [[13468, 1.02]], "respawn": 3600},
             "Serpentbloom": {"kind": "herb", "skill": 0, "loot": [[5339, 1.0]]},
             "Copper Vein": {"kind": "ore", "skill": 1, "loot": [[2770, 6.0]]},
+        })
+
+    def test_turn_ins_that_can_be_made_again(self):
+        # The fixture has three: Morrowgrain to Darnassus (3803), one that also takes gold (900)
+        # and one gone from the game (901). 3785, done once, is no turn-in to make again, but it
+        # and 3803 each come after a quest.
+        turnins = {entry["turnin"]: entry for entry in self.again["turnins"]}
+        self.assertEqual(sorted(turnins), [900, 901, 3803])
+        self.assertEqual(turnins[3803], {
+            "turnin": 3803, "cost": [["i", 11040, 10]], "qgs": [4217], "r": 2, "lvl": 47,
+            "at": [1433, 35.2, 8], "rewards": [11887]})
+        self.assertEqual(self.again["after"], {3803: [3785], 3785: [3781]})
+
+    def test_gambles_are_turn_ins_for_a_box_of_what_the_auction_house_takes(self):
+        # item_template: Morrowgrain (11040), the cache (11887), a Juice and an Elixir none bind,
+        # a Trinket bound when picked up (1), a quest's Pebble (4). The cache's loot: Juice 71.6%
+        # of the time, 1 to 10 of it (5.5); the Trinket and the Pebble, which the auction house
+        # does not take; and of group 1 an Elixir at 25% or, sharing the 75% left, the reference
+        # 500 read twice: there a Juice at 40%, so 0.75 x 0.4 = 0.3 each time.
+        # quest_template: 3803 can be made again (SpecialFlags 1) and asks 10 Morrowgrain; 3785
+        # and 3781 give the titles of the chain.
+        def table(name, columns, rows):
+            return ("CREATE TABLE `%s` (\n%s\n) ENGINE;\nINSERT INTO `%s` VALUES %s;\n"
+                    % (name, ",\n".join("  `%s` int" % column for column in columns), name,
+                       ",".join("(%s)" % ",".join(repr(value) if isinstance(value, str) else str(value) for value in row)
+                                for row in rows)))
+        quest_columns = (["entry", "SpecialFlags", "RequiredRaces", "Title"]
+                         + [f"ReqItemId{n}" for n in range(1, 5)] + [f"ReqItemCount{n}" for n in range(1, 5)]
+                         + [f"RewItemId{n}" for n in range(1, 5)])
+        loot_columns = ["entry", "item", "ChanceOrQuestChance", "groupid", "mincountOrRef", "maxcount", "condition_id"]
+        dump = (
+            table("item_template", ["entry", "bonding"],
+                  [(11040, 0), (11887, 1), (1645, 0), (9155, 0), (30, 1), (31, 4)])
+            + table("quest_template", quest_columns, [
+                (3803, 1, 77, "Morrowgrain to Darnassus", 11040, 0, 0, 0, 10, 0, 0, 0, 11887, 0, 0, 0),
+                (3785, 0, 77, "Morrowgrain Research", 11040, 0, 0, 0, 10, 0, 0, 0, 11887, 0, 0, 0),
+                (3781, 0, 77, "Morrowgrain Research", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)])
+            + table("item_loot_template", loot_columns, [
+                (11887, 1645, 71.6, 0, 1, 10, 0), (11887, 30, 50, 0, 1, 1, 0), (11887, 31, 50, 0, 1, 1, 0),
+                (11887, 9155, 25, 1, 1, 1, 0), (11887, 0, 0, 1, -500, 2, 0)])
+            + table("reference_loot_template", loot_columns, [(500, 1645, 40, 0, 1, 1, 0)]))
+        gambles = build_sources.gambles_of(dump, self.again)
+        self.assertEqual(gambles, {
+            "bets": {3803: {"name": "Morrowgrain to Darnassus", "box": 11887, "cost": [[11040, 10]], "side": "A",
+                            "npc": 4217, "at": [1433, 35.2, 8], "level": 47, "after": [3781, 3785]}},
+            "boxes": {11887: [[[1645, 0.716, 5.5]], [[1645, 0.3, 1.0]], [[1645, 0.3, 1.0]], [[9155, 0.25, 1.0]]]},
+            "quests": {3781: "Morrowgrain Research", 3785: "Morrowgrain Research"},
         })
 
     def test_a_quoted_sql_value_drops_its_escapes(self):

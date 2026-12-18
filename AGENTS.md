@@ -394,6 +394,17 @@ agent needs that those do not say.
   does (a loop's catch is booked to its water by that name), are unseen. Row icons are the zone's "Explore" achievement's, which Forever's table has.
   All of it checked against the client's interface code and the stub only. The user
   chose (2026-12-14) that loops run only when started by hand.
+- **The Gamble tab's turn-ins are AllTheThings', its boxes classic-db's, unseen in Forever**
+  (`gambles_of` in `build_sources.py`, `Gamble.lua`). The user asked for it on 2026-12-18:
+  the goods handed in must be buyable at auction and only finds sellable there count, with
+  the quests before a turn-in noted. So a turn-in asking for anything bound is left out
+  (classic-db's `bonding`), a find counts at its cheapest listing after the cut, else its
+  usual price, else nothing, and `after` is AllTheThings' `sourceQuests` followed back. Nine
+  turn-ins pass; Cuergo's Gold, the egg quests and the slime samples take bound items. On that
+  day's prices every listed one lost: ten Morrowgrain cost 2.48g for a cache of 1.06g, a win 2%
+  of the time. Win (`Gamble.Win`) takes a box's rolls as apart from each other, which a
+  reference's are not always. Gear among the finds is priced as listed, though it seldom
+  sells. `recipe_sources.lua`'s `gambles` was put in by hand as `render` writes it, not rebuilt.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
@@ -412,7 +423,7 @@ Expected values in `tests/test_addon.lua`, `tests/test_transfer.lua`,
 `tests/test_writs.lua`, `tests/test_crates.lua`, `tests/test_disenchant.lua`,
 `tests/test_disenchanted.lua`, `tests/test_stocked.lua`, `tests/test_vendored.lua`, `tests/test_twink.lua`,
 `tests/test_auction.lua`, `tests/test_minimap.lua`, `tests/test_advance.lua`,
-`tests/test_leveling.lua`, `tests/test_gathering.lua` and `tests/test_tools.lua` are
+`tests/test_leveling.lua`, `tests/test_gathering.lua`, `tests/test_gamble.lua` and `tests/test_tools.lua` are
 worked by hand from `tests/fixture/`; a comment beside each says how. When a
 number changes on purpose, redo the sum in the comment, not just the value.
 

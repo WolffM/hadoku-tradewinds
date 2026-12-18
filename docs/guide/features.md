@@ -10,9 +10,9 @@ also in the minimap's list of addons, which opens it the same way, button or
 not. Eight tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
 **Speculation**, **Disenchant**, **Gathering** (`/tw gather`) and, last, **Settings** (`/tw settings`), which
-shows that Options page's text and switches in the window. Two more, **Writs & Crates** and **Power-up**,
+shows that Options page's text and switches in the window. Three more, **Writs & Crates**, **Power-up** and **Gamble**,
 are off until ticked on that Options page, or until asked for by name (`/tw writs`,
-`/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`), which ticks it. Every
+`/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`, `/tw gamble`), which ticks it. Every
 tab but Settings has a switch there: one switched off goes from under the window
 until ticked again or asked for by name (`/tw bank`, `/tw history`, a profession's
 name), and the window opens on Crafting, or the first tab left, in its place. Writs and
@@ -991,6 +991,41 @@ richest herbs are the ones others are after too. The ground knows slopes and
 water but no bridge, building or tunnel, so a way over one is not found. Whether the
 spells, loot and map position it reads in the game work as the client's code
 says is not yet seen.
+
+## Gamble
+
+The **Gamble** tab, or `/tw gamble`, lists turn-ins that are a bet: a quest you can do
+again and again that takes goods the auction house sells and gives a box of this and
+that, such as ten Morrowgrain in Darnassus or Thunder Bluff for a Cenarion Circle Cache.
+It is priced in your faction's auction house, and lists only what your side may hand in.
+
+| Column  | What it says                                                                 |
+| ------- | ---------------------------------------------------------------------------- |
+| Turn-in | The quest                                                                    |
+| Takes   | What one turn-in takes; red when fewer are listed than it takes              |
+| Cost    | That, at market value                                                        |
+| Pays    | An average box: each find's chance times its cheapest listing after the cut  |
+| Profit  | Pays less Cost                                                               |
+| Win     | The chance one box is worth its cost or more                                 |
+| Jackpot | The box's dearest find, and what it fetches                                  |
+| Where   | The zone it is handed in                                                     |
+| After   | The quest to do first; green once this character has done it                 |
+
+Only what the auction house takes counts. A turn-in asking for anything that binds is
+not listed, and of a box's finds only those that can be sold at auction are worth
+anything: one nobody lists counts at its usual price, and one with neither counts for
+nothing. The row's tooltip gives what the turn-in takes and how many are listed, who
+takes it and where, every quest of the chain before it with those done marked, and the
+box's twelve dearest finds with their chances. Click a row for the game's waypoint on
+who takes it; right-click puts what it takes on the shopping list. **Options** shows the
+turn-ins whose goods nobody lists now.
+
+What it does not do: which turn-ins Forever has, what they take and the quests before
+them are AllTheThings'; what a box holds and how often is the classic world's, from
+cmangos' classic-db, and Forever may have changed either. Forever's own boxes are not
+in it. A find is priced at its cheapest listing, which for gear that seldom sells is
+more than it is likely to fetch soon. Win counts each find at whole 200ths of the cost,
+rounded down, so it reads a little low. Nothing of it is yet seen in the game.
 
 ## Power-up
 

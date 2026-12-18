@@ -188,6 +188,30 @@ local function Walk(node, chain, category)
 			io.write(Encode({ quest = node.id, starters = node.qss, cost = node.cost, crs = node.crs,
 				lvl = node.lvl, map = Describe(node).map }), "\n")
 		end
+		if node.kind == "Quest" then
+			-- The quests a quest comes after, for the chain before a turn-in.
+			if type(node.sourceQuests) == "table" then
+				io.write(Encode({ after = node.id, sourceQuests = node.sourceQuests }), "\n")
+			end
+			-- A turn-in that can be made again: what it takes (cost), who takes it (qgs) and
+			-- where, which side may (r: 1 the Horde, 2 the Alliance), and the items it gives.
+			if node.repeatable and type(node.cost) == "table" then
+				local at
+				local map = Describe(node).map
+				local spots = map and node.coords[map]
+				if type(spots) == "table" and type(spots[1]) == "table" then
+					at = { map, spots[1][1], spots[1][2] }
+				end
+				local rewards = {}
+				for _, child in ipairs(node.g or {}) do
+					if type(child) == "table" and child.kind == "Item" and type(child.id) == "number" then
+						rewards[#rewards + 1] = child.id
+					end
+				end
+				io.write(Encode({ turnin = node.id, cost = node.cost, qgs = node.qgs, r = node.r, lvl = node.lvl,
+					u = node.u, at = at, rewards = rewards }), "\n")
+			end
+		end
 		local item = node.itemID or (node.kind == "Item" and node.id)
 		if item and wanted[item] then
 			io.write(Encode({ item = item, category = category, chain = here }), "\n")

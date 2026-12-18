@@ -39,6 +39,7 @@ local OPTION_DEFAULTS = {
 	gatheringTab = true,
 	writsTab = false,       -- the Writs & Crates tab, switched on under Options > AddOns or by /tw writs
 	twinkTab = false,       -- the Power-up tab, likewise, or by /tw gear, /tw consumables or /tw powerup
+	gambleTab = false,      -- the Gamble tab, likewise, or by /tw gamble
 	leveling = true,        -- the Advance page, and leveling apart in History; off under Options > AddOns
 	minimapButton = true,   -- a button on the minimap's edge, switched off likewise, or by /tw minimap
 	allWays = false,        -- History's summary keeps a way of trading's row with nothing of it in two weeks
@@ -74,6 +75,11 @@ local WRITS_DEFAULTS = {
 -- The Crates tab's own; with no tier, every tier shows.
 local CRATES_DEFAULTS = {
 	listed = false,     -- only crates on the auction house now
+}
+
+-- The Gamble tab's own.
+local GAMBLE_DEFAULTS = {
+	listed = true,      -- only bets whose goods the auction house lists now
 }
 
 -- The Disenchant tab's own.
@@ -492,6 +498,9 @@ local function InitSavedVariables()
 	-- The Crates tab: what to leave out, and its hidden columns.
 	db.options.crates = FillDefaults(db.options.crates or {}, CRATES_DEFAULTS)
 	db.options.hiddenCratesColumns = db.options.hiddenCratesColumns or {}
+	-- The Gamble tab: what to leave out, and its hidden columns.
+	db.options.gamble = FillDefaults(db.options.gamble or {}, GAMBLE_DEFAULTS)
+	db.options.hiddenGambleColumns = db.options.hiddenGambleColumns or {}
 	-- The Disenchant tab: where from, what to leave out, and its hidden columns.
 	db.options.disenchant = FillDefaults(db.options.disenchant or {}, DISENCHANT_DEFAULTS)
 	db.options.hiddenDisenchantColumns = db.options.hiddenDisenchantColumns or {}
@@ -652,6 +661,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "advance" or wanted == "level" then
 		ns.UI:OpenAdvance()
+		return
+	end
+	if wanted == "gamble" or wanted == "gambling" or wanted == "boxes" then
+		ns.UI:OpenGamble()
 		return
 	end
 	if wanted == "gather" or wanted == "gathering" then
