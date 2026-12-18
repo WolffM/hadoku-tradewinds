@@ -32,6 +32,31 @@ class Sources(unittest.TestCase):
             found, cls.learned, cls.quests = build_sources.extract(lua, ROOT / "tests" / "fixture" / "att", WANTED, Path(work))
         cls.items = build_sources.sources_by_item(found, NAMES)
 
+    def test_forever_doubles_a_nodes_herb_and_adds_a_lotus(self):
+        # Briarthorn: 2 of its own herb -> 4, its Swiftthistle as it was. Dreamfoil: 4, and a
+        # Black Lotus 2% of the time. A Black Lotus: its one flower, and the 2%. Ore: untouched.
+        nodes = {
+            "Briarthorn": {"kind": "herb", "skill": 70, "loot": [[2450, 2.0], [2452, 0.8]]},
+            "Dreamfoil": {"kind": "herb", "skill": 270, "loot": [[13463, 2.0]]},
+            "Black Lotus": {"kind": "herb", "skill": 300, "loot": [[13468, 1.0]], "respawn": 3600},
+            "Serpentbloom": {"kind": "herb", "skill": 0, "loot": [[5339, 1.0]]},
+            "Copper Vein": {"kind": "ore", "skill": 1, "loot": [[2770, 6.0]]},
+        }
+        build_sources.forever_herbs(nodes)
+        self.assertEqual(nodes, {
+            "Briarthorn": {"kind": "herb", "skill": 70, "loot": [[2450, 4.0], [2452, 0.8]], "doubled": 2450},
+            "Dreamfoil": {"kind": "herb", "skill": 270, "loot": [[13463, 4.0], [13468, 0.02]], "doubled": 13463},
+            "Black Lotus": {"kind": "herb", "skill": 300, "loot": [[13468, 1.02]], "respawn": 3600},
+            "Serpentbloom": {"kind": "herb", "skill": 0, "loot": [[5339, 1.0]]},
+            "Copper Vein": {"kind": "ore", "skill": 1, "loot": [[2770, 6.0]]},
+        })
+
+    def test_a_quoted_sql_value_drops_its_escapes(self):
+        dump = ("CREATE TABLE `gameobject_template` (\n  `entry` int,\n  `name` varchar(100)\n) ENGINE;\n"
+                "INSERT INTO `gameobject_template` VALUES (142141,'Arthas\\' Tears'),(1,'a\\\\b');\n")
+        self.assertEqual([row["name"] for row in build_sources.sql_rows(dump, "gameobject_template")],
+                         ["Arthas' Tears", "a\\b"])
+
     def test_only_wanted_items_with_a_source_are_kept(self):
         # 999999 is not wanted, 123456 is not in the database, 7000 was removed from the game.
         self.assertEqual(set(self.items), {250386, 5000, 13494, 728, 14639, 14640, 2406})

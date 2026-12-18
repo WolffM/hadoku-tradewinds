@@ -75,6 +75,11 @@ local SAME_VISIT_SECONDS, SAME_VISIT_NEAR = 60, 0.003
 -- A loot opens this soon after the cast that gathers it.
 local CAST_TO_LOOT = 15
 
+-- Forever doubled the herbs of a node on 2026-12-17 (its hotfix notes, posted 01:04 UTC the
+-- 18th; the Alliance house's herbs began to fall that hour). Sources.lua's nodes are as they
+-- give now, each naming the herb that doubled: a visit before this counts that herb twice.
+local HERBS_DOUBLED = 1797555600
+
 -- Forever's Legacy perks, in the professions tree: their trait nodes, and what a rank adds.
 local LEGACY_PROFESSIONS_TREE = 1187
 local BOUNTIFUL_HARVEST, LUREMASTER = 110291, 110293
@@ -277,7 +282,8 @@ local function WaterOf(zone, name)
 end
 
 -- What loops saw: by node name (fishing: by zone, or zone:area in a water of its own), visits and units of each item, for a
--- node priced by what it gave; and by zone and kind, the time spent and what it gave, for
+-- node priced by what it gave (a herb gathered before Forever doubled it counted as it gives
+-- now); and by zone and kind, the time spent and what it gave, as it was, for
 -- the Yours column. A loop's time goes to the places of its visits, by how many each had.
 local seenStamp, seen
 local function Seen()
@@ -302,8 +308,9 @@ local function Seen()
 				local node = book[key] or { visits = 0, loot = {} }
 				book[key] = node
 				node.visits = node.visits + 1
+				local doubled = visit.t < HERBS_DOUBLED and NODES[key] and NODES[key].doubled
 				for item, units in pairs(visit.loot) do
-					node.loot[item] = (node.loot[item] or 0) + units
+					node.loot[item] = (node.loot[item] or 0) + units * (item == doubled and 2 or 1)
 				end
 			end
 			if visit.zone then

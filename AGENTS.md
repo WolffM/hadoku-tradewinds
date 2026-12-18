@@ -346,7 +346,16 @@ agent needs that those do not say.
   Kalimdor's veins are mostly unpooled, so all count up; Black Lotus too, at an hour's respawn.
   Forever's own zones (Riverglades, Hyjal, Zephras Isle) are missing. Scarce materials and seeds
   are counted only from loops (a node seen 10 times is priced by what it gave); their base chance
-  is published nowhere, and Bountiful Harvest raises that chance, not a node's yield. Luremaster
+  is published nowhere, and Bountiful Harvest raises that chance, not a node's yield. Herb nodes
+  are Forever's since its hotfix of 2026-12-17 (`forever_herbs` in `build_sources.py`): twice the
+  node's own herb, and a Black Lotus 2% of the time (the notes say 1-3%) from the seven high-level
+  herbs classic has. Left as they were, the notes not saying: a node's other loot, a Black Lotus's
+  own flower, Serpentbloom. A loop's herb visit before the change (`HERBS_DOUBLED`) counts the
+  node's `doubled` herb twice when pricing the node. The yields are the notes', not yet measured
+  by a loop. Black Lotus has no Scarce label (`ItemNameDescriptionID`, which Rosecap has), so
+  Bountiful Harvest should not raise the bonus; no source says, and the perk's spell is a dummy
+  aura the server reads. `recipe_sources.lua` was patched by hand for this, not rebuilt: a rebuild
+  needs client build 71542's terrain. Luremaster
   (trait node 110293, Legacy tree 1187, read by `C_Traits`) adds 25% a rank of a cast's catch. A
   loop ties a loot to the gathering cast sent (`UNIT_SPELLCAST_SENT`, spells known by the game's
   names of 2366, 2575, 8613, 7620) within 15 seconds, or to `IsFishingLoot`: the client has no

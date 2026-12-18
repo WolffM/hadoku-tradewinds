@@ -620,6 +620,7 @@ def fetch_classic_db(cache_dir):
 
 
 SQL_VALUE = re.compile(r"'((?:[^'\\]|\\.)*)'|([^,]+)")
+SQL_ESCAPE = re.compile(r"\\(.)")
 SQL_TUPLE = re.compile(r"\(((?:'(?:[^'\\]|\\.)*'|[^()'])*)\)")
 
 
@@ -632,7 +633,9 @@ def sql_rows(dump, table):
     columns = re.findall(r"^\s*`(\w+)`", body.group(1), re.M)
     for insert in re.finditer(r"INSERT INTO `%s` VALUES (.*?);\n" % table, dump, re.S):
         for row in SQL_TUPLE.finditer(insert.group(1)):
-            values = [quoted if quoted or bare is None else bare.strip() for quoted, bare in SQL_VALUE.findall(row.group(1))]
+            # A quoted value drops its escapes: "Arthas\\' Tears" is the node the game names Arthas' Tears.
+            values = [SQL_ESCAPE.sub(r"\1", quoted) if quoted or bare is None else bare.strip()
+                      for quoted, bare in SQL_VALUE.findall(row.group(1))]
             yield dict(zip(columns, values))
 
 
@@ -876,9 +879,39 @@ def map_overlays(art_of_map, overlays, tiles):
     return out
 
 
+# Forever's hotfix of 2026-12-17: "The average number of herbs harvested per node has been
+# increased by 100%", but for "scarce resources or special resources that are specific to a
+# zone or quest", and the high-level herbs "have a 1-3% chance to also contain 1 bonus Black
+# Lotus": 2% here, the middle. Whether a Black Lotus's own flower doubles the notes do not
+# say, so it does not; Serpentbloom is a quest's. Demonsage and Marefoil are not in classic's world.
+HERB_YIELD = 2
+BLACK_LOTUS, BONUS_LOTUS = 13468, 0.02
+UNDOUBLED_HERBS = {"Black Lotus", "Serpentbloom"}
+LOTUS_HERBS = {"Gromsblood", "Golden Sansam", "Dreamfoil", "Mountain Silversage", "Plaguebloom", "Icecap", "Black Lotus"}
+
+
+def forever_herbs(nodes):
+    """Puts Forever's herb yields over the classic world's, in place: a herb node gives twice
+    its own herb (the item it gives most of; what else it holds, a Swiftthistle, is as it
+    was), named in `doubled` so what was gathered before the change can be counted as now,
+    and a high-level one a Black Lotus now and then."""
+    for name, node in nodes.items():
+        if node["kind"] != "herb":
+            continue
+        loot = {item: units for item, units in node["loot"]}
+        if name not in UNDOUBLED_HERBS:
+            herb = node["loot"][0][0]
+            loot[herb] *= HERB_YIELD
+            node["doubled"] = herb
+        if name in LOTUS_HERBS:
+            loot[BLACK_LOTUS] = loot.get(BLACK_LOTUS, 0) + BONUS_LOTUS
+        node["loot"] = [[item, round(units, 4)] for item, units in sorted(loot.items(), key=lambda kv: -kv[1])]
+
+
 def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, achievements=()):
     """Where herbs, ore, fish and skins are, from the classic world database: {
-      nodes = {name: {kind, skill, loot = [[item, units a visit]], respawn (seconds, when not 300)}},
+      nodes = {name: {kind, skill, loot = [[item, units a visit]], respawn (seconds, when not 300),
+               doubled (the herb Forever doubled, forever_herbs)}},
       places = {ui map: {size = [w, h], herb|ore = {node name: "x,y,n;..."},
                 fish = {skill, loot}, skin = [[skill, spawns, loot]], levels = [low, high],
                 caves = {herb|ore: nodes up under the ground, a hundredfold},
@@ -1101,6 +1134,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
             place["icon"] = icon
         if zone in overlays:
             place["overlays"] = overlays[zone]
+    forever_herbs(nodes)
     return {"nodes": dict(sorted(nodes.items())), "places": dict(sorted(places.items()))}
 
 

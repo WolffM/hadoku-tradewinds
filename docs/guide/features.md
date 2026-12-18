@@ -975,6 +975,14 @@ the bottom line, its Scarce materials counted only by what your loops see. A
 Fishing Rack or Hut up is named in a fishing row's tooltip; its Bloated fish are
 not counted.
 
+Herbs are as Forever's hotfix of December 17, 2026 left them: a node gives twice
+its herb (four on average, where classic gave two), and Gromsblood, Golden Sansam,
+Dreamfoil, Mountain Silversage, Plaguebloom, Icecap and Black Lotus hold a bonus
+Black Lotus 2% of the time, the middle of the 1-3% the notes give. What else a
+node holds (Swiftthistle, Wildvine) and a Black Lotus's own flower are not
+doubled: the notes do not say they are. Herbs your loops gathered before the
+change price a node as it gives now; **Yours/h** stays what you made then.
+
 What it does not do: where things are is the classic world, from cmangos'
 classic-db: Forever's own zones (Riverglades, Hyjal, Zephras Isle) are not in it,
 and nodes it moved are where they were. The nodes up at once are that database's,

@@ -5,6 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Gathering** counts herbs as the December 17 hotfix left them: twice the herbs a node,
+  and a Black Lotus 2% of the time from high-level herbs. Herbs your loops gathered before
+  it price a node as it gives now. Loops now also price Arthas' Tears and Khadgar's Whisker
+  nodes, whose names did not match the game's.
 - **Speculation** opens on a new tab, **Signals**: only what to act on now. **Sell** is
   what you hold that is at twice its usual price or more, **Listed** the same with all of it
   up already, and **Buy?** a crafting material selling 100 a day or more that is running out of stock at

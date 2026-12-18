@@ -190,6 +190,27 @@ eq(herb.seenNodes, 1, "one node priced by what loops saw")
 eq(herb.yoursTotal .. " " .. herb.yours, 30 * 171 .. " " .. 30 * 171 / 1500 * 3600, "your herbs: 5,130 gathered, 12,312 an hour")
 local ore = Place(List(false), "ore")
 eq(ore.yoursTotal .. " " .. ore.yours, 3 * 85.5 .. " " .. 3 * 85.5 / 600 * 3600, "your ore: 256.5 in 10 minutes, 1,539 an hour")
+-- Forever doubled a node's herbs on 2026-12-17 (1797555600). Were those ten Patches gathered
+-- the second before, their Herb A counts twice, 6 each, as a Patch gives now: with an eleventh
+-- giving 6 today, 66 over 11 visits, 6 x 171 = 1026 a visit. Yours is what was gathered: 36.
+local times = {}
+for _, noted in ipairs(loops) do
+	for _, seen in ipairs(noted.visits) do
+		if seen.node == "Herb Patch" then
+			times[seen], seen.t = seen.t, 1797555600 - 1
+		end
+	end
+end
+Stub.playerPosition = { 0.95, 0.5 }
+Gather("Herb Patch", 2366, { { 100, 6 } })
+herb = Place(List(false), "herb")
+eq(herb.perNode, (1026 * 4 + 199.5) / 4.5, "herbs gathered before the doubling count as a Patch gives now")
+eq(herb.yoursTotal, 36 * 171, "yours as it was gathered")
+table.remove(loops[2].visits)
+for seen, t in pairs(times) do
+	seen.t = t
+end
+eq(Place(List(false), "herb").perNode, (513 * 4 + 199.5) / 4.5, "and gathered since, as they were")
 Gathering:Stop()
 
 ------------------------------------------------------------------------

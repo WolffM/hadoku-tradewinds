@@ -19,14 +19,14 @@ cooldowns = {
 found = {
   [103]=30,
 },
--- Zone 1433, 3000 x 2000 yards: Herb Patches (2 Herb A) at its four corners, one up at each;
+-- Zone 1433, 3000 x 2000 yards: Herb Patches (2 Herb A, the herb Forever doubled) at its four corners, one up at each;
 -- half a Rare Bloom (Herb A and half an Oil O) up in its middle, at skill 200; two Copper
 -- Veins up at the top middle (3 Mystery M); a cast's catch of one Mystery M, but half of one
 -- in area 9001 (at 200,300) and an Oil O in area 9002 (at 700,300, fishing 150); and skins: four
 -- creatures at skill 100 give Cloth C, two at 300 give Potion P.
 gathering = {
 nodes = {
-  ["Herb Patch"]={kind="herb",skill=1,loot={{100,2}}},
+  ["Herb Patch"]={kind="herb",skill=1,loot={{100,2}},doubled=100},
   ["Rare Bloom"]={kind="herb",skill=200,loot={{100,1},{103,0.5}}},
   ["Copper Vein"]={kind="ore",skill=1,loot={{105,3}}},
 },
