@@ -7,9 +7,9 @@ What changed for players, newest first. The full guide is at
 
 - **Speculation** opens on a new tab, **Signals**: only what to act on now. **Sell** is
   what you hold that is at twice its usual price or more, **Listed** the same with all of it
-  up already, and **Buy?** what is running out of stock at its usual price, has spiked before
-  and is cheap to keep listed. **Stock** shows how much is listed against usual. It covers
-  everything but gear and recipes, not only reagents, and needs prices under three hours old.
+  up already, and **Buy?** a crafting material selling 100 a day or more that is running out of stock at
+  its usual price, has spiked before and is cheap to keep listed. **Stock** shows how much is
+  listed against usual. It needs prices under three hours old.
 
 ## v3.9.0
 

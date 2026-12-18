@@ -243,8 +243,8 @@ if homeKey and Market:House(homeKey) then
 	for _, entry in ipairs(signals) do
 		check(entry.normal >= 20, entry.name .. ": signals with a market of 20 units or more")
 		if entry.label == "Buy?" then
-			check(entry.stock <= 0.35 and entry.multiple <= 1.1 and entry.spikeDays >= 3 and entry.depositShare <= 0.1 and entry.sold >= 10,
-				entry.name .. ": to buy, it is short, at its usual price, a repeat spiker and cheap to list")
+			check(entry.stock <= 0.35 and entry.multiple <= 1.1 and entry.spikeDays >= 3 and entry.depositShare <= 0.1 and entry.sold >= 100 and Market:IsReagent(entry.item),
+				entry.name .. ": to buy, it is a busy reagent, short, at its usual price, a repeat spiker and cheap to list")
 		else
 			check(entry.multiple >= 2, entry.name .. ": to sell, it is at twice its usual price")
 		end

@@ -557,25 +557,27 @@ and **Held**, the units your characters hold, which come first on every tab:
 | Yours  | Past sold  | Units you bought and sold in this house, as History's Speculation flips count them |
 | Yours  | Past profit | What those sales made: after the cut, less what they cost and the deposits lost |
 
-**Signals** lists everything your house trades but gear and recipes, reagent or not, that has
-one of three signals:
+**Signals** lists what has one of three signals. Sell and Listed are for anything
+you have but gear and recipes; Buy? only for crafting materials:
 
 - **Sell**: your characters hold it and its cheapest listing is at twice its usual
   price or more. Half of all spikes are over within six hours, so sell soon.
 - **Listed**: the same, but all you have of it is up for auction already, perhaps
   at the old price.
-- **Buy?**: it is short, with 35% or less of its usual stock listed, still costs
-  about its usual price (1.1 times at most), spiked on three days or more this
-  month, sells 10 a day or more, and costs at most 10% of its price a day to keep
-  listed.
+- **Buy?**: a crafting material, something a recipe uses, that sells 100 a day or
+  more and is short: 35% or less of its usual stock is listed, it still costs
+  about its usual price (1.1 times at most), it spiked on three days or more this
+  month, and it costs at most 10% of its price a day to keep listed.
 
 An item with fewer than 20 units usually listed has no signal. The rule comes from
 a look at 1,128 items of one Alliance house, hour by hour from 2026-12-11 to 17:
 what comes before a spike is stock running out, far more than the day of the week
-or the hour. Of the items it would have picked, 22% reached twice their usual price
-within 12 hours and 52% within two days, against 8% and 28% of everything else
-that had not risen. So most still do not spike in time, which is what the question
-mark is for, and six days of one house is a short record. Keep what you buy
+or the hour. Of the materials it would have picked up to 2026-12-18, 29% reached
+twice their usual price within 12 hours and 70% within two days, against 9% and
+32% of every reagent that had not risen. That is 85 picks of 19 items, two or
+three a scan: a short record of one house, which is what the question mark is
+for. Fireworks, water and scrolls passed the same test of stock at first, and
+were left out: nothing is made from them, so nothing makes them run short. Keep what you buy
 in the bank until it spikes: a listing that waits costs its deposit every day.
 
 Signals needs prices under three hours old, the updater's or a full scan's. With

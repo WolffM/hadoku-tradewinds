@@ -203,9 +203,15 @@ alliance[103][4] = 421
 eq((Signals()), "", "a unit over 35% of its usual stock is not short")
 alliance[103][4], alliance[103][2] = 420, 78
 eq((Signals()), "", "at 1.11 times its usual price it has begun to rise")
-alliance[103][2], alliance[103][5] = 60, 9
-eq((Signals()), "", "selling 9 a day: too few buyers")
+alliance[103][2], alliance[103][5] = 60, 99
+eq((Signals()), "", "selling 99 a day: too little volume")
 alliance[103][5] = 800
+-- Elixir E, short at its usual price with six spike days and 190 sold a day, goes into no
+-- recipe: no crafting material, so nothing to buy. 30 of the usual 150 listed, at 64s against 65s.
+local elixirRow, allSpikes = alliance[104], ns.Market:HouseSpikes("us-rppvp-alliance")
+alliance[104], allSpikes[104] = { 6400, 6400, 6400, 30, 190 }, { 150, 6, 20000, 30000, 5, 4 }
+eq((Signals()), "Buy? Oil O", "what goes into no recipe is not to buy, however short")
+alliance[104], allSpikes[104] = elixirRow, nil
 local oilSpikes = ns.Market:HouseSpikes("us-rppvp-alliance")[103]
 oilSpikes[2] = 2
 eq((Signals()), "", "two spike days are too few")

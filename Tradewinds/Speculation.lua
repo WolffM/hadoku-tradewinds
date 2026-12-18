@@ -38,12 +38,15 @@ local BIG_VOLUME = 100
 -- days of history 59% of reagents that had spiked twice spiked again within 2.5 days,
 -- against 24% of the rest.
 local SPIKED_DAYS = 2
--- The Signals tab. What you have is to sell from RISEN times its usual price. What to buy has
--- at most LOW_STOCK of the units usually listed, costs no more than FAIR times its usual price,
--- spiked on REPEATS days of the month or more, sells MIN_BUYERS a day and costs at most
--- LOW_DEPOSIT of its price to keep listed a day. Checked on the Alliance house's hourly scans of
--- 2026-12-12 to 17: 22% of those reached twice their usual price within 12 hours and 52%
--- within two days, against 8% and 28% of everything not risen yet; about nine items a scan.
+-- The Signals tab. What you have is to sell from RISEN times its usual price. What to buy is a
+-- reagent of some recipe that sells BIG_VOLUME a day: it has at most LOW_STOCK of the units
+-- usually listed, costs no more than FAIR times its usual price, spiked on REPEATS days of the
+-- month or more, and costs at most LOW_DEPOSIT of its price to keep listed a day. Checked on the
+-- Alliance house's hourly scans of 2026-12-11 to 18: 29% of those reached twice their usual
+-- price within 12 hours and 70% within two days, against 9% and 32% of every reagent not risen
+-- yet; two or three a scan, 85 picks of 19 items in all. Anything else that trades, at 10 a day,
+-- did 24% and 56%, and was fireworks, water and scrolls: the user asked on 2026-12-18 for
+-- crafting materials with volume only.
 local RISEN = 2
 local LOW_STOCK = 0.35
 local FAIR = 1.1
@@ -428,9 +431,9 @@ local function Fresh(houseKey, itemID, since)
 	return Market:House(houseKey).ts >= since or (seen ~= nil and seen[1] >= since)
 end
 
--- The Signals tab: what to act on now, of everything the house trades but gear and recipes,
--- reagent or not. Each row has a label: SELL for what you hold that has risen, LISTED when all you have
--- of it is up for auction already (at what may be the old price), BUY for what is short, still
+-- The Signals tab: what to act on now. Each row has a label: SELL for what you hold that has
+-- risen, anything but gear and recipes; LISTED when all you have of it is up for auction already
+-- (at what may be the old price); BUY for a crafting material with volume that is short, still
 -- at its usual price, and spiked before; and a signal to sort by, those three in that order,
 -- what rose the most and what is shortest first. Returns nil when the house has no prices;
 -- then how many rows have each label, whether a vendor price that decides a row is still
@@ -452,7 +455,7 @@ function Speculation:Signals(filter)
 				label = (house.held[itemID] or 0) > 0 and SELL or (house.up[itemID] or 0) > 0 and LISTED or nil
 				signal = (label == SELL and 3 or 2) + multiple / (multiple + 1)
 			elseif stock <= LOW_STOCK and multiple <= FAIR and spike and spike[2] >= REPEATS
-				and (row[5] or 0) >= MIN_BUYERS and not ns.GetVendorBuyPrice(itemID) then
+				and Market:IsReagent(itemID) and (row[5] or 0) >= BIG_VOLUME and not ns.GetVendorBuyPrice(itemID) then
 				label, signal = BUY, 2 - stock
 			end
 			if label then
@@ -496,7 +499,7 @@ local COLUMNS = {
 		tip = "Units your characters hold: banks, bags, account bank." },
 	{ key = "name", label = "Item", width = 220, left = true },
 	{ key = "signal", label = "Signal", width = 56, view = SIGNALS,
-		tip = "Sell: yours, at 2x usual or more. Listed: the same, all of it up. Buy?: short, at its usual price, spiked before." },
+		tip = "Sell: yours, at 2x usual or more. Listed: the same, all of it up. Buy?: a busy reagent, short, at its usual price, spiked before." },
 	{ key = "stock", label = "Stock", width = 50, view = SIGNALS,
 		tip = "Units listed now against usual. Green: 35% or less." },
 	{ key = "usual", label = "Usual", width = 60, view = ON_BOTH,

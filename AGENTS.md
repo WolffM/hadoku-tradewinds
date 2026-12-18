@@ -331,7 +331,9 @@ agent needs that those do not say.
 - **Speculation's Signals rule is measured, on little** (`Speculation:Signals`). On 2026-12-17, over
   the archive's hourly scans of the Alliance house (Dec 12-17), Buy?'s picks reached twice their
   usual price within 12 hours 22% of the time and within two days 52%, against 8% and 28% of all
-  that had not risen. Stock against usual carries it; the weekday does nothing (16 houses, five
+  that had not risen. The user found fireworks and water among them the next day, so Buy? is
+  only for reagents selling 100 a day: 29% and 70% against 9% and 32% of reagents, on 85 picks
+  of 19 items. Stock against usual carries it; the weekday does nothing (16 houses, five
   weeks: 5% either way, but for one jump everywhere on Dec 9-10), nor is there a weekly cycle.
   Judge spikes by the hourly archive, never by the daily history: its `minp` is the day's lowest
   hour and its `mkt` a mean. A backtest that buys at the cheapest listing flatters every rule, as
