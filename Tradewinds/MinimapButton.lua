@@ -131,6 +131,7 @@ end
 function Button:SetShown(shown)
 	ns.db.options.minimapButton = shown
 	Button:Update()
+	ns.UI:RefreshSettings()
 end
 
 -- The addon list's entry. The game calls these by the names the TOC gives, with the addon's

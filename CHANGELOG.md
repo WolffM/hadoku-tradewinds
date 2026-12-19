@@ -5,6 +5,8 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Settings**' switches show what is on. Under Options > AddOns they all read off the
+  first time the page opened.
 - **Power-up**'s Consumables page is one list, the most power per gold first, with room
   for long names. Its Stat column is short (STR, INT/SPI); what an item gives is in its
   tooltip. Armor, health and other staying-alive stats count only for a Tank, so a caster

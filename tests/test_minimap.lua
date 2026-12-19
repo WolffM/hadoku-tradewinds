@@ -29,8 +29,7 @@ for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") == "minimapButton" then switch = frame end
 end
 eq(switch.Text.text, "Minimap button", "the options page has a switch for it")
-switch.scripts.OnShow(switch)
-eq(switch:GetChecked(), true, "ticked at first")
+eq(switch:GetChecked(), true, "ticked at first, before any show")
 switch:SetChecked(false)
 switch.scripts.OnClick(switch)
 eq(tostring(TradewindsMinimapButton.shown) .. " " .. tostring(ns.db.options.minimapButton), "false false", "unticked, it goes")

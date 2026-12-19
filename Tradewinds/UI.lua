@@ -1430,6 +1430,7 @@ end
 -- the first tab shown.
 function UI:SetTabShown(option, shown)
 	ns.db.options[option] = shown
+	UI:RefreshSettings()
 	if frame then
 		PlaceTabs()
 		if frame:IsShown() then
@@ -1523,6 +1524,15 @@ end
 
 local settingsCategory -- Tradewinds' page under Options > AddOns, once registered
 local settingsPage -- the window's Settings tab, once shown
+local settingsSwitches = {} -- every switch of both pages
+
+-- Sets every switch of both settings pages as its setting is now. Called when a page is made
+-- or shown, and when a setting changes from elsewhere (the other page, a slash command).
+function UI:RefreshSettings()
+	for _, check in ipairs(settingsSwitches) do
+		check:SetChecked(ns.db.options[check.option] and true or false)
+	end
+end
 
 -- The settings' text is this wide on both pages; the tab switches stand in two columns of it.
 local SETTINGS_WIDTH, SETTINGS_COLUMN = 600, 300
@@ -1532,8 +1542,7 @@ local SWITCH_HEIGHT, HEADING_HEIGHT = 28, 18
 -- frame whose bar shows only when the page is too short for it: a switch for each setting
 -- under a heading of its kind (the tabs, two a row; History and leveling; outside the
 -- window), then what the addon is and whose data it shows; withOpen adds a button that opens
--- the window. Returns the switches. Umbral Market asks for its credit in an addon's options
--- panel too.
+-- the window. Umbral Market asks for its credit in an addon's options panel too.
 local function BuildSettings(panel, withOpen)
 	local scroll = CreateFrame("ScrollFrame", nil, panel, "ScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", 8, -8)
@@ -1545,7 +1554,7 @@ local function BuildSettings(panel, withOpen)
 
 	-- Each part in order: { region, x, gap above, height (nil: a text's own), stay (true when
 	-- the next stands beside it) }.
-	local parts, switches = {}, {}
+	local parts = {}
 	local function Place(region, x, gap, height, stay)
 		parts[#parts + 1] = { region, x, gap, height, stay }
 	end
@@ -1560,14 +1569,12 @@ local function BuildSettings(panel, withOpen)
 		local check = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
 		check.Text:SetFontObject("GameFontHighlight")
 		check.Text:SetText(label)
-		check:SetScript("OnShow", function(self)
-			self:SetChecked(ns.db.options[option])
-		end)
 		check:SetScript("OnClick", function(self)
 			apply(self:GetChecked())
+			UI:RefreshSettings()
 		end)
 		check.option = option
-		switches[#switches + 1] = check
+		settingsSwitches[#settingsSwitches + 1] = check
 		Place(check, x or 4, 0, SWITCH_HEIGHT, stay)
 	end
 
@@ -1635,13 +1642,19 @@ local function BuildSettings(panel, withOpen)
 	end
 	Layout()
 	scroll:SetScript("OnShow", Layout)
-	return switches
+	UI:RefreshSettings()
 end
 
--- A page under Options > AddOns.
+-- A page under Options > AddOns. The game's settings window calls OnRefresh each time it
+-- displays the page; the page's own OnShow alone misses the first time, the panel being
+-- made shown.
 function UI:RegisterSettings()
 	local panel = CreateFrame("Frame")
 	BuildSettings(panel, true)
+	panel.OnRefresh = function()
+		UI:RefreshSettings()
+	end
+	panel:SetScript("OnShow", panel.OnRefresh)
 	settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "Tradewinds")
 	Settings.RegisterAddOnCategory(settingsCategory)
 end
@@ -1653,13 +1666,11 @@ function UI:ShowSettingsPage(isShown)
 		settingsPage = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
 		settingsPage:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 		settingsPage:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
-		settingsPage.switches = BuildSettings(settingsPage, false)
+		BuildSettings(settingsPage, false)
 	end
 	if settingsPage then
 		settingsPage:SetShown(isShown)
-		for _, check in ipairs(settingsPage.switches) do
-			check:SetChecked(ns.db.options[check.option])
-		end
+		UI:RefreshSettings()
 	end
 end
 

@@ -170,6 +170,18 @@ for _, frame in ipairs(Stub.frames) do
 end
 eq(switches.moreTab.Text.text .. " / " .. switches.twinkTab.Text.text, "More / Power-up",
 	"the options page has a switch for each, named as its tab")
+-- The game's settings window never shows this page for the first time (it is made shown), so
+-- the switches are set when made, and again by the OnRefresh the window calls on display.
+eq(tostring(switches.moreTab:GetChecked()) .. " " .. tostring(switches.twinkTab:GetChecked()) .. " "
+	.. tostring(switches.minimapButton:GetChecked()), "true false true", "its switches are as the settings are, before any show")
+ns.db.options.historyTab = false
+switches.moreTab.parent.parent.parent:OnRefresh()
+eq(switches.historyTab:GetChecked(), false, "and again each time the game displays the page")
+ns.db.options.historyTab = true
+SlashCmdList.TRADEWINDS("minimap")
+eq(switches.minimapButton:GetChecked(), false, "/tw minimap unticks the minimap switch")
+SlashCmdList.TRADEWINDS("minimap")
+eq(switches.minimapButton:GetChecked(), true, "and ticks it again")
 switches.twinkTab:SetChecked(true)
 switches.twinkTab.scripts.OnClick(switches.twinkTab)
 eq(tostring(tabs[8].shown) .. " " .. tostring(tabs[8].points[1][2] == tabs[7]), "true true", "ticking Power-up's shows its tab, after More")
@@ -241,6 +253,7 @@ eq(table.concat(headings, " / "), "Tradewinds -8 / Tabs -60 / History and leveli
 inWindow[7]:SetChecked(true)
 inWindow[7].scripts.OnClick(inWindow[7])
 eq(tostring(tabs[7].shown) .. " " .. ns.char.tab, "true 12", "ticked here, More's tab comes back, the window staying on Settings")
+eq(panelSwitches.moreTab:GetChecked(), true, "and the options page's switch for More is ticked with it")
 
 -- Every tab but Settings can go. Crafting open and switched off, the window goes to the
 -- first tab left; with none left, to Settings, which stays.
