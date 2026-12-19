@@ -5,6 +5,11 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
+- **Power-up**'s Consumables page is one list, the most power per gold first, with room
+  for long names. Its Stat column is short (STR, INT/SPI); what an item gives is in its
+  tooltip. Armor, health and other staying-alive stats count only for a Tank, so a caster
+  is no longer offered cheap elixirs of armor, and a caster's school damage counts only
+  for a class that casts it (no fire for a druid), on Gear too.
 - Fewer tabs: **Disenchant**, **Writs**, **Crates** and the new Gamble page share one tab,
   **More**, shown from the start. The Settings page is in parts under headings, its tab
   switches two a row, and scrolls where it is too short.

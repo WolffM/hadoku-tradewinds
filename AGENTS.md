@@ -183,7 +183,10 @@ agent needs that those do not say.
   on 2026-12-11.
 - **The Power-up tab's rules are classic and its weights a guess, unverified in this
   client.** Its Gear and Consumables pages, priced in the faction house only (the user, 2026-12-13), share one row of filters and Options
-  (`Twink.lua`: `Twink:Filter`, `Twink:Candidates`), so a filter added there holds on both. Who wears what is the classic proficiency table in `Twink.lua`. The
+  (`Twink.lua`: `Twink:Filter`, `Twink:Candidates`), so a filter added there holds on both. A caster's school
+  damage counts only for a class casting that school (`SCHOOLS`, `Twink:Role`), on both pages;
+  on Consumables, armor, health and the other survival stats count for Tank alone
+  (`SURVIVAL`): the user, 2026-12-18, "druid caster doesn't need armor potions". Who wears what is the classic proficiency table in `Twink.lua`. The
   client's `SkillRaceClassInfo` cannot confirm it: it carries retail rows (one-hand
   axes for rogues, polearms for druids, allied-race masks); the stat
   names are the client's `ITEM_MOD_*_SHORT` global strings (wago.tools `GlobalStrings`),

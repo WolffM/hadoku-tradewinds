@@ -1096,11 +1096,15 @@ scroll's Stamina, the Well Fed buff a food gives after ten seconds of eating, a
 stone's weapon damage. Its **Power** is those stats weighted for the role, as
 gear's are; weapon damage counts as damage per second on a weapon of 2.5
 seconds. What only restores health or mana adds no power and is not listed.
+What only keeps you standing, armor, health, health regeneration, defense, dodge,
+parry and block, counts for the **Tank** role alone: a caster has no use for an
+elixir of armor, however cheap. A caster's spell damage of one school counts only
+for a class that casts it: fire for a mage, warlock or shaman, not a druid. This
+holds on Gear too.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
-| Stat, Kind  | The stat it is among the best for; in the other list, its kind      |
-| Effect      | What it gives                                                       |
+| Stat        | The one or two stats that give it the most power: STR, INT/SPI      |
 | Power       | Its stats weighted for the role                                     |
 | Per 1g      | Power per gold                                                      |
 | Price       | Its price in your faction's house                                   |
@@ -1110,22 +1114,17 @@ Per 1g counts an hour of what lasts 10 minutes or more, so a two-hour flask
 gives twice its power for its price, and a 15-minute food a quarter. What lasts
 less, a potion for one fight, counts once.
 
-The page has two lists side by side, as Gear has. **Best for each stat**, on the
-left, goes by the stats the role counts, the heaviest first, and under each the
-consumables that give the most of it; one that gives two stats stands under both.
-Only the best of each keeps four a stat: the best of each kind first, as a food,
-an elixir, a potion and a stone mostly hold together, then the most of the rest.
-**Most efficient**, on the right, is the most power per gold first. There, only
-the best of each keeps six of each kind, no two whose power comes from the same
-stats: of two potions that give only Strength, the one with more per gold. Each
-list sorts on its own; a column switched off is off in both. Point at a row for
-the stats behind its power, its kind and how long it lasts.
+The page is one list, the most power per gold first; a click on a header sorts
+by that column. Only the best of each keeps six of each kind, no two whose power
+comes from the same stats: of two potions that give only Strength, the one with
+more per gold. Point at a row for what it gives, the stats behind its power, its
+kind and how long it lasts.
 
 ### Both pages
 
 **Shopping list** puts every row shown on the shopping list, once each, though
 both Gear lists show it; right-click puts one. The bottom line says what the rows
-cost together: each list's own total, as either is a way to spend. Under **Options**:
+cost together on Gear: each list's own total, as either is a way to spend. Under **Options**:
 the buy price, only the best of each, only upgrades (gear only), and only what
 your professions allow. That last one is on at first: what asks for a profession
 on its tooltip, such as engineers' goggles, shows only when the character you are

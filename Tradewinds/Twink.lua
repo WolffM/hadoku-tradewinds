@@ -154,10 +154,53 @@ for _, role in ipairs(ROLES) do
 	ROLE_BY_KEY[role.key] = role
 end
 
--- The roles a role stands for: every one for Any, else itself.
+-- The roles a role stands for: every one for Any (the class's own, once Twink:Role made
+-- them), else itself.
 function Twink.Roles(role)
-	return role.any and ROLES or { role }
+	return role.roles or role.any and ROLES or { role }
 end
+
+-- The schools of magic each class casts in, by the classic spell books: a druid has no use
+-- for fire damage. A class not here keeps every school.
+local SCHOOLS = {
+	DRUID = { "NATURE", "ARCANE" }, MAGE = { "FIRE", "FROST", "ARCANE" }, WARLOCK = { "SHADOW", "FIRE" },
+	PRIEST = { "SHADOW", "HOLY" }, SHAMAN = { "NATURE", "FIRE", "FROST" }, PALADIN = { "HOLY" },
+}
+local ALL_SCHOOLS = { "FIRE", "FROST", "SHADOW", "ARCANE", "NATURE", "HOLY" }
+
+-- A role as a class plays it: its weights without the schools the class does not cast in.
+local forClass = {} -- class -> role key -> role
+local function ForClass(role, class)
+	local schools = SCHOOLS[class]
+	if not schools then
+		return role
+	end
+	forClass[class] = forClass[class] or {}
+	local made = forClass[class][role.key]
+	if made then
+		return made
+	end
+	made = {}
+	for key, value in pairs(role) do
+		made[key] = value
+	end
+	made.weights = {}
+	for stat, weight in pairs(role.weights) do
+		made.weights[stat] = weight
+	end
+	local casts = {}
+	for _, school in ipairs(schools) do
+		casts[school] = true
+	end
+	for _, school in ipairs(ALL_SCHOOLS) do
+		if not casts[school] then
+			made.weights[Twink.StatKey(school .. "_DAMAGE_DONE")] = nil
+		end
+	end
+	forClass[class][role.key] = made
+	return made
+end
+
 local DEFAULT_ROLE = {
 	WARRIOR = "strength", PALADIN = "strength", SHAMAN = "strength", ROGUE = "agility", DRUID = "agility",
 	HUNTER = "ranged", PRIEST = "caster", MAGE = "caster", WARLOCK = "caster",
@@ -376,9 +419,23 @@ function Twink:Filter(search, view)
 	}
 end
 
--- The way of playing a filter is for, with its weights.
+-- The way of playing a filter is for, with its weights as the class plays it.
 function Twink:Role(filter)
-	return ROLE_BY_KEY[filter.role] or ROLES[1]
+	local role = ROLE_BY_KEY[filter.role] or ROLES[1]
+	if not SCHOOLS[filter.class] then
+		return role
+	elseif not role.any then
+		return ForClass(role, filter.class)
+	end
+	local made = forClass[filter.class] and forClass[filter.class].any
+	if not made then
+		made = { key = ANY.key, label = ANY.label, any = true, roles = {} }
+		for index, each in ipairs(ROLES) do
+			made.roles[index] = ForClass(each, filter.class)
+		end
+		forClass[filter.class].any = made
+	end
+	return made
 end
 
 -- Whether the character played is the one shopped for: then what it wears counts.
@@ -772,6 +829,8 @@ end
 local HALVES = {
 	{ { "TOPLEFT", 0, 0 }, { "BOTTOM", -2, 0 } }, { { "TOP", 2, 0 }, { "BOTTOMRIGHT", 0, 0 } },
 }
+-- One, the page's width.
+local WHOLE = { { { "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", 0, 0 } } }
 
 -- A page of lists, each in an inset of its own at `corners`, made from `configs`: a column
 -- switched on one is on all.
@@ -780,8 +839,8 @@ local function BuildPanes(frame, corners, configs)
 	local area = CreateFrame("Frame", nil, holder)
 	area:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
 	area:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, STATUS_HEIGHT)
-	-- Half the window's inset, less the gap between, the scroll bar and the margins.
-	local width = math.floor((UI.LIST_WIDTH + W.SCROLLBAR_SPACE + 4) / 2) - W.SCROLLBAR_SPACE - 8
+	-- A share of the window's inset, less the gaps between, the scroll bar and the margins.
+	local width = math.floor((UI.LIST_WIDTH + W.SCROLLBAR_SPACE + 4) / #corners) - W.SCROLLBAR_SPACE - 8
 	local lists = {}
 	local function Each(apply)
 		for _, list in ipairs(lists) do
@@ -818,21 +877,14 @@ local function BuildGear(frame)
 	})
 end
 
--- The Consumables page, as the Gear page: the best for each stat on the left, by stat; on
--- the right what gives the most power for its price, the most first. Each sorts on its own.
+-- The Consumables page: one list, the most power for its price first.
 local function BuildConsumables(frame)
 	local Consumables = ns.Consumables
-	local function Hidden()
-		return ns.db.options.hiddenConsumableColumns
-	end
-	pages[CONSUMABLES] = BuildPanes(frame, HALVES, {
-		{ columns = Consumables:Columns("Best for each stat", "Stat", "The stat it is among the best for."),
-			sortKey = "rank", descending = false, fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
-			hidden = Hidden },
-		{ columns = Consumables:Columns("Most efficient", "Kind",
-			"Food, what enchants gear, an elixir (30 minutes or more) or a potion (less)."),
-			sortKey = "value", descending = true, fill = Consumables.FillRow, tooltip = Consumables.ShowTooltip,
-			hidden = Hidden },
+	pages[CONSUMABLES] = BuildPanes(frame, WHOLE, {
+		{ columns = Consumables.COLUMNS, sortKey = "value", descending = true, fill = Consumables.FillRow,
+			tooltip = Consumables.ShowTooltip, hidden = function()
+				return ns.db.options.hiddenConsumableColumns
+			end },
 	})
 end
 
@@ -981,10 +1033,11 @@ local function UpdateStatus(filter, tables, loading, wearing)
 		return
 	end
 	local role = Twink:Role(filter)
-	local cost = ("%s %s   |   Most efficient %s"):format(view == GEAR and "Best upgrades" or "Best for each stat",
-		Money(Twink:Total(tables[1])), Money(Twink:Total(tables[2])))
+	-- What buying the Gear page's lists costs; one of each consumable sums to nothing useful.
+	local cost = view == GEAR and ("Best upgrades %s   |   Most efficient %s   |   "):format(
+		Money(Twink:Total(tables[1])), Money(Twink:Total(tables[2]))) or ""
 	local levels = filter.from > 0 and ("%d-%d"):format(filter.from, filter.cap) or tostring(filter.cap)
-	UI.SetStatus(("%s · %s   |   Level %s %s, %s%s   |   %s   |   %s%s"):format(
+	UI.SetStatus(("%s · %s   |   Level %s %s, %s%s   |   %s%s%s"):format(
 		ns.RealmsLabel(), HomeLabel(), levels, CLASS_LABEL[filter.class], role.any and "any role" or role.label:lower(),
 		wearing and ", against what you wear" or "", cost, UI.PricesAge(home),
 		loading > 0 and ("   |   Reading %d items"):format(loading) or ""))
@@ -1003,7 +1056,7 @@ function Twink:Refresh(resetScroll)
 	-- Each list's rows: the page's best and most efficient.
 	local entries, loading, wearing, efficient
 	if view == CONSUMABLES then
-		entries, loading, efficient = ns.Consumables:List(filter)
+		entries, loading = ns.Consumables:List(filter)
 	else
 		entries, loading, wearing, efficient = self:List(filter)
 	end

@@ -1,6 +1,5 @@
 -- The Power-up tab's Consumables page: what is for sale that makes a character stronger, in
--- two lists as the Gear page has them: the best for each stat, and what gives the most for
--- its price. Each is of a kind: food, what enchants gear, and the rest by how long it lasts,
+-- one list, what gives the most for its price first. Each is of a kind: food, what enchants gear, and the rest by how long it lasts,
 -- elixirs half an hour or more and potions less. The stats each adds are the game's own
 -- (Sources.lua, from its spell tables), and its power those stats weighted for the role as
 -- the Gear page weighs gear's; per gold it counts an hour of what lasts, and one use of the
@@ -19,18 +18,14 @@ local COPPER_PER_GOLD = 10000
 -- eat = true for food and drink, enchant = true for what enchants gear }.
 local effects = Tradewinds_Sources and Tradewinds_Sources.consumables or {}
 
--- The kinds, in order.
+-- The kinds.
 local FOOD, ENHANCEMENT, ELIXIR, POTION = "Food", "Enhancement", "Elixir", "Potion"
-local GROUP_ORDER = { [FOOD] = 1, [ENHANCEMENT] = 2, [ELIXIR] = 3, [POTION] = 4 }
 -- The game's item subclasses of food and drink, and of item enhancements.
 local FOOD_SUBCLASS, ENHANCEMENT_SUBCLASS = 5, 6
 -- What lasts this long or more is an elixir, the rest a potion.
 local ELIXIR_SECONDS = 1800
--- How many of each kind the best-only efficient list keeps, no two of them adding the same
--- stats, and how many for each stat the best list: the user's count, 2026-12-16, to fit a
--- page of about 26 rows.
+-- How many of each kind the best-only list keeps, no two of them adding the same stats.
 local KEEP = 6
-local KEEP_STAT = 4
 -- A weapon enchant adds damage a swing: counted as damage a second on a weapon this slow, a
 -- guess, at the role's weight for a melee or a ranged weapon's damage a second.
 local SWING_SECONDS = 2.5
@@ -42,6 +37,24 @@ local PERCENT = { CRIT_RATING = true, CRIT_MELEE_RATING = true, CRIT_SPELL_RATIN
 	HIT_SPELL_RATING = true }
 -- Names for what the game has no stat of.
 local LABEL = { DAMAGE = "Weapon damage", RANGED_DAMAGE = "Ranged damage" }
+-- A stat's three letters in the list's Stat column.
+local SHORT = {
+	STRENGTH = "STR", AGILITY = "AGI", STAMINA = "STA", INTELLECT = "INT", SPIRIT = "SPI", ARMOR = "ARM",
+	ATTACK_POWER = "AP", MELEE_ATTACK_POWER = "AP", RANGED_ATTACK_POWER = "RAP", DAMAGE = "DMG",
+	RANGED_DAMAGE = "RDM", SPELL_DAMAGE_DONE = "SPD", SPELL_POWER = "SPD", SPELL_HEALING_DONE = "HEA",
+	FIRE_DAMAGE_DONE = "FIR", FROST_DAMAGE_DONE = "FRO", SHADOW_DAMAGE_DONE = "SHA", ARCANE_DAMAGE_DONE = "ARC",
+	NATURE_DAMAGE_DONE = "NAT", HOLY_DAMAGE_DONE = "HOL", CRIT_RATING = "CRT", CRIT_MELEE_RATING = "CRT",
+	CRIT_RANGED_RATING = "CRT", CRIT_SPELL_RATING = "SCR", HIT_RATING = "HIT", HIT_MELEE_RATING = "HIT",
+	HIT_RANGED_RATING = "HIT", HIT_SPELL_RATING = "SHT", HEALTH = "HP", HEALTH_REGEN = "HP5", MANA = "MP",
+	MANA_REGENERATION = "MP5", POWER_REGEN0 = "MP5", DEFENSE_SKILL_RATING = "DEF", DODGE_RATING = "DOD",
+	PARRY_RATING = "PAR", BLOCK_RATING = "BLK", BLOCK_VALUE = "BLV", SPELL_PENETRATION = "PEN",
+}
+-- What only keeps a character standing: worth buying for a tank alone. Every role's gear
+-- weights count a little armor and health, which put cheap elixirs of armor at the top of a
+-- caster's list (the user, 2026-12-18: "druid caster doesn't need armor potions").
+local SURVIVAL = { ARMOR = true, HEALTH = true, HEALTH_REGEN = true, DEFENSE_SKILL_RATING = true,
+	DODGE_RATING = true, PARRY_RATING = true, BLOCK_RATING = true, BLOCK_VALUE = true }
+local TANK = "tank"
 
 -- Whether the data carries any effects: a copy without them lists nothing.
 function Consumables:Known()
@@ -57,7 +70,7 @@ local function PowerFor(effect, role)
 	for stat, amount in pairs(effect.stats) do
 		local weight = stat == "DAMAGE" and role.melee / SWING_SECONDS
 			or stat == "RANGED_DAMAGE" and role.ranged / SWING_SECONDS
-			or role.weights[Twink.StatKey(stat)]
+			or (role.key == TANK or not SURVIVAL[stat]) and role.weights[Twink.StatKey(stat)]
 		if weight and weight > 0 then
 			power = power + amount * weight
 			parts[#parts + 1] = { stat, amount, amount * weight }
@@ -70,7 +83,8 @@ local function PowerFor(effect, role)
 end
 
 -- What a consumable is worth for a way of playing, and what each part added:
--- { name, amount, points }, the largest first. For Any, the best role's.
+-- { name, amount, points }, the largest first; what keeps one standing counts for a tank
+-- only. For Any, the best role's.
 function Consumables:Power(effect, role)
 	local best, bestParts
 	for _, each in ipairs(Twink.Roles(role)) do
@@ -130,80 +144,23 @@ function Consumables.Value(power, lasts, price)
 	return value
 end
 
--- A copy of an entry for a list: its first column's text (`slot`) and its place by it (`rank`).
-local function RowOf(entry, slot, rank)
-	local row = {}
-	for key, value in pairs(entry) do
-		row[key] = value
+-- The Stat column: the stats that add the most of its power, the most first, at most two:
+-- "INT/SPI".
+function Consumables.ShortStats(parts)
+	local names = {}
+	for index = 1, math.min(2, #parts) do
+		local stat = parts[index][1]
+		names[index] = SHORT[stat] or Label(stat):sub(1, 3):upper()
 	end
-	row.slot, row.rank = slot, rank
-	return row
+	return table.concat(names, "/")
 end
 
--- The best for each stat the role counts: a row for each stat an entry adds to, the stats in
--- the order of their weight, each one's rows the most of it first. The best-only list keeps
--- KEEP_STAT of a stat: the best of each kind first, as kinds mostly hold together, then the
--- most of the rest.
-local function BestByStat(entries, bestOnly)
-	local byStat, stats = {}, {}
-	for _, entry in ipairs(entries) do
-		for _, part in ipairs(entry.parts) do
-			local stat = byStat[part[1]]
-			if not stat then
-				stat = { name = Label(part[1]), weight = part[3] / part[2], rows = {} }
-				byStat[part[1]], stats[#stats + 1] = stat, stat
-			end
-			stat.weight = math.max(stat.weight, part[3] / part[2])
-			stat.rows[#stat.rows + 1] = { entry = entry, amount = part[2] }
-		end
-	end
-	table.sort(stats, function(a, b)
-		if a.weight ~= b.weight then
-			return a.weight > b.weight
-		end
-		return a.name < b.name
-	end)
-	local best = {}
-	for index, stat in ipairs(stats) do
-		table.sort(stat.rows, function(a, b)
-			if a.amount ~= b.amount then
-				return a.amount > b.amount
-			elseif a.entry.price ~= b.entry.price then
-				return a.entry.price < b.entry.price
-			end
-			return a.entry.item < b.entry.item
-		end)
-		local keep = {}
-		if bestOnly then
-			local kinds, kept = {}, 0
-			for _, row in ipairs(stat.rows) do
-				if not kinds[row.entry.group] then
-					kinds[row.entry.group], keep[row], kept = true, true, kept + 1
-				end
-			end
-			for _, row in ipairs(stat.rows) do
-				if kept < KEEP_STAT and not keep[row] then
-					keep[row], kept = true, kept + 1
-				end
-			end
-		end
-		local count = 0
-		for _, row in ipairs(stat.rows) do
-			if not bestOnly or (keep[row] and count < KEEP_STAT) then
-				count = count + 1
-				best[#best + 1] = RowOf(row.entry, stat.name, index * 10000 + count)
-			end
-		end
-	end
-	return best
-end
-
--- What is for sale that passes the filter and adds to the role's power, as the page's two
--- lists: the best for each stat, and (the third value) the most power per gold. Each row has
--- its kind (`group`), power, how long it lasts (PERMANENT for an enchant that stays), power
--- per gold (`value`), its price against its usual one (`vsUsual`), and its first column
--- (`slot`: the stat, or the kind). The best-only efficient list keeps the best values of each
--- kind, the best only of those whose power is the same stats (two potions of Strength alone).
+-- What is for sale that passes the filter and adds to the role's power, the most power per
+-- gold first. Each row has its kind (`group`), power, what it gives (`effect`) and from which
+-- stats (`stats`, the Stat column), how long it lasts (PERMANENT for an enchant that stays),
+-- power per gold (`value`) and its price against its usual one (`vsUsual`). The best-only
+-- list keeps the best values of each kind, the best only of those whose power is the same
+-- stats (two potions of Strength alone).
 -- nil when the house has no prices; the second value is how many items the game is still
 -- loading.
 function Consumables:List(filter)
@@ -220,6 +177,7 @@ function Consumables:List(filter)
 		if entry.power > 0 and entry.price > 0 then
 			entry.group = self.Group(entry.subclass, effect)
 			entry.effect = self.Describe(effect)
+			entry.stats = self.ShortStats(entry.parts)
 			entry.lasts = effect.lasts or PERMANENT
 			entry.value = self.Value(entry.power, entry.lasts, entry.price)
 			local usual = Market:UsualIn(homeKey, entry.key)
@@ -233,37 +191,35 @@ function Consumables:List(filter)
 		end
 		return a.price < b.price
 	end)
-	local efficient, counts, had = {}, {}, {}
+	if not filter.bestOnly then
+		return entries, loading
+	end
+	local kept, counts, had = {}, {}, {}
 	for _, entry in ipairs(entries) do
 		local count = (counts[entry.group] or 0) + 1
 		local same = entry.group .. ":" .. Consumables.StatsOf(entry.parts)
-		if not filter.bestOnly or (count <= KEEP and not had[same]) then
+		if count <= KEEP and not had[same] then
 			counts[entry.group], had[same] = count, true
-			efficient[#efficient + 1] = RowOf(entry, entry.group, GROUP_ORDER[entry.group] * 10000 + count)
+			kept[#kept + 1] = entry
 		end
 	end
-	return BestByStat(entries, filter.bestOnly), loading, efficient
+	return kept, loading
 end
 
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------
--- One list's columns: its kind over the names ("Best for each stat", "Most efficient"), and
--- what its first column tells them apart by, the stat or the kind.
-function Consumables:Columns(label, first, firstTip)
-	return {
-		{ key = "rank", label = first, width = 64, left = true, tip = firstTip },
-		{ key = "name", label = label, width = 120, left = true },
-		{ key = "effect", label = "Effect", width = 100, left = true },
-		{ key = "power", label = "Power", width = 44, tip = "Stats weighted for the role. Point at a row for the sum." },
-		{ key = "value", label = "Per 1g", width = 46,
-			tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
-		{ key = "price", label = "Price", width = 48, tip = function()
-			return ("Price in %s."):format(Twink.HomeLabel())
-		end },
-		{ key = "vsUsual", label = "Usual", width = 44, tip = "Price against its usual. Green: cheap today." },
-	}
-end
+Consumables.COLUMNS = {
+	{ key = "stats", label = "Stat", width = 56, tip = "The stats it adds most. Point at a row for all." },
+	{ key = "name", label = "Consumable", width = 220, left = true },
+	{ key = "power", label = "Power", width = 44, tip = "Stats weighted for the role. Point at a row for the sum." },
+	{ key = "value", label = "Per 1g", width = 46,
+		tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
+	{ key = "price", label = "Price", width = 48, tip = function()
+		return ("Price in %s."):format(Twink.HomeLabel())
+	end },
+	{ key = "vsUsual", label = "Usual", width = 44, tip = "Price against its usual. Green: cheap today." },
+}
 
 -- "30m", "1h", "20s".
 function Consumables.LastsLabel(lasts)
@@ -278,13 +234,12 @@ function Consumables.LastsLabel(lasts)
 end
 
 function Consumables.FillRow(cells, entry)
-	cells[1]:SetText(entry.slot)
+	cells[1]:SetText(entry.stats)
 	cells[2]:SetText(W.ColoredItemName(entry.item, entry.name))
-	cells[3]:SetText(entry.effect)
-	cells[4]:SetText(Twink.Points(entry.power))
-	cells[5]:SetText(Twink.PerGoldLabel(entry.value))
-	cells[6]:SetText(ShortMoney(entry.price))
-	cells[7]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
+	cells[3]:SetText(Twink.Points(entry.power))
+	cells[4]:SetText(Twink.PerGoldLabel(entry.value))
+	cells[5]:SetText(ShortMoney(entry.price))
+	cells[6]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
 end
 
 function Consumables.ShowTooltip(row, entry)
@@ -296,6 +251,7 @@ function Consumables.ShowTooltip(row, entry)
 	end
 	GameTooltip_AddHighlightLine(GameTooltip, ("Power %s: %s"):format(Twink.Points(entry.power), table.concat(parts, ", ")),
 		true)
-	GameTooltip_AddHighlightLine(GameTooltip, ("%s, lasts %s"):format(entry.group, Consumables.LastsLabel(entry.lasts)))
+	GameTooltip_AddHighlightLine(GameTooltip, ("%s: %s, lasts %s"):format(entry.group, entry.effect,
+		Consumables.LastsLabel(entry.lasts)), true)
 	GameTooltip:Show()
 end
