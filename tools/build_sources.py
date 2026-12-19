@@ -893,15 +893,18 @@ RACES_SIDE = {77: "A", 178: "H"}
 ATT_GONE = {1, 2}
 REPEATABLE = 1  # quest_template.SpecialFlags
 CHAIN_MOST = 12
+# item_template.class: weapons and armor.
+GEAR_CLASSES = {2, 4}
 
 
-def box_rolls(entries, references, sellable, scale=1.0, depth=0):
+def box_rolls(entries, references, sellable, vendored, scale=1.0, depth=0):
     """What opening a box rolls, from its loot table: [[[item, chance, units], ...], ...],
     each roll giving one of its outcomes at most, the rolls apart from each other. An entry
     of no group is a roll of its own; a group gives one of its members (a chance of 0 shares
     what the set chances leave). A reference is read as the rolls of its table, each at the
     reference's chance, as often as it is read (maxcount): what it gives together is taken
-    as apart. Only what `sellable` knows (items that can go on the auction house) is kept."""
+    as apart. Only what `sellable` knows (items that can go on the auction house) is kept,
+    and gear, bound or not, with what a vendor pays for it (`vendored`) as a fourth value."""
     groups = {}
     for entry in entries:
         groups.setdefault(entry[2], []).append(entry)
@@ -917,9 +920,10 @@ def box_rolls(entries, references, sellable, scale=1.0, depth=0):
             odds = scale * share / 100
             if count < 0:
                 if depth < 3:
-                    rolls += box_rolls(references.get(-count, []), references, sellable, odds, depth + 1) * max(most, 1)
-            elif item in sellable and odds >= 0.0005:
-                outcomes.append([item, round(odds, 4), round((count + max(most, count)) / 2, 2)])
+                    rolls += box_rolls(references.get(-count, []), references, sellable, vendored, odds, depth + 1) * max(most, 1)
+            elif (vendored[item] > 0 if item in vendored else item in sellable) and odds >= 0.0005:
+                outcomes.append([item, round(odds, 4), round((count + max(most, count)) / 2, 2)]
+                                + ([vendored[item]] if item in vendored else []))
         if group:
             rolls += [outcomes] if outcomes else []
         else:
@@ -933,15 +937,17 @@ def gambles_of(dump, again):
       bets = {quest: {name, box, cost = [[item, count]], side (A or H when only one may),
               npc (who takes it), at = [map, x, y] (percent across and down), level,
               after = [quests to do first, the earliest first]}},
-      boxes = {box: its rolls (box_rolls), of what the auction house takes},
+      boxes = {box: its rolls (box_rolls), of what the auction house takes, and of gear},
       quests = {quest: title} of the quests named in after }.
     Which turn-ins Forever has, what they take, where and after which quests is
     AllTheThings' (again: extract's fourth); what a box holds and how often is classic-db's
     item_loot_template, and the titles are its quest_template's. A turn-in asking for
     anything bound, or whose box holds nothing that can be sold, is left out; of several
     alike (the same cost, box and side) the first is kept."""
-    bonding = {int(r["entry"]): int(r["bonding"]) for r in sql_rows(dump, "item_template")}
-    sellable = {item for item, bound in bonding.items() if bound in TRADEABLE}
+    items = list(sql_rows(dump, "item_template"))
+    sellable = {int(r["entry"]) for r in items if int(r["bonding"]) in TRADEABLE}
+    # Gear goes to a vendor, not the auction house (the user, 2026-12-18): it seldom sells there.
+    vendored = {int(r["entry"]): int(r["SellPrice"]) for r in items if int(r["class"]) in GEAR_CLASSES}
     quests = {int(r["entry"]): r for r in sql_rows(dump, "quest_template")}
     loot = loot_tables(dump, "item_loot_template")
     references = loot_tables(dump, "reference_loot_template")
@@ -971,7 +977,7 @@ def gambles_of(dump, again):
         box = next((item for item in given if item in loot), None)
         if not box or not cost or any(item not in sellable for item, _ in cost):
             continue
-        rolls = boxes.get(box) or box_rolls(loot[box], references, sellable)
+        rolls = boxes.get(box) or box_rolls(loot[box], references, sellable, vendored)
         side = ATT_SIDE.get(turnin.get("r")) or (classic and RACES_SIDE.get(int(classic["RequiredRaces"]))) or None
         alike = (tuple(map(tuple, cost)), box, side)
         if not rolls or alike in seen:
@@ -1314,7 +1320,8 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
             "-- takes: { item, count }; its box; side; who takes it, at = { map, x, y }; after: the quests",
             "-- before it), which Forever has by AllTheThings; boxes by item: its rolls, each a list of",
             "-- { item, chance, units } of which it gives one at most, from the same classic-db, only what",
-            "-- the auction house takes; quests: the titles of those named in after.",
+            "-- the auction house takes, and gear, with what a vendor pays as a fourth; quests: the titles of",
+            "-- those named in after.",
             "gambles = {", "bets = {"]
     gambles = gambles or {}
     out += [f"  [{quest}]={lua_value(bet)}," for quest, bet in sorted((gambles.get("bets") or {}).items())]

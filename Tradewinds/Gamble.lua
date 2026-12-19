@@ -1,8 +1,9 @@
 -- The Gamble tab: turn-ins that are a bet. A quest done again and again takes goods the
 -- auction house sells and gives a box of this and that; each row sets what the goods cost
 -- there beside what the box holds on average, sold there after the cut, with the chance a
--- box pays for itself and its dearest find. Only what the house takes counts: a find that
--- binds, or that nobody lists and that has no usual price, is worth nothing here.
+-- box pays for itself and its dearest find. Gear among the finds goes to a vendor, as it
+-- seldom sells; of the rest only what the house takes counts: a find that binds, or that
+-- nobody lists and that has no usual price, is worth nothing here.
 --
 -- Which turn-ins Forever has, what they take, where and after which quests is
 -- AllTheThings'; what a box holds, and how often, is cmangos' classic-db (Sources.lua's
@@ -16,7 +17,8 @@ ns.Gamble = Gamble
 
 -- bets: quest -> { name, box, cost = { { item, count } }, side, npc, at = { map, x, y }, level,
 -- after = { quests before it, the earliest first } }; boxes: box item -> its rolls, each a
--- list of { item, chance, units } of which it gives one at most; quests: quest -> title.
+-- list of { item, chance, units, what a vendor pays (gear only) } of which it gives one at
+-- most; quests: quest -> title.
 local data = Tradewinds_Sources and Tradewinds_Sources.gambles or {}
 local BETS, BOXES, QUESTS = data.bets or {}, data.boxes or {}, data.quests or {}
 
@@ -39,15 +41,22 @@ local function UnitValue(listings, houseKey, item, keep)
 	return price and price * keep or nil
 end
 
+-- What one of an outcome's item brings: gear what a vendor pays, the rest what worth says.
+local function Each(outcome, worth)
+	return outcome[4] or worth(outcome[1])
+end
+
 -- A box's finds, priced: { value (of a box on average), finds = { { item, chance, units,
--- worth (of that find when it comes) } }, the dearest first, best (the dearest) }.
+-- worth (of that find when it comes), vendor (true for gear) } }, the dearest first, best
+-- (the dearest) }.
 local function Priced(rolls, worth)
 	local value, finds = 0, {}
 	for _, roll in ipairs(rolls) do
 		for _, outcome in ipairs(roll) do
-			local each = worth(outcome[1])
+			local each = Each(outcome, worth)
 			if each then
-				local find = { item = outcome[1], chance = outcome[2], units = outcome[3], worth = each * outcome[3] }
+				local find = { item = outcome[1], chance = outcome[2], units = outcome[3], worth = each * outcome[3],
+					vendor = outcome[4] ~= nil }
 				value = value + find.chance * find.worth
 				finds[#finds + 1] = find
 			end
@@ -77,7 +86,7 @@ function Gamble.Win(rolls, worth, cost)
 	for _, roll in ipairs(rolls) do
 		local gains, none = {}, 1
 		for _, outcome in ipairs(roll) do
-			local each = worth(outcome[1])
+			local each = Each(outcome, worth)
 			local steps = each and math.min(STEPS, math.floor(each * outcome[3] / step)) or 0
 			if steps > 0 then
 				gains[#gains + 1] = { steps, outcome[2] }
@@ -100,7 +109,8 @@ function Gamble.Win(rolls, worth, cost)
 			odds = after
 		end
 	end
-	return odds[STEPS]
+	-- The sums leave a rounding's hair under nothing at times.
+	return math.max(0, odds[STEPS])
 end
 
 ------------------------------------------------------------------------
@@ -202,7 +212,7 @@ local COLUMNS = {
 	{ key = "name", label = "Turn-in", width = 170, left = true },
 	{ key = "takesText", label = "Takes", width = 150, left = true, tip = "What one turn-in takes." },
 	{ key = "cost", label = "Cost", width = 60, tip = "At market value." },
-	{ key = "pays", label = "Pays", width = 60, tip = "An average box, sold at auction after the cut." },
+	{ key = "pays", label = "Pays", width = 60, tip = "An average box: gear vendored, the rest auctioned after the cut." },
 	{ key = "profit", label = "Profit", width = 64, tip = "Pays less Cost." },
 	{ key = "win", label = "Win", width = 44, tip = "Chance a box pays its cost." },
 	{ key = "bestWorth", label = "Jackpot", width = 150, left = true, tip = "Its dearest find." },
@@ -264,7 +274,8 @@ local function ShowTooltip(row, entry)
 		local find = entry.finds[index]
 		local units = find.units ~= 1 and (("%.3g "):format(find.units)) or ""
 		GameTooltip_AddColoredDoubleLine(GameTooltip,
-			("%.3g%%  %s%s"):format(find.chance * 100, units, Market:ItemName(find.item) or ("item " .. find.item)),
+			("%.3g%%  %s%s%s"):format(find.chance * 100, units, Market:ItemName(find.item) or ("item " .. find.item),
+				find.vendor and " (vendor)" or ""),
 			Money(find.worth), HIGHLIGHT_FONT_COLOR, HIGHLIGHT_FONT_COLOR, false)
 	end
 	if #entry.finds > FINDS_SHOWN then

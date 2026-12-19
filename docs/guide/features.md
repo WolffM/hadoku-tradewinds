@@ -1004,7 +1004,7 @@ It is priced in your faction's auction house, and lists only what your side may 
 | Turn-in | The quest                                                                    |
 | Takes   | What one turn-in takes; red when fewer are listed than it takes              |
 | Cost    | That, at market value                                                        |
-| Pays    | An average box: each find's chance times its cheapest listing after the cut  |
+| Pays    | An average box: each find's chance times its cheapest listing after the cut, gear at what a vendor pays |
 | Profit  | Pays less Cost                                                               |
 | Win     | The chance one box is worth its cost or more                                 |
 | Jackpot | The box's dearest find, and what it fetches                                  |
@@ -1014,7 +1014,8 @@ It is priced in your faction's auction house, and lists only what your side may 
 Only what the auction house takes counts. A turn-in asking for anything that binds is
 not listed, and of a box's finds only those that can be sold at auction are worth
 anything: one nobody lists counts at its usual price, and one with neither counts for
-nothing. The row's tooltip gives what the turn-in takes and how many are listed, who
+nothing. Weapons and armor are the exception: they seldom sell, so each counts at what a
+vendor pays for it, bound or not, and the tooltip marks it "(vendor)". The row's tooltip gives what the turn-in takes and how many are listed, who
 takes it and where, every quest of the chain before it with those done marked, and the
 box's twelve dearest finds with their chances. Click a row for the game's waypoint on
 who takes it; right-click puts what it takes on the shopping list. **Options** shows the
@@ -1023,8 +1024,7 @@ turn-ins whose goods nobody lists now.
 What it does not do: which turn-ins Forever has, what they take and the quests before
 them are AllTheThings'; what a box holds and how often is the classic world's, from
 cmangos' classic-db, and Forever may have changed either. Forever's own boxes are not
-in it. A find is priced at its cheapest listing, which for gear that seldom sells is
-more than it is likely to fetch soon. Win counts each find at whole 200ths of the cost,
+in it. What a vendor pays for gear is classic's too. Win counts each find at whole 200ths of the cost,
 rounded down, so it reads a little low. Nothing of it is yet seen in the game.
 
 ## Power-up

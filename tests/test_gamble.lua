@@ -21,7 +21,8 @@ end
 -- Four turn-ins and two boxes.
 -- 7001, for either side: 10 Herb A for box 960, after quests 6999 and 7000. The box rolls four
 --   times: two Oil O half the time; an Elixir E (10%) or five Cloth C (40%), never both; an item
---   nobody knows, always; a Potion P 5% of the time.
+--   nobody knows, always; a Potion P 5% of the time; gear (Batch B stands in) a vendor pays 8
+--   for, a quarter of the time.
 -- 7002, the Alliance's: 100 Cloth C and 200 Oil O for box 961, which always holds ten Herb A.
 -- 7003, the Horde's, for the same box. 7004 takes an item nobody lists.
 local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
@@ -39,16 +40,18 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 				[7004] = { box = 961, cost = { { 777, 1 } } },
 			},
 			boxes = {
-				[960] = { { { 103, 0.5, 2 } }, { { 104, 0.1, 1 }, { 108, 0.4, 5 } }, { { 999, 1, 1 } }, { { 102, 0.05, 1 } } },
+				[960] = { { { 103, 0.5, 2 } }, { { 104, 0.1, 1 }, { 108, 0.4, 5 } }, { { 999, 1, 1 } }, { { 102, 0.05, 1 } },
+					{ { 105, 0.25, 1, 8 } } },
 				[961] = { { { 100, 1, 10 } } },
 			},
 			quests = { [6999] = "A Druid's Errand" },
 		}
 	end
 end)
--- id:market:lowest:median:listed:sold. Nobody lists a Potion P; it usually goes for 600.
+-- id:market:lowest:median:listed:sold. Nobody lists a Potion P; it usually goes for 600. The
+-- gear is listed at 5000, which counts for nothing: it goes to the vendor.
 local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
-house.data = "100:20:18:22:2000:900;103:50:40:52:100:800;104:1000:1000:1000:5:1;108:40:40:40:3000:500"
+house.data = "100:20:18:22:2000:900;103:50:40:52:100:800;104:1000:1000:1000:5:1;108:40:40:40:3000:500;105:5000:5000:5000:1:1"
 house.usual = "102:600:14:0"
 Stub.questTitles[7000] = "Oil Research"
 Stub.questTitles[7004] = "Odd Jobs"
@@ -72,9 +75,10 @@ end
 -- What a find fetches is its cheapest listing after the 5% cut: Oil O 40 -> 38, Elixir E
 -- 1000 -> 950, Cloth C 40 -> 38, Herb A 18 -> 17.1; a Potion P, unlisted, its usual 600 -> 570.
 -- 7001 costs 10 Herb A at their market value, 20: 200. Its box, on average:
---   0.5 x 2 x 38 = 38, 0.1 x 950 = 95, 0.4 x 5 x 38 = 76, 0.05 x 570 = 28.5: 237.5, 37.5 over.
+--   0.5 x 2 x 38 = 38, 0.1 x 950 = 95, 0.4 x 5 x 38 = 76, 0.05 x 570 = 28.5, and the gear at
+--   the vendor's 8, 0.25 x 8 = 2: 239.5, 39.5 over.
 --   It pays its 200 with a Potion (570), an Elixir (950), or Cloth and Oil together (190 + 76);
---   Cloth alone (190) or Oil alone (76) do not. Without a Potion: 0.1 + 0.4 x 0.5 = 0.3; so
+--   Cloth alone (190) or Oil alone (76) do not, with the gear's 8 or without. Without a Potion: 0.1 + 0.4 x 0.5 = 0.3; so
 --   0.05 + 0.95 x 0.3 = 0.335.
 -- 7002 costs 100 x 40 + 200 x 50 = 14000, with only 100 Oil O listed; its box is ten Herb A,
 --   171: 13829 under, and it never pays.
@@ -83,10 +87,10 @@ eq(Keys(all), "7001 7002 7004", "the Alliance's bets and those of both, the best
 local oil, cloth, odd = all[1], all[2], all[3]
 eq(oil.name .. ", " .. oil.takesText .. ", " .. oil.cost .. ", " .. oil.boxName, "Herbs for Oil, 10 x Herb A, 200, Box of Oils",
 	"7001: what it takes, at market value, and its box")
-eq(oil.pays, 237.5, "7001: an average box")
-eq(oil.profit, 37.5, "7001: over its cost")
+eq(oil.pays, 239.5, "7001: an average box, its gear at what a vendor pays")
+eq(oil.profit, 39.5, "7001: over its cost")
 eq(oil.win, 0.335, "7001: the chance a box pays its cost")
-eq(oil.bestName .. " " .. oil.bestWorth .. " " .. #oil.finds, "Elixir E 950 4", "7001: its dearest find, of four the house takes")
+eq(oil.bestName .. " " .. oil.bestWorth .. " " .. #oil.finds, "Elixir E 950 5", "7001: its dearest find, of five: four the house takes and the gear")
 eq(oil.finds[2].item .. " " .. oil.finds[2].worth .. " " .. oil.finds[3].item .. " " .. oil.finds[3].worth, "102 570 108 190",
 	"then a Potion P at its usual price, and five Cloth C")
 eq(oil.place .. " " .. oil.firstName .. " " .. tostring(oil.ready), "Zone Z1433 Oil Research false",
@@ -126,8 +130,8 @@ local function Row(index)
 end
 -- Only what the house lists, to begin with: 7001 and 7002.
 eq(#box.provider.list, 2, "two rows: 7004 is left out until Options shows it")
--- 200 is 2s, 237.5 2.4s, 37.5 over 38c in green, 33.5% 34%, the Elixir's 950 9.5s.
-eq(Row(1), "Herbs for Oil | 10 x Herb A | 2s | 2.4s | " .. GREEN_FONT_COLOR:WrapTextInColorCode("38c")
+-- 200 is 2s, 239.5 2.4s, 39.5 over 40c in green, 33.5% 34%, the Elixir's 950 9.5s.
+eq(Row(1), "Herbs for Oil | 10 x Herb A | 2s | 2.4s | " .. GREEN_FONT_COLOR:WrapTextInColorCode("40c")
 	.. " | 34% | 9.5s Elixir E | Zone Z1433 | Oil Research",
 	"a row: turn-in, what it takes, cost, an average box, profit, chance, dearest find, where, the quest first")
 eq(box.rows[2].cells[2].text, RED_FONT_COLOR:WrapTextInColorCode("100 x Cloth C, 200 x Oil O"), "too few listed shows red")
@@ -144,6 +148,7 @@ eq(tip:find("10 Herb A: 0g 2s 0c, 2000 listed", 1, true) ~= nil, true, "the tool
 eq(tip:find("Hand in: Oilman Ott, Zone Z1433 50.0, 25.0", 1, true) ~= nil, true, "who takes it and where")
 eq(tip:find("Quests first / A Druid's Errand (done) / Oil Research", 1, true) ~= nil, true, "the quests before it, the done marked")
 eq(tip:find("Box of Oils", 1, true) ~= nil, true, "its box")
+eq(tip:find("25%  Batch B (vendor)", 1, true) ~= nil, true, "gear among its finds is marked as the vendor's")
 
 -- A click sets the game's waypoint on who takes it.
 box.rows[1].scripts.OnClick(box.rows[1], "LeftButton")

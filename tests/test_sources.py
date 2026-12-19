@@ -64,9 +64,9 @@ class Sources(unittest.TestCase):
 
     def test_gambles_are_turn_ins_for_a_box_of_what_the_auction_house_takes(self):
         # item_template: Morrowgrain (11040), the cache (11887), a Juice and an Elixir none bind,
-        # a Trinket bound when picked up (1), a quest's Pebble (4). The cache's loot: Juice 71.6%
-        # of the time, 1 to 10 of it (5.5); the Trinket and the Pebble, which the auction house
-        # does not take; and of group 1 an Elixir at 25% or, sharing the 75% left, the reference
+        # a Trinket bound when picked up (1), armor (class 4) a vendor pays 250 for, a quest's Pebble (4). The cache's loot: Juice 71.6%
+        # of the time, 1 to 10 of it (5.5); the Trinket, which goes to a vendor, half the time; the Pebble, which the
+        # auction house does not take; and of group 1 an Elixir at 25% or, sharing the 75% left, the reference
         # 500 read twice: there a Juice at 40%, so 0.75 x 0.4 = 0.3 each time.
         # quest_template: 3803 can be made again (SpecialFlags 1) and asks 10 Morrowgrain; 3785
         # and 3781 give the titles of the chain.
@@ -80,8 +80,8 @@ class Sources(unittest.TestCase):
                          + [f"RewItemId{n}" for n in range(1, 5)])
         loot_columns = ["entry", "item", "ChanceOrQuestChance", "groupid", "mincountOrRef", "maxcount", "condition_id"]
         dump = (
-            table("item_template", ["entry", "bonding"],
-                  [(11040, 0), (11887, 1), (1645, 0), (9155, 0), (30, 1), (31, 4)])
+            table("item_template", ["entry", "bonding", "class", "SellPrice"],
+                  [(11040, 0, 7, 5), (11887, 1, 15, 0), (1645, 0, 0, 100), (9155, 0, 0, 200), (30, 1, 4, 250), (31, 4, 12, 0)])
             + table("quest_template", quest_columns, [
                 (3803, 1, 77, "Morrowgrain to Darnassus", 11040, 0, 0, 0, 10, 0, 0, 0, 11887, 0, 0, 0),
                 (3785, 0, 77, "Morrowgrain Research", 11040, 0, 0, 0, 10, 0, 0, 0, 11887, 0, 0, 0),
@@ -94,7 +94,7 @@ class Sources(unittest.TestCase):
         self.assertEqual(gambles, {
             "bets": {3803: {"name": "Morrowgrain to Darnassus", "box": 11887, "cost": [[11040, 10]], "side": "A",
                             "npc": 4217, "at": [1433, 35.2, 8], "level": 47, "after": [3781, 3785]}},
-            "boxes": {11887: [[[1645, 0.716, 5.5]], [[1645, 0.3, 1.0]], [[1645, 0.3, 1.0]], [[9155, 0.25, 1.0]]]},
+            "boxes": {11887: [[[1645, 0.716, 5.5]], [[30, 0.5, 1.0, 250]], [[1645, 0.3, 1.0]], [[1645, 0.3, 1.0]], [[9155, 0.25, 1.0]]]},
             "quests": {3781: "Morrowgrain Research", 3785: "Morrowgrain Research"},
         })
 

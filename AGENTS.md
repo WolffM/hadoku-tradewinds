@@ -403,8 +403,9 @@ agent needs that those do not say.
   turn-ins pass; Cuergo's Gold, the egg quests and the slime samples take bound items. On that
   day's prices every listed one lost: ten Morrowgrain cost 2.48g for a cache of 1.06g, a win 2%
   of the time. Win (`Gamble.Win`) takes a box's rolls as apart from each other, which a
-  reference's are not always. Gear among the finds is priced as listed, though it seldom
-  sells. `recipe_sources.lua`'s `gambles` was put in by hand as `render` writes it, not rebuilt.
+  reference's are not always. Gear among the finds (classic-db's class 2 and 4), bound or not, counts
+  at classic-db's vendor price, never the auction's: the user, the same day ("assume that gear
+  is vendored and everything is auctioned"), after rare greens listed at 66g made the jackpots. `recipe_sources.lua`'s `gambles` was put in by hand as `render` writes it, not rebuilt.
 - **Downloaded databases are untrusted input.** `build_sources.py` runs the
   AllTheThings database as Lua inside a stand-in environment
   (`tools/att_extract.lua`); keep downloads in the cache directory and run
