@@ -117,8 +117,8 @@ eq(tostring(Gamble.Win(coins, Sixty, nil)), "nil", "no cost, no chance")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("gamble")
-eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs .. " " .. tostring(ns.db.options.gambleTab), "10 of 11 true",
-	"/tw gamble opens the tenth tab of eleven, and switches it on")
+eq(TradewindsFrame.selectedTab .. " of " .. TradewindsFrame.numTabs .. " " .. ns.char.tab, "7 of 9 14",
+	"/tw gamble opens the seventh tab of nine, More, on its Gamble page")
 local box
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then box = frame end

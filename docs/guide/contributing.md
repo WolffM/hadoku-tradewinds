@@ -57,7 +57,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Core.lua`       | Saved variables, which house is yours, vendor prices, names asked of the game  |
 | `Tradewinds/Market.lua`     | Prices per house, reagent costs, cut and deposit, the list of recipes          |
 | `Tradewinds/Widgets.lua`    | Number formatting and the sortable list every tab is built from                |
-| `Tradewinds/UI.lua`         | The window, its tabs (two optional), the crafting page and the breakdown, the options page |
+| `Tradewinds/UI.lua`         | The window, its tabs, the crafting page and the breakdown, the options page |
 | `Tradewinds/Transfer.lua`   | The Blackwater page: the comparison and its list                               |
 | `Tradewinds/Holdings.lua`   | The Holdings page: reading bags and banks, and the list against usual prices   |
 | `Tradewinds/History.lua`    | The History page: listings as posted, crafts as made, the rest from the mail   |

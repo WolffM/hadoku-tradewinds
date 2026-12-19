@@ -9,16 +9,23 @@ the Options page, and dragging moves it round the minimap's edge. Tradewinds is
 also in the minimap's list of addons, which opens it the same way, button or
 not. Eight tabs sit
 under the window: **Holdings**, **History**, **Crafting**, **Blackwater**,
-**Speculation**, **Disenchant**, **Gathering** (`/tw gather`) and, last, **Settings** (`/tw settings`), which
-shows that Options page's text and switches in the window. Three more, **Writs & Crates**, **Power-up** and **Gamble**,
-are off until ticked on that Options page, or until asked for by name (`/tw writs`,
-`/tw crates`, `/tw gear`, `/tw consumables`, `/tw powerup`, `/tw gamble`), which ticks it. Every
+**Speculation**, **Gathering** (`/tw gather`), **More** and, last, **Settings** (`/tw settings`), which
+shows that Options page's text and switches in the window. One more, **Power-up**,
+is off until ticked on that Options page, or until asked for by name (`/tw gear`,
+`/tw consumables`, `/tw powerup`), which ticks it. Every
 tab but Settings has a switch there: one switched off goes from under the window
 until ticked again or asked for by name (`/tw bank`, `/tw history`, a profession's
-name), and the window opens on Crafting, or the first tab left, in its place. Writs and
-Crates share a tab, with tabs of their own at its top to choose between them; it
-opens on whichever was last open. Crafting does the same with **Profit** and
+name), and the window opens on Crafting, or the first tab left, in its place. **More** holds
+four pages, **Disenchant** (`/tw de`), **Writs** (`/tw writs`), **Crates** (`/tw crates`) and
+**Gamble** (`/tw gamble`), with tabs of their own at its top to choose between them; it
+opens on whichever was last open, Disenchant to begin with. Crafting does the same with **Profit** and
 **Advance**, and Power-up with **Gear** and **Consumables**.
+
+The Settings page is in four parts: **Tabs**, a switch for each tab, two a row;
+**History and leveling**; **Outside the window**, the minimap button and the tooltip's
+Disenchant line; and **Data**, whose prices and recipes these are. Where it is too short
+for all of it, as under Options › AddOns in a small window, it scrolls.
+
 The bottom line says which auction house the prices are from, how old they are
 and when the next ones are due. After a full scan at the auction house, by
 Tradewinds or Auctionator, it gives the scan's time instead ("Prices 14:30 full
@@ -688,7 +695,7 @@ It watches your faction's house only.
 
 ## Craftsman's Writs
 
-**Writs**, under the Writs & Crates tab (switched on under Options › AddOns), or `/tw writs`, lists every Craftsman's Writ with what it
+**Writs**, under the More tab, or `/tw writs`, lists every Craftsman's Writ with what it
 costs to fill. A writ is a crafting order: it starts a quest to take one crafted
 item (200 for ammunition) to a customer, for reputation with the supply faction
 and a little gold. Since the hotfixes of 2026-12-08 each writ can be done once
@@ -821,7 +828,7 @@ forgotten in the game stays remembered.
 
 ## Waylaid Crates
 
-**Crates**, under the Writs & Crates tab, or `/tw crates`, lists the 30 Waylaid Crates with the
+**Crates**, under the More tab, or `/tw crates`, lists the 30 Waylaid Crates with the
 cheapest way to fill each. A crate takes any one of the goods it lists, such as
 20 Peacebloom or 10 Briarthorn for an Apprentice Herbs crate. Marcy Baker or
 Dokimi pays Merchant's Favor and a little silver for it, whatever fills it: 5,
@@ -851,7 +858,7 @@ out: the guides disagree on what they cost and give.
 
 ## Disenchanting
 
-The **Disenchant** tab, or `/tw de`, lists gear that can be disenchanted beside
+**Disenchant**, under the More tab, or `/tw de`, lists gear that can be disenchanted beside
 what disenchanting it is expected to give, priced in your faction's house and
 at Blackwater side by side. The dropdown at the top picks the gear: **Buy to
 disenchant** lists what either house has up, and **What you hold** lists what
@@ -994,7 +1001,7 @@ says is not yet seen.
 
 ## Gamble
 
-The **Gamble** tab, or `/tw gamble`, lists turn-ins that are a bet: a quest you can do
+**Gamble**, under the More tab, or `/tw gamble`, lists turn-ins that are a bet: a quest you can do
 again and again that takes goods the auction house sells and gives a box of this and
 that, such as ten Morrowgrain in Darnassus or Thunder Bluff for a Cenarion Circle Cache.
 It is priced in your faction's auction house, and lists only what your side may hand in.

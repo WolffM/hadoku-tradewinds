@@ -169,7 +169,7 @@ local switch
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") == "disenchantTooltip" then switch = frame end
 end
-eq(switch.Text.text, "Show what disenchanting gives in item tooltips", "a switch for it under Options > AddOns")
+eq(switch.Text.text, "What disenchanting gives, in item tooltips", "a switch for it under Options > AddOns")
 switch:SetChecked(true)
 switch.scripts.OnClick(switch)
 eq(options.disenchantTooltip, true, "which switches it on")
@@ -199,7 +199,7 @@ eq(ItemTooltip(700), "Auction 0g 12s 0c", "and switched off again, it is gone")
 
 -- The page ------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("de")
-eq(TradewindsFrame.selectedTab, 6, "/tw de opens the sixth tab")
+eq(TradewindsFrame.selectedTab .. " " .. ns.char.tab, "7 8", "/tw de opens the seventh tab, More, on its Disenchant page")
 local box = Stub.FindByTemplate("WowScrollBoxList", 2) -- after the crafting tab's
 local function Row(index)
 	local cells = {}

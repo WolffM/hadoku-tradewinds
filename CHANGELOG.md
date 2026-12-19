@@ -5,7 +5,10 @@ What changed for players, newest first. The full guide is at
 
 ## Unreleased
 
-- A new tab, **Gamble** (`/tw gamble`): turn-ins you can make again and again for a box of
+- Fewer tabs: **Disenchant**, **Writs**, **Crates** and the new Gamble page share one tab,
+  **More**, shown from the start. The Settings page is in parts under headings, its tab
+  switches two a row, and scrolls where it is too short.
+- A new page under More, **Gamble** (`/tw gamble`): turn-ins you can make again and again for a box of
   this and that, such as Morrowgrain in Darnassus. Each shows what it takes at auction
   against what the box holds on average, the chance a box pays for itself, its dearest
   find, where to hand it in and the quest to do first. Gear in a box counts at what a vendor

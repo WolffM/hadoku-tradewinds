@@ -8,7 +8,7 @@ local Stub = { frames = {}, printed = {}, popups = {}, timers = {}, sellPrice = 
 -- Widgets
 ------------------------------------------------------------------------
 -- Children a Blizzard template gives a frame (parentKey), by name.
-local TEMPLATE_CHILDREN = { Inset = true, Text = true, CloseButton = true, NineSlice = true }
+local TEMPLATE_CHILDREN = { Inset = true, Text = true, CloseButton = true, NineSlice = true, ScrollBar = true }
 
 local Widget = {}
 local methods = {}
@@ -44,6 +44,8 @@ end
 function methods:UnregisterEvent(event)
 	if self.events then self.events[event] = nil end
 end
+-- A line of text, whatever it says.
+function methods:GetStringHeight() return 12 end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 function methods:IsEnabled() return not self.disabled end
@@ -66,6 +68,7 @@ function methods:SetID(id) self.id = id end
 -- Anchors, kept so a test can tell what a widget follows: { point, relativeTo, ... }.
 function methods:SetPoint(...) self.points = self.points or {}; self.points[#self.points + 1] = { ... } end
 function methods:ClearAllPoints() self.points = {} end
+function methods:SetScrollChild(child) self.scrollChild = child end
 function methods:GetID() return self.id or 0 end
 function methods:SetText(text) self.text = text end
 function methods:SetTexture(texture) self.texture = texture end
@@ -77,6 +80,7 @@ function methods:GetParent() return self.parent end
 function methods:SetPropagateMouseClicks(propagate) self.propagatesClicks = propagate end
 function methods:SetWidth(width) self.width = width end
 function methods:SetSize(width, height) self.width, self.height = width, height end
+function methods:SetHeight(height) self.height = height end
 function methods:GetStringWidth() return 100 end
 -- 6 a character; a template's label shows the text its button was given.
 function methods:GetUnboundedStringWidth()

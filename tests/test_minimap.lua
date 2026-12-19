@@ -28,7 +28,7 @@ local switch
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "UICheckButtonTemplate" and rawget(frame, "option") == "minimapButton" then switch = frame end
 end
-eq(switch.Text.text, "Show a minimap button", "the options page has a switch for it")
+eq(switch.Text.text, "Minimap button", "the options page has a switch for it")
 switch.scripts.OnShow(switch)
 eq(switch:GetChecked(), true, "ticked at first")
 switch:SetChecked(false)

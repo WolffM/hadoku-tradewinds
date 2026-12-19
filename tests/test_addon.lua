@@ -685,11 +685,13 @@ eq(box.rows[1].cells[4].text, "60c", "the deposit appears once the item has load
 Tradewinds_Toggle()
 eq(TradewindsFrame.shown, false, "toggling again closes the window")
 
--- Options > AddOns has a page of its own, with the credits and a way in.
+-- Options > AddOns has a page of its own, with the credits and a way in, all in the body of
+-- a scroll frame on it.
 eq(Stub.settings and Stub.settings.name, "Tradewinds", "the addon has a page under Options > AddOns")
 local credited, openButton = false, nil
 for _, widget in ipairs(Stub.frames) do
-	if widget.parent == Stub.settings.frame then
+	local body = widget.parent
+	if body and body.parent and body.parent.template == "ScrollFrameTemplate" and body.parent.parent == Stub.settings.frame then
 		credited = credited or (widget.text or ""):find("Data by Umbral Market, https://umbralmarket.com/forever", 1, true) ~= nil
 		if widget.text == "Open Tradewinds" then openButton = widget end
 	end

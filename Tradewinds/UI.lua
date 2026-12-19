@@ -80,8 +80,8 @@ local state = {
 
 -- The pages of the window; ns.char.tab keeps the one last open, so their numbers stay as
 -- they were saved. Each has a tab under the window but Crafting's two (Profit and Advance),
--- Writs and Crates, and Power-up's two (Gear and Consumables), each two sharing one and
--- chosen by the tabs at its top.
+-- More's four (Disenchant, Writs, Crates and Gamble) and Power-up's two (Gear and
+-- Consumables), which share one and are chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
 	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES, TAB_SETTINGS, TAB_GATHERING, TAB_GAMBLE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 -- Pages that share a tab under the window: their labels at its top, where those stand, and
@@ -93,11 +93,14 @@ local CRAFTING_GROUP = {
 	pages = { TAB_CRAFTING, TAB_ADVANCE }, labels = { "Profit", "Advance" }, saved = "craftingTab", x = 198, width = 72,
 }
 UI.CRAFT_CONTROLS_X = 354
+-- The More tab: the sidelines, four pages 84 wide each ("Disenchant" needs it), after a
+-- page's search box at the left. It opens on Disenchant until another was open.
 local WRITS_GROUP = {
-	pages = { TAB_WRITS, TAB_CRATES }, labels = { "Writs", "Crates" }, saved = "sharedTab", x = 300, width = 72,
+	pages = { TAB_DISENCHANT, TAB_WRITS, TAB_CRATES, TAB_GAMBLE }, labels = { "Disenchant", "Writs", "Crates", "Gamble" },
+	saved = "sharedTab", x = 300, width = 84,
 }
--- Where a Writs & Crates page's own tabs start, clear of Writs and Crates.
-UI.WRITS_CONTROLS_X = 456
+-- Where a More page's own controls start, clear of its four tabs: 300 + 4 x 84, and 12.
+UI.WRITS_CONTROLS_X = 648
 -- Power-up's stand after the row its two pages share: class, level and search.
 local POWERUP_GROUP = {
 	pages = { TAB_TWINK, TAB_CONSUMABLES }, labels = { "Gear", "Consumables" }, saved = "powerupTab", x = 500, width = 90,
@@ -115,11 +118,9 @@ local TABS = {
 	{ "Crafting", CRAFTING_GROUP, "craftTab" },
 	{ false, TAB_BLACKWATER, "blackwaterTab" },
 	{ "Speculation", TAB_SPECULATION, "speculationTab" },
-	{ "Disenchant", TAB_DISENCHANT, "disenchantTab" },
 	{ "Gathering", TAB_GATHERING, "gatheringTab" },
-	{ "Writs & Crates", WRITS_GROUP, "writsTab" },
+	{ "More", WRITS_GROUP, "moreTab" },
 	{ "Power-up", POWERUP_GROUP, "twinkTab" },
-	{ "Gamble", TAB_GAMBLE, "gambleTab" },
 	{ "Settings", TAB_SETTINGS },
 }
 -- page -> its tab under the window.
@@ -1162,7 +1163,7 @@ local function CurrentTab()
 	end
 end
 
--- The tabs under the window, as on the auction house; those at the top of a tab two pages
+-- The tabs under the window, as on the auction house; those at the top of a tab that pages
 -- share, as the spellbook's, are each group's own (group.tabs).
 local tabButtons
 
@@ -1424,7 +1425,7 @@ function UI:Open(profession)
 	end
 end
 
--- Shows or hides a tab under the window (option: TABS' third field, as "writsTab"), or a page
+-- Shows or hides a tab under the window (option: TABS' third field, as "moreTab"), or a page
 -- of a group (PAGE_OPTION). A page whose tab goes while it is open gives way to Crafting, or
 -- the first tab shown.
 function UI:SetTabShown(option, shown)
@@ -1523,46 +1524,40 @@ end
 local settingsCategory -- Tradewinds' page under Options > AddOns, once registered
 local settingsPage -- the window's Settings tab, once shown
 
--- What the page under Options > AddOns and the window's Settings tab both show: what the
--- addon is, whose data it shows, and a switch for each setting; withOpen adds a button that
--- opens the window. Returns the switches. Umbral Market asks for its credit in an addon's
--- options panel too.
+-- The settings' text is this wide on both pages; the tab switches stand in two columns of it.
+local SETTINGS_WIDTH, SETTINGS_COLUMN = 600, 300
+local SWITCH_HEIGHT, HEADING_HEIGHT = 28, 18
+
+-- What the page under Options > AddOns and the window's Settings tab both show, in a scroll
+-- frame whose bar shows only when the page is too short for it: a switch for each setting
+-- under a heading of its kind (the tabs, two a row; History and leveling; outside the
+-- window), then what the addon is and whose data it shows; withOpen adds a button that opens
+-- the window. Returns the switches. Umbral Market asks for its credit in an addon's options
+-- panel too.
 local function BuildSettings(panel, withOpen)
-	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -16)
-	title:SetText("Tradewinds")
+	local scroll = CreateFrame("ScrollFrame", nil, panel, "ScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 8, -8)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+	scroll.ScrollBar:SetHideIfUnscrollable(true)
+	local body = CreateFrame("Frame", nil, scroll)
+	body:SetSize(SETTINGS_WIDTH + 16, 1)
+	scroll:SetScrollChild(body)
 
-	local about = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-	about:SetWidth(560)
-	about:SetJustifyH("LEFT")
-	about:SetText("What is worth crafting, what is worth carrying from Blackwater, what in your banks is worth selling, what your trades made, which cheap reagents of dear goods to speculate on, what is worth disenchanting, what gear to buy a twink, and which consumables give the most power for their price. Type /tw to open it, or bind a key to it under Key Bindings.")
-
-	local above = about
-	if withOpen then
-		local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-		open:SetSize(160, 24)
-		open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -12)
-		open:SetText("Open Tradewinds")
-		open:SetScript("OnClick", function()
-			UI:Open()
-		end)
-		above = open
+	-- Each part in order: { region, x, gap above, height (nil: a text's own), stay (true when
+	-- the next stands beside it) }.
+	local parts, switches = {}, {}
+	local function Place(region, x, gap, height, stay)
+		parts[#parts + 1] = { region, x, gap, height, stay }
 	end
-
-	local credits = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	credits:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
-	credits:SetWidth(560)
-	credits:SetJustifyH("LEFT")
-	credits:SetText(("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
-		ns.CREDIT, ns.HOME))
-
-	-- What only some players want, off until switched on here: a tick box for each. Profession
-	-- leveling, which most do, is on until switched off.
-	local previous, switches = credits, {}
-	local function Switch(option, label, apply)
-		local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-		check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", previous == credits and -4 or 0, previous == credits and -16 or 0)
+	local function Text(font, text, gap, height)
+		local line = body:CreateFontString(nil, "ARTWORK", font)
+		line:SetWidth(SETTINGS_WIDTH)
+		line:SetJustifyH("LEFT")
+		line:SetText(text)
+		Place(line, 8, gap, height)
+	end
+	local function Switch(option, label, apply, x, stay)
+		local check = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
 		check.Text:SetFontObject("GameFontHighlight")
 		check.Text:SetText(label)
 		check:SetScript("OnShow", function(self)
@@ -1572,16 +1567,37 @@ local function BuildSettings(panel, withOpen)
 			apply(self:GetChecked())
 		end)
 		check.option = option
-		previous = check
 		switches[#switches + 1] = check
+		Place(check, x or 4, 0, SWITCH_HEIGHT, stay)
 	end
+
+	Text("GameFontNormalLarge", "Tradewinds", 8, HEADING_HEIGHT)
+	Text("GameFontHighlight", "Which trades are worth making, and what they earned. /tw opens it; a key can be bound under Key Bindings.", 6)
+	if withOpen then
+		local open = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
+		open:SetSize(160, 24)
+		open:SetText("Open Tradewinds")
+		open:SetScript("OnClick", function()
+			UI:Open()
+		end)
+		Place(open, 8, 10, 24)
+	end
+
+	Text("GameFontNormal", "Tabs", 16, HEADING_HEIGHT)
+	local optional = {}
 	for _, tab in ipairs(TABS) do
 		if tab[3] then
-			Switch(tab[3], ("Show the %s tab"):format(tab[1] or ns.FACTION_LABEL.neutral), function(shown)
-				UI:SetTabShown(tab[3], shown)
-			end)
+			optional[#optional + 1] = tab
 		end
 	end
+	for index, tab in ipairs(optional) do
+		local left = index % 2 == 1
+		Switch(tab[3], tab[1] or ns.FACTION_LABEL.neutral, function(shown)
+			UI:SetTabShown(tab[3], shown)
+		end, left and 4 or 4 + SETTINGS_COLUMN, left and index < #optional)
+	end
+
+	Text("GameFontNormal", "History and leveling", 16, HEADING_HEIGHT)
 	Switch("leveling", "Profession leveling: the Advance page, and leveling apart in History", function(shown)
 		UI:SetTabShown("leveling", shown)
 	end)
@@ -1589,12 +1605,36 @@ local function BuildSettings(panel, withOpen)
 		ns.db.options.allWays = shown
 		UI:Refresh()
 	end)
-	Switch("minimapButton", "Show a minimap button", function(shown)
+
+	Text("GameFontNormal", "Outside the window", 16, HEADING_HEIGHT)
+	Switch("minimapButton", "Minimap button", function(shown)
 		ns.MinimapButton:SetShown(shown)
 	end)
-	Switch("disenchantTooltip", "Show what disenchanting gives in item tooltips", function(shown)
+	Switch("disenchantTooltip", "What disenchanting gives, in item tooltips", function(shown)
 		ns.db.options.disenchantTooltip = shown
 	end)
+
+	Text("GameFontNormal", "Data", 16, HEADING_HEIGHT)
+	Text("GameFontHighlight", ("Auction prices and recipes: %s, %s\nWhere recipe items come from: the AllTheThings database."):format(
+		ns.CREDIT, ns.HOME), 4)
+
+	-- Down the page, each part under the last; again when shown, a text's height being
+	-- known for sure only once it is drawn.
+	local function Layout()
+		local y = 0
+		for _, part in ipairs(parts) do
+			local region, x, gap, height, stay = part[1], part[2], part[3], part[4], part[5]
+			y = y + gap
+			region:ClearAllPoints()
+			region:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y)
+			if not stay then
+				y = y + (height or region:GetStringHeight())
+			end
+		end
+		body:SetHeight(y + 12)
+	end
+	Layout()
+	scroll:SetScript("OnShow", Layout)
 	return switches
 end
 

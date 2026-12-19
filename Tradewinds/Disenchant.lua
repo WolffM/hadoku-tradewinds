@@ -418,12 +418,12 @@ local function Build(frame)
 
 	local sourceDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
 	sourceDropdown:SetWidth(180)
-	sourceDropdown:SetPoint("TOPLEFT", 70, -30)
+	sourceDropdown:SetPoint("TOPLEFT", UI.WRITS_CONTROLS_X, -30)
 	sourceDropdown:SetupMenu(BuildSourceMenu)
 
 	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
-	searchBox:SetSize(170, 20)
-	searchBox:SetPoint("LEFT", sourceDropdown, "RIGHT", 14, 0)
+	searchBox:SetSize(200, 20)
+	searchBox:SetPoint("TOPLEFT", 76, -32)
 	searchBox:HookScript("OnTextChanged", function(self)
 		local text = self:GetText():lower()
 		if text ~= search then

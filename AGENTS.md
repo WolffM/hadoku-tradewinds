@@ -394,7 +394,16 @@ agent needs that those do not say.
   does (a loop's catch is booked to its water by that name), are unseen. Row icons are the zone's "Explore" achievement's, which Forever's table has.
   All of it checked against the client's interface code and the stub only. The user
   chose (2026-12-14) that loops run only when started by hand.
-- **The Gamble tab's turn-ins are AllTheThings', its boxes classic-db's, unseen in Forever**
+- **Disenchant, Writs, Crates and Gamble are pages of one tab, More** (`WRITS_GROUP` in
+  `UI.lua`, option `moreTab`, on from the start; the user asked on 2026-12-18, to have fewer
+  tabs). The name More is the agent's, not the user's. The old `disenchantTab`, `writsTab`
+  and `gambleTab` settings are no longer read. Four page tabs 84 wide stand from 300 to 636
+  at the window's top, each page's search box before them and its other controls from
+  `UI.WRITS_CONTROLS_X`: that Writs' views and Disenchant's dropdown fit before Options
+  there is unseen. The Settings page (`BuildSettings`) lays its parts down a
+  `ScrollFrameTemplate`'s child by their heights, the bar hidden when nothing scrolls
+  (`SetHideIfUnscrollable`, as `ScrollFrame_OnLoad` calls it); unseen in the game.
+- **The Gamble page's turn-ins are AllTheThings', its boxes classic-db's, unseen in Forever**
   (`gambles_of` in `build_sources.py`, `Gamble.lua`). The user asked for it on 2026-12-18:
   the goods handed in must be buyable at auction and only finds sellable there count, with
   the quests before a turn-in noted. So a turn-in asking for anything bound is left out

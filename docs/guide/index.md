@@ -17,14 +17,17 @@ profession with what its reagents cost, what the product sells for, the profit
 and how fast it sells. The fourth, Blackwater, puts your faction's auction house
 beside the neutral one and shows what carrying an item across would earn. The
 fifth, Speculation, opens on what to sell or buy now, and lists cheap reagents that dear goods are made from, with how
-far their price could rise and how much of them is used. The sixth, Disenchant,
-sets gear on the auction house or in your banks beside what disenchanting it
-should give.
+far their price could rise and how much of them is used. The sixth, Gathering,
+shows where herbs, ore, skins and fish pay best by the hour.
 
-Two more tabs are off until switched on. Writs & Crates sets each Craftsman's
+The seventh, More, holds four sidelines. Disenchant sets gear on the auction house or
+in your banks beside what disenchanting it should give. Writs sets each Craftsman's
 Writ beside the price of the item that fills it, bought or crafted, and what
-that comes to for a thousand reputation, and finds the cheapest fill of each
-Waylaid Crate for its Merchant's Favor. Power-up finds the best gear for sale
+that comes to for a thousand reputation. Crates finds the cheapest fill of each
+Waylaid Crate for its Merchant's Favor. Gamble sets what a turn-in for a box of this
+and that takes at auction beside what the box holds.
+
+One more tab is off until switched on. Power-up finds the best gear for sale
 for a class held at a level cap, and the consumables that give it the most power
 for their price.
 
