@@ -1088,9 +1088,10 @@ worn, so it is the whole score. Point at a row for the stats behind the score.
 
 Consumables are the potions, elixirs, flasks, scrolls, food, armor kits, weapon
 stones, oils and scopes your faction's house has up that the levels allow. Each
-is of a kind: **Food**, what is eaten or drunk; **Enhancement**, what enchants
-gear (stones, oils, kits, scopes); **Elixir**, the rest that lasts half an hour
-or more, flasks and scrolls among them; and **Potion**, what lasts less.
+is of a kind, as the game files it: **Food**, what is eaten or drunk; **Elixir**,
+flasks too; **Potion**; **Enhancement**, what goes on gear (armor kits, scopes,
+stones, oils); and **Misc**, the rest, scrolls among them. The dropdown beside
+the Shopping list button shows one kind, or all.
 What each gives comes from the game's own spell tables: an elixir's Agility, a
 scroll's Stamina, the Well Fed buff a food gives after ten seconds of eating, a
 stone's weapon damage. Its **Power** is those stats weighted for the role, as
@@ -1104,7 +1105,7 @@ holds on Gear too.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
-| Stat        | The one or two stats that give it the most power: STR, INT/SPI      |
+| Effect      | What it gives                                                       |
 | Power       | Its stats weighted for the role                                     |
 | Per 1g      | Power per gold                                                      |
 | Price       | Its price in your faction's house                                   |
@@ -1117,8 +1118,8 @@ less, a potion for one fight, counts once.
 The page is one list, the most power per gold first; a click on a header sorts
 by that column. Only the best of each keeps six of each kind, no two whose power
 comes from the same stats: of two potions that give only Strength, the one with
-more per gold. Point at a row for what it gives, the stats behind its power, its
-kind and how long it lasts.
+more per gold. Point at a row for the stats behind its power, its kind and how
+long it lasts.
 
 ### Both pages
 

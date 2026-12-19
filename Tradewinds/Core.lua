@@ -90,7 +90,7 @@ local DISENCHANT_DEFAULTS = {
 -- The Power-up tab's own, the same on its Gear and Consumables pages. class, role and cap
 -- stay nil until chosen: the character's class, its usual role, and the bracket of its level.
 local TWINK_DEFAULTS = {
-	bestOnly = true,  -- only the best of each slot, or of each stat and kind of consumable
+	bestOnly = true,  -- only the best of each slot, or of each kind of consumable
 	upgrades = false, -- only gear that scores above what the character wears
 	professions = true, -- what needs a profession only when the character played has it, at that skill
 }

@@ -1,6 +1,7 @@
 -- The Power-up tab's Consumables page: what is for sale that makes a character stronger, in
--- one list, what gives the most for its price first. Each is of a kind: food, what enchants gear, and the rest by how long it lasts,
--- elixirs half an hour or more and potions less. The stats each adds are the game's own
+-- one list, what gives the most for its price first, of one kind or all: food, elixirs
+-- (flasks too), potions, what enchants gear, and the rest (scrolls among them), by the game's
+-- item subclasses. The stats each adds are the game's own
 -- (Sources.lua, from its spell tables), and its power those stats weighted for the role as
 -- the Gear page weighs gear's; per gold it counts an hour of what lasts, and one use of the
 -- rest. What only restores health or mana adds no power and is not listed. The row at the
@@ -18,12 +19,14 @@ local COPPER_PER_GOLD = 10000
 -- eat = true for food and drink, enchant = true for what enchants gear }.
 local effects = Tradewinds_Sources and Tradewinds_Sources.consumables or {}
 
--- The kinds.
-local FOOD, ENHANCEMENT, ELIXIR, POTION = "Food", "Enhancement", "Elixir", "Potion"
--- The game's item subclasses of food and drink, and of item enhancements.
-local FOOD_SUBCLASS, ENHANCEMENT_SUBCLASS = 5, 6
--- What lasts this long or more is an elixir, the rest a potion.
-local ELIXIR_SECONDS = 1800
+-- The kinds, in the order the page's dropdown offers them.
+local FOOD, ELIXIR, POTION, ENHANCEMENT, MISC = "Food", "Elixir", "Potion", "Enhancement", "Misc"
+Consumables.KINDS = { FOOD, ELIXIR, POTION, ENHANCEMENT, MISC }
+-- The game's consumable subclasses of each kind: food and drink; elixirs and flasks; potions;
+-- armor kits, scopes and coatings. Scrolls (4) and Other (8) are Misc, unless eaten or put
+-- on gear, as weightstones and oils are.
+local KIND_OF_SUBCLASS = { [5] = FOOD, [2] = ELIXIR, [3] = ELIXIR, [1] = POTION, [6] = ENHANCEMENT,
+	[14] = ENHANCEMENT, [15] = ENHANCEMENT }
 -- How many of each kind the best-only list keeps, no two of them adding the same stats.
 local KEEP = 6
 -- A weapon enchant adds damage a swing: counted as damage a second on a weapon this slow, a
@@ -37,18 +40,6 @@ local PERCENT = { CRIT_RATING = true, CRIT_MELEE_RATING = true, CRIT_SPELL_RATIN
 	HIT_SPELL_RATING = true }
 -- Names for what the game has no stat of.
 local LABEL = { DAMAGE = "Weapon damage", RANGED_DAMAGE = "Ranged damage" }
--- A stat's three letters in the list's Stat column.
-local SHORT = {
-	STRENGTH = "STR", AGILITY = "AGI", STAMINA = "STA", INTELLECT = "INT", SPIRIT = "SPI", ARMOR = "ARM",
-	ATTACK_POWER = "AP", MELEE_ATTACK_POWER = "AP", RANGED_ATTACK_POWER = "RAP", DAMAGE = "DMG",
-	RANGED_DAMAGE = "RDM", SPELL_DAMAGE_DONE = "SPD", SPELL_POWER = "SPD", SPELL_HEALING_DONE = "HEA",
-	FIRE_DAMAGE_DONE = "FIR", FROST_DAMAGE_DONE = "FRO", SHADOW_DAMAGE_DONE = "SHA", ARCANE_DAMAGE_DONE = "ARC",
-	NATURE_DAMAGE_DONE = "NAT", HOLY_DAMAGE_DONE = "HOL", CRIT_RATING = "CRT", CRIT_MELEE_RATING = "CRT",
-	CRIT_RANGED_RATING = "CRT", CRIT_SPELL_RATING = "SCR", HIT_RATING = "HIT", HIT_MELEE_RATING = "HIT",
-	HIT_RANGED_RATING = "HIT", HIT_SPELL_RATING = "SHT", HEALTH = "HP", HEALTH_REGEN = "HP5", MANA = "MP",
-	MANA_REGENERATION = "MP5", POWER_REGEN0 = "MP5", DEFENSE_SKILL_RATING = "DEF", DODGE_RATING = "DOD",
-	PARRY_RATING = "PAR", BLOCK_RATING = "BLK", BLOCK_VALUE = "BLV", SPELL_PENETRATION = "PEN",
-}
 -- What only keeps a character standing: worth buying for a tank alone. Every role's gear
 -- weights count a little armor and health, which put cheap elixirs of armor at the top of a
 -- caster's list (the user, 2026-12-18: "druid caster doesn't need armor potions").
@@ -106,14 +97,14 @@ function Consumables.StatsOf(parts)
 	return table.concat(names, " ")
 end
 
--- Which of the page's lists a consumable is in.
+-- A consumable's kind.
 function Consumables.Group(subclass, effect)
-	if subclass == FOOD_SUBCLASS or effect.eat then
+	if effect.eat then
 		return FOOD
-	elseif subclass == ENHANCEMENT_SUBCLASS or effect.enchant or not effect.lasts then
-		return ENHANCEMENT
+	elseif effect.enchant or not effect.lasts then
+		return KIND_OF_SUBCLASS[subclass] == FOOD and FOOD or ENHANCEMENT
 	end
-	return effect.lasts >= ELIXIR_SECONDS and ELIXIR or POTION
+	return KIND_OF_SUBCLASS[subclass] or MISC
 end
 
 -- What it gives, the most first: "+25 Agility, +2% Critical Strike".
@@ -144,23 +135,11 @@ function Consumables.Value(power, lasts, price)
 	return value
 end
 
--- The Stat column: the stats that add the most of its power, the most first, at most two:
--- "INT/SPI".
-function Consumables.ShortStats(parts)
-	local names = {}
-	for index = 1, math.min(2, #parts) do
-		local stat = parts[index][1]
-		names[index] = SHORT[stat] or Label(stat):sub(1, 3):upper()
-	end
-	return table.concat(names, "/")
-end
-
 -- What is for sale that passes the filter and adds to the role's power, the most power per
--- gold first. Each row has its kind (`group`), power, what it gives (`effect`) and from which
--- stats (`stats`, the Stat column), how long it lasts (PERMANENT for an enchant that stays),
+-- gold first. Each row has its kind (`group`), power, what it gives (`effect`), how long it lasts (PERMANENT for an enchant that stays),
 -- power per gold (`value`) and its price against its usual one (`vsUsual`). The best-only
 -- list keeps the best values of each kind, the best only of those whose power is the same
--- stats (two potions of Strength alone).
+-- stats (two potions of Strength alone). With `filter.kind`, only that kind.
 -- nil when the house has no prices; the second value is how many items the game is still
 -- loading.
 function Consumables:List(filter)
@@ -174,10 +153,10 @@ function Consumables:List(filter)
 	for _, entry in ipairs(found) do
 		local effect = effects[entry.item]
 		entry.power, entry.parts = self:Power(effect, role)
-		if entry.power > 0 and entry.price > 0 then
-			entry.group = self.Group(entry.subclass, effect)
+		local group = self.Group(entry.subclass, effect)
+		if entry.power > 0 and entry.price > 0 and (not filter.kind or filter.kind == group) then
+			entry.group = group
 			entry.effect = self.Describe(effect)
-			entry.stats = self.ShortStats(entry.parts)
 			entry.lasts = effect.lasts or PERMANENT
 			entry.value = self.Value(entry.power, entry.lasts, entry.price)
 			local usual = Market:UsualIn(homeKey, entry.key)
@@ -210,8 +189,8 @@ end
 -- The list
 ------------------------------------------------------------------------
 Consumables.COLUMNS = {
-	{ key = "stats", label = "Stat", width = 56, tip = "The stats it adds most. Point at a row for all." },
-	{ key = "name", label = "Consumable", width = 220, left = true },
+	{ key = "name", label = "Consumable", width = 180, left = true },
+	{ key = "effect", label = "Effect", width = 160, left = true },
 	{ key = "power", label = "Power", width = 44, tip = "Stats weighted for the role. Point at a row for the sum." },
 	{ key = "value", label = "Per 1g", width = 46,
 		tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
@@ -234,8 +213,8 @@ function Consumables.LastsLabel(lasts)
 end
 
 function Consumables.FillRow(cells, entry)
-	cells[1]:SetText(entry.stats)
-	cells[2]:SetText(W.ColoredItemName(entry.item, entry.name))
+	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
+	cells[2]:SetText(entry.effect)
 	cells[3]:SetText(Twink.Points(entry.power))
 	cells[4]:SetText(Twink.PerGoldLabel(entry.value))
 	cells[5]:SetText(ShortMoney(entry.price))
@@ -251,7 +230,6 @@ function Consumables.ShowTooltip(row, entry)
 	end
 	GameTooltip_AddHighlightLine(GameTooltip, ("Power %s: %s"):format(Twink.Points(entry.power), table.concat(parts, ", ")),
 		true)
-	GameTooltip_AddHighlightLine(GameTooltip, ("%s: %s, lasts %s"):format(entry.group, entry.effect,
-		Consumables.LastsLabel(entry.lasts)), true)
+	GameTooltip_AddHighlightLine(GameTooltip, ("%s, lasts %s"):format(entry.group, Consumables.LastsLabel(entry.lasts)))
 	GameTooltip:Show()
 end

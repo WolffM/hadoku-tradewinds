@@ -256,7 +256,7 @@ eq(Keys((List({ cap = 40 }))):find("802", 1, true) ~= nil, true, "plate for a wa
 ITEM_MOD_STRENGTH_SHORT, ITEM_MOD_STAMINA_SHORT, ITEM_MOD_AGILITY_SHORT = "Strength", "Stamina", "Agility"
 RESISTANCE0_NAME = "Armor"
 local Consumables = ns.Consumables
-local GROUP_ORDER = { Food = 1, Enhancement = 2, Elixir = 3, Potion = 4 }
+local GROUP_ORDER = { Food = 1, Enhancement = 2, Elixir = 3, Potion = 4, Misc = 5 }
 local function Consume(filter)
 	local base = Twink:Filter("", "consumables")
 	for key, value in pairs(filter or {}) do base[key] = value end
@@ -278,8 +278,8 @@ end
 -- 20c: 5.6 / 0.002 x 0.5 = 1400.
 -- Light Kit: its Stamina alone, 1 x 0.8 = 0.8, for good, a use, for 5s: 16.
 -- The Mageblood Potion's mana gives a warrior nothing; the Healing Potion adds no stat.
--- Food is eaten; the stone and the kit enchant gear; the elixir lasts half an hour or more,
--- the potions less.
+-- Food is eaten; the stone and the kit enchant gear; the elixir and the potions are so by
+-- their subclasses (2 and 1).
 local used = Consume()
 eq(Keys(used), "826 827 828 813 812 810", "food, enhancements, elixirs, potions, each by value; the Giant "
 	.. "Potion's Strength alone is the Minor Rage Potion's, which gives more for the gold")
@@ -297,8 +297,6 @@ local elixir = Find(used, 813)
 eq(("%s / %s / %s %g, %s %g"):format(elixir.group, elixir.effect, elixir.parts[1][1], elixir.parts[1][3],
 	elixir.parts[2][1], elixir.parts[2][3]), "Elixir / +8 Strength, +4 Stamina / STRENGTH 8, STAMINA 3.2",
 	"what it gives, and what each part adds")
-eq(("%s %s %s"):format(elixir.stats, Find(used, 827).stats, Find(used, 828).stats), "STR/STA DMG STA",
-	"the Stat column: the two stats adding most, three letters each; the kit's armor adds nothing")
 eq(Find(used, 827).effect .. " / " .. Find(used, 828).effect, "+2 Weapon damage / +8 Armor, +1 Stamina",
 	"a stone and a kit")
 eq(("%s %s %s %s %s"):format(Consumables.LastsLabel(Find(used, 812).lasts), Consumables.LastsLabel(elixir.lasts),
@@ -310,13 +308,19 @@ eq(Keys((Consume({ cap = 4 }))), "827 828 813 812", "at 4: the Rage Potion needs
 eq(Keys((Consume({ cap = 29 }))), "826 827 828 813 812 810", "no two potions of the same stats")
 eq(Keys((Consume({ cap = 29, bestOnly = false }))), "826 827 828 813 812 810 811 830", "and all four, not only the best")
 -- A mage's caster: mana a 5 seconds 1, Stamina 0.8 a point; no Strength, Agility, weapon
--- damage, nor armor. The Mageblood Potion: 6 for an hour, for 40c: 1500, an elixir by how long
--- it lasts. The elixir's Stamina alone, 3.2: 1066.7; the kit's 0.8: 16.
-eq(Values((Consume({ class = "MAGE", role = "caster" }))), "828 0.8 16, 829 6 1500, 813 3.2 1066.67",
+-- damage, nor armor. The Mageblood Potion: 6 for an hour, for 40c: 1500, a potion by its
+-- subclass though it lasts. The elixir's Stamina alone, 3.2: 1066.7; the kit's 0.8: 16.
+eq(Values((Consume({ class = "MAGE", role = "caster" }))), "828 0.8 16, 813 3.2 1066.67, 829 6 1500",
 	"a caster's: its own stats only")
+eq(Keys((Consume({ kind = "Potion" }))), "812 810", "one kind only")
+-- The game's subclasses: a flask (3) is an elixir; a scroll (4), and Other (8) neither eaten
+-- nor put on gear, Misc; a scope (14) and a weightstone of Other enchant gear.
+eq(("%s %s %s %s %s"):format(Consumables.Group(3, { lasts = 7200 }), Consumables.Group(4, { lasts = 1800 }),
+	Consumables.Group(8, { lasts = 3600 }), Consumables.Group(14, { enchant = true }),
+	Consumables.Group(8, { lasts = 1800, enchant = true })), "Elixir Misc Misc Enhancement Enhancement",
+	"each kind by its subclass")
 -- A tank: Stamina 1.2, armor 0.05 a point. The kit: 8 x 0.05 + 1.2 = 1.6, for 5s: 32.
-eq(("%g %s"):format(Find(Consume({ role = "tank" }), 828).power, Find(Consume({ role = "tank" }), 828).stats),
-	"1.6 STA/ARM", "a tank's: armor counts")
+eq(Find(Consume({ role = "tank" }), 828).power, 1.6, "a tank's: armor counts")
 -- Any role: the Mageblood Potion's mana at a healer's 1.5, 9; the elixir at strength's 11.2;
 -- the kit at a tank's 1.6.
 local any = Consume({ role = "any" })
@@ -456,21 +460,37 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Stat, Consumable, Power, Per 1g, Price, Usual", "its columns")
+eq(table.concat(headers, ", "), "Consumable, Effect, Power, Per 1g, Price, Usual", "its columns")
+-- The dropdown before the Shopping list button: one kind, or all.
+local kindMenu
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowStyle1DropdownTemplate" and frame.parent == valueBox.parent then kindMenu = frame end
+end
+local function KindElement(text)
+	for _, element in ipairs(kindMenu:GenerateMenu().elements) do
+		if element.text == text then return element end
+	end
+end
+KindElement("Elixir").setSelected()
+eq(Rows(valueBox) .. " " .. ns.db.options.twink.kind, "813 Elixir", "the kind dropdown: elixirs only")
+KindElement("Enhancement").setSelected()
+eq(Rows(valueBox), "827 828", "the stone and the kit")
+KindElement("All kinds").setSelected()
+eq(Rows(valueBox) .. " " .. tostring(ns.db.options.twink.kind), "812 810 813 827 826 828 nil", "and every kind")
 local function RowOf(list, index)
 	local cells = {}
 	for column, cell in ipairs(list.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(RowOf(valueBox, 3), "STR/STA | Elixir of Might | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
-	"a row: its stats, the item, power, power per gold, price; against its usual (green: cheaper)")
-eq(RowOf(valueBox, 1), "STR | Minor Rage Potion | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
+eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
+	"a row: the item, what it gives, power, power per gold, price; against its usual (green: cheaper)")
+eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
 	"per use for a potion; dearer than usual, red")
-eq(RowOf(valueBox, 4), "DMG | Rough Stone | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
+eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
 valueBox.rows[3].scripts.OnEnter(valueBox.rows[3])
 eq(Stub.tooltip[#Stub.tooltip - 1] .. " / " .. Stub.tooltip[#Stub.tooltip],
-	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir: +8 Strength, +4 Stamina, lasts 1h",
-	"the tooltip: the power's sum, its kind, what it gives and how long it lasts")
+	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h",
+	"the tooltip: the power's sum, its kind and how long it lasts")
 eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   ", 1, true) ~= nil
 	and not StatusText():find("Most efficient", 1, true), true, "the status line: for whom, and no cost")
 
@@ -566,32 +586,32 @@ Element(gearOptions, "Only the best of each").setSelected()
 eq(options.bestOnly and #box.provider.list or 0, 11, "back to the best")
 local columns = {}
 for _, element in ipairs(Element(consumableOptions, "Columns").elements) do columns[#columns + 1] = element.text end
-eq(table.concat(columns, ", "), "Stat, Power, Per 1g, Price, Usual", "each page's own columns")
+eq(table.concat(columns, ", "), "Power, Per 1g, Price, Usual", "each page's own columns")
 
 -- A click on a header sorts by it; a column can be switched off.
 powerTabs:SetTab(2, true)
-local priceHeader, statHeader
+local priceHeader, effectHeader
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "ColumnDisplayButtonShortTemplate" and frame.parent.parent == valueBox.parent then
 		if frame.column.key == "price" then priceHeader = frame end
-		if frame.column.label == "Stat" then statHeader = frame end
+		if frame.column.key == "effect" then effectHeader = frame end
 	end
 end
 priceHeader.scripts.OnClick(priceHeader)
 -- The dearest first: the kit (5s), the steak (2s), down to the Minor Rage Potion (10c).
 eq(Rows(valueBox), "828 826 810 813 827 812", "a click on Price sorts by price")
-statHeader.scripts.OnClick(statHeader)
-statHeader.scripts.OnClick(statHeader)
--- AGI, DMG, STA, STR, STR/AGI, STR/STA.
-eq(Rows(valueBox), "826 827 828 812 810 813", "and by its stats, A to Z")
+effectHeader.scripts.OnClick(effectHeader)
+effectHeader.scripts.OnClick(effectHeader)
+-- +10 Agility, +10 Strength, +2 Weapon damage, +20 Strength..., +8 Armor..., +8 Strength...
+eq(Rows(valueBox), "826 812 827 810 828 813", "and by what it gives, A to Z")
 Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 eq(priceHeader.shown, false, "Price switched off")
 Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 
 powerTabs:SetTab(2, true)
 shopButton.scripts.OnClick(shopButton)
-eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Tasty Steak, Rough Stone, "
-	.. "Light Kit, Minor Rage Potion, Rage Potion, Elixir of Might",
+eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Tasty Steak, Minor Rage Potion, "
+	.. "Rough Stone, Rage Potion, Light Kit, Elixir of Might",
 	"the Shopping list button takes the page's rows, once each, as they are sorted")
 
 -- Power-up, asked for by name, opens on the page last open.

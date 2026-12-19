@@ -414,7 +414,7 @@ function Twink:Filter(search, view)
 	class = options.class or class
 	return {
 		view = view or GEAR, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
-		from = options.from or 0,
+		from = options.from or 0, kind = options.kind,
 		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions, search = search or "",
 	}
 end
@@ -877,8 +877,9 @@ local function BuildGear(frame)
 	})
 end
 
--- The Consumables page: one list, the most power for its price first.
-local function BuildConsumables(frame)
+-- The Consumables page: one list, the most power for its price first, of every kind or one,
+-- as the dropdown before the Shopping list button (`shop`) chooses.
+local function BuildConsumables(frame, shop)
 	local Consumables = ns.Consumables
 	pages[CONSUMABLES] = BuildPanes(frame, WHOLE, {
 		{ columns = Consumables.COLUMNS, sortKey = "value", descending = true, fill = Consumables.FillRow,
@@ -886,6 +887,27 @@ local function BuildConsumables(frame)
 				return ns.db.options.hiddenConsumableColumns
 			end },
 	})
+	local kinds = CreateFrame("DropdownButton", nil, pages[CONSUMABLES].holder, "WowStyle1DropdownTemplate")
+	-- Between the page tabs, which end 680 from the left, and the button.
+	kinds:SetWidth(90)
+	kinds:SetPoint("RIGHT", shop, "LEFT", -6, 0)
+	kinds:SetupMenu(function(_, root)
+		local options = ns.db.options.twink
+		root:CreateRadio("All kinds", function()
+			return options.kind == nil
+		end, function()
+			options.kind = nil
+			UI:Refresh(true)
+		end)
+		for _, kind in ipairs(Consumables.KINDS) do
+			root:CreateRadio(kind, function()
+				return options.kind == kind
+			end, function()
+				options.kind = kind
+				UI:Refresh(true)
+			end)
+		end
+	end)
 end
 
 local function Build(frame)
@@ -977,7 +999,7 @@ local function Build(frame)
 	end)
 
 	BuildGear(frame)
-	BuildConsumables(frame)
+	BuildConsumables(frame, shop)
 end
 
 -- Shows or hides the tab inside the window on one of its pages, `which`: GEAR or
