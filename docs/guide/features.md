@@ -1091,7 +1091,7 @@ stones, oils and scopes your faction's house has up that the levels allow. Each
 is of a kind, as the game files it: **Food**, what is eaten or drunk; **Elixir**,
 flasks too; **Potion**; **Enhancement**, what goes on gear (armor kits, scopes,
 stones, oils); and **Misc**, the rest, scrolls among them. The dropdown beside
-the Shopping list button shows one kind, or all.
+Options shows one kind, or all.
 What each gives comes from the game's own spell tables: an elixir's Agility, a
 scroll's Stamina, the Well Fed buff a food gives after ten seconds of eating, a
 stone's weapon damage. Its **Power** is those stats weighted for the role, as
@@ -1123,8 +1123,8 @@ long it lasts.
 
 ### Both pages
 
-**Shopping list** puts every row shown on the shopping list, once each, though
-both Gear lists show it; right-click puts one. The bottom line says what the rows
+On Gear, **Shopping list** puts every row shown on the shopping list, once each,
+though both lists show it; on either page, right-click puts one. The bottom line says what the rows
 cost together on Gear: each list's own total, as either is a way to spend. Under **Options**:
 the buy price, only the best of each, only upgrades (gear only), and only what
 your professions allow. That last one is on at first: what asks for a profession

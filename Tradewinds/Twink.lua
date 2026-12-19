@@ -878,8 +878,8 @@ local function BuildGear(frame)
 end
 
 -- The Consumables page: one list, the most power for its price first, of every kind or one,
--- as the dropdown before the Shopping list button (`shop`) chooses.
-local function BuildConsumables(frame, shop)
+-- as the dropdown before Options (`options`) chooses.
+local function BuildConsumables(frame, options)
 	local Consumables = ns.Consumables
 	pages[CONSUMABLES] = BuildPanes(frame, WHOLE, {
 		{ columns = Consumables.COLUMNS, sortKey = "value", descending = true, fill = Consumables.FillRow,
@@ -888,9 +888,8 @@ local function BuildConsumables(frame, shop)
 			end },
 	})
 	local kinds = CreateFrame("DropdownButton", nil, pages[CONSUMABLES].holder, "WowStyle1DropdownTemplate")
-	-- Between the page tabs, which end 680 from the left, and the button.
-	kinds:SetWidth(90)
-	kinds:SetPoint("RIGHT", shop, "LEFT", -6, 0)
+	kinds:SetWidth(110)
+	kinds:SetPoint("RIGHT", options, "LEFT", -10, 0)
 	kinds:SetupMenu(function(_, root)
 		local options = ns.db.options.twink
 		root:CreateRadio("All kinds", function()
@@ -990,16 +989,16 @@ local function Build(frame)
 	options:SetPoint("TOPRIGHT", -12, -32)
 	options:SetupMenu(BuildOptionsMenu)
 
-	local shop = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+	BuildGear(frame)
+	-- The Gear page's alone: a consumable is bought one at a time, by right-click.
+	local shop = CreateFrame("Button", nil, pages[GEAR].holder, "UIPanelButtonTemplate")
 	shop:SetText("Shopping list")
 	shop:SetSize(110, 22)
 	shop:SetPoint("RIGHT", options, "LEFT", -10, 0)
 	shop:SetScript("OnClick", function()
 		W.Shop(Wanted())
 	end)
-
-	BuildGear(frame)
-	BuildConsumables(frame, shop)
+	BuildConsumables(frame, options)
 end
 
 -- Shows or hides the tab inside the window on one of its pages, `which`: GEAR or

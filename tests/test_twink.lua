@@ -609,10 +609,8 @@ eq(priceHeader.shown, false, "Price switched off")
 Element(Element(optionsMenu:GenerateMenu(), "Columns"), "Price").setSelected()
 
 powerTabs:SetTab(2, true)
-shopButton.scripts.OnClick(shopButton)
-eq(Stub.printed[#Stub.printed], "|cffffd100Tradewinds|r Tradewinds shopping list: Tasty Steak, Minor Rage Potion, "
-	.. "Rough Stone, Rage Potion, Light Kit, Elixir of Might",
-	"the Shopping list button takes the page's rows, once each, as they are sorted")
+eq(tostring(shopButton.parent.shown) .. " " .. tostring(kindMenu.parent.shown), "false true",
+	"no Shopping list button on the consumables, the kind dropdown instead")
 
 -- Power-up, asked for by name, opens on the page last open.
 TradewindsFrame:Hide()

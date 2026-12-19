@@ -9,7 +9,8 @@ What changed for players, newest first. The full guide is at
   first time the page opened.
 - **Power-up**'s Consumables page is one list, the most power per gold first, with room
   for long names and what each gives. A dropdown shows one kind: Food, Elixir, Potion,
-  Enhancement (armor kits, scopes, stones, oils) or Misc (scrolls and the rest). Armor, health and other staying-alive stats count only for a Tank, so a caster
+  Enhancement (armor kits, scopes, stones, oils) or Misc (scrolls and the rest). It has
+  no Shopping list button: right-click a row to put it on the list. Armor, health and other staying-alive stats count only for a Tank, so a caster
   is no longer offered cheap elixirs of armor, and a caster's school damage counts only
   for a class that casts it (no fire for a druid), on Gear too.
 - Fewer tabs: **Disenchant**, **Writs**, **Crates** and the new Gamble page share one tab,
