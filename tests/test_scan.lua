@@ -68,18 +68,20 @@ end
 ns.db.unitScans = { ALLIANCE .. " " .. (time() - 13 * 3600) .. " 100:1" }
 button.scripts.OnClick(button)
 eq(Stub.replicateAsked, 1, "the click asks the server for every auction")
-eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Scanning... false", "and the button says so")
+eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Scanning 0s true", "and the button counts the wait, a click to stop")
 SlashCmdList.TRADEWINDS("scan")
 eq(Printed(), "|cffffd100Tradewinds|r a full scan is under way.", "a second ask waits for the first")
 eq(Stub.replicateAsked, 1, "and asks the server nothing")
 
 Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
-eq(button:GetText(), "Reading...", "the server answered")
+eq(button:GetText(), "Reading 0%", "the server answered")
 Stub.RunTimers()
 eq(ns.db.live[ALLIANCE], nil, "500 auctions a frame: 1,112 take three")
+eq(button:GetText(), "Reading 44%", "500 of 1,112 read")
 Stub.RunTimers()
 Stub.RunTimers()
 eq(ns.db.live[ALLIANCE], nil, "read, it waits for the items the client had not loaded")
+eq(button:GetText(), "Loading items", "and says so")
 Stub.replicate[7].loaded = nil
 Stub.Fire("ITEM_DATA_LOAD_RESULT", 108, true)
 eq(ns.db.live[ALLIANCE], nil, "Cloth C loaded; item 555 still not")
@@ -167,15 +169,82 @@ Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
 Stub.RunTimers()
 eq(Row(100), before, "an answer after that is not read")
 
+-- An ask the server does not answer is sent again once, then given up.
 ns.db.fullScanAt = nil
 Stub.Fire("AUCTION_HOUSE_SHOW")
+local asked = Stub.replicateAsked
 button.scripts.OnClick(button)
+Later(5, Stub.RunTimers)
+eq(button:GetText(), "Scanning 5s", "waiting on the server")
+Later(20, Stub.RunTimers)
+eq(Stub.replicateAsked, asked + 2, "20 seconds without an answer: asked again, in case it was lost")
+Later(40, Stub.RunTimers)
+eq(Stub.replicateAsked, asked + 2, "once only")
+Later(60, Stub.RunTimers)
+eq(Printed(), "|cffffd100Tradewinds|r full scan stopped: the server sent nothing.", "a minute without an answer")
+eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Full scan true",
+	"an ask never answered may have been lost: it does not hold the next for 15 minutes")
+eq(ns.db.scanTrace[#ns.db.scanTrace]:match("%d+:%d+:%d+ (.*)$"), "asked, 60s after asking: the server sent nothing.",
+	"and the saved trace says how it went")
+eq(ns.db.scanTrace[#ns.db.scanTrace - 1]:match("%d+:%d+:%d+ (.*)$"), "no answer: asked again", "with the ask sent again")
+
+-- Its answer, if it comes while the auction house stays open, is read still.
+Stub.replicate = { { 100, 4, 400 } }
+Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
+eq(button:GetText(), "Reading 0%", "a late answer is read")
 Stub.RunTimers()
-eq(button:GetText(), "Scanning...", "waiting on the server")
-Later(121, Stub.RunTimers)
-eq(Printed(), "|cffffd100Tradewinds|r full scan stopped: the server sent nothing.", "two minutes without an answer")
-eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Full scan 13m false",
-	"the ask still counts against the 15 minutes, two of them gone")
+-- The rows after the first scan: 100, 103, 108, 555, 777, 2934, 3371; all but Herb A gone.
+eq(Printed(), "|cffffd100Tradewinds|r full scan of 1 auctions: 1 items priced, 6 gone.", "as any other")
+eq(Row(100), "100 100 100 4", "Herb A: 4 at 100")
+eq(button:GetText(), "Full scan 15m", "and the ask holds the next for 15 minutes again")
+
+-- A click while it runs stops it; nothing that comes after is read.
+ns.db.fullScanAt = nil
+button.scripts.OnClick(button)
+button.scripts.OnClick(button)
+eq(Printed(), "|cffffd100Tradewinds|r full scan stopped: stopped.", "a click on the running scan stops it")
+eq(button:GetText() .. " " .. tostring(button:IsEnabled()), "Full scan true", "ready to ask again")
+Stub.Fire("AUCTION_HOUSE_CLOSED")
+Stub.replicate = { { 100, 2, 600 } }
+Stub.Fire("AUCTION_HOUSE_SHOW")
+Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
+Stub.RunTimers()
+eq(Row(100), "100 100 100 4", "an answer after the auction house closed is not read")
+
+-- A second answer, to the ask sent again, while the first is read: read anew, once.
+ns.db.fullScanAt = nil
+Stub.replicate = {}
+for _ = 1, 600 do
+	table.insert(Stub.replicate, { 3371, 1, 12 })
+end
+button.scripts.OnClick(button)
+Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
+Stub.RunTimers()
+eq(button:GetText(), "Reading 83%", "500 of 600 read")
+Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
+Stub.RunTimers()
+Stub.RunTimers()
+eq(Row(3371), "12 12 12 600", "the vials counted once, not 1,100 times")
+
+-- An error while reading stops the scan, and reaches the game's error handler.
+ns.db.fullScanAt = nil
+local info = C_AuctionHouse.GetReplicateItemInfo
+C_AuctionHouse.GetReplicateItemInfo = function() error("a broken auction") end
+button.scripts.OnClick(button)
+Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
+Stub.RunTimers()
+C_AuctionHouse.GetReplicateItemInfo = info
+eq(Printed():match("full scan stopped: an error: .*a broken auction$") ~= nil, true, "an error stops the scan")
+eq(#Stub.errors, 1, "and is not swallowed")
+eq(button:GetText(), "Full scan 15m", "the server answered: its 15 minutes stand")
+Stub.errors = {}
+
+-- Reading has its own limit: past it the scan stops, rather than running on.
+ns.db.fullScanAt = nil
+button.scripts.OnClick(button)
+Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
+Later(90, Stub.RunTimers)
+eq(Printed(), "|cffffd100Tradewinds|r full scan stopped: reading the answer took too long.", "a minute and a half of reading")
 Stub.Fire("AUCTION_HOUSE_CLOSED")
 
 -- After a /reload, what the scan saw still prices every tab, none listed included.
@@ -183,8 +252,8 @@ ns = Stub.LoadAddon(addonDir, dataDir)
 Stub.Fire("ADDON_LOADED", "Tradewinds")
 Stub.Fire("PLAYER_LOGIN")
 Market = ns.Market
-eq(Row(100), "100 100 200 20", "the scan's prices outlast a /reload")
-eq(Row(102), nil, "and so does none listed")
+eq(Row(3371), "12 12 12 600", "the last scan's prices outlast a /reload")
+eq(Row(100), nil, "and so does none listed")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

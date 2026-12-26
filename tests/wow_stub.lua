@@ -301,6 +301,9 @@ function G.GetMoneyString(copper)
 end
 function G.FormatLargeNumber(amount) return tostring(amount) end
 function G.print(...) Stub.printed[#Stub.printed + 1] = table.concat({ ... }, " ") end
+-- The game's error handler: what reaches it goes into Stub.errors.
+Stub.errors = {}
+function G.geterrorhandler() return function(err) Stub.errors[#Stub.errors + 1] = tostring(err) end end
 function G.wipe(tbl) for key in pairs(tbl) do tbl[key] = nil end return tbl end
 G.time, G.date = os.time, os.date
 function G.PlaySound() end

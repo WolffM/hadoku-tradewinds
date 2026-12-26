@@ -125,7 +125,16 @@ agent needs that those do not say.
   the minute, and of the 874 that Umbral Market's scan an hour before also priced, 839
   had the same cheapest unit and the units listed matched. Two of the rest (Basilisk
   Brain, Scroll: VOCE WELL) read 1s for as many units as Umbral's 2g and 30s: new
-  listings or a misread, not yet told apart. A faction house's scan is not yet seen.
+  listings or a misread, not yet told apart. A faction house's scan is not yet seen. On 2026-12-26 a scan
+  stayed "Scanning..." past a minute where it takes under 15 seconds; the saved file had not
+  been written since, so the step it stuck at is unknown. Then only the wait for the answer had
+  a limit (2 minutes), and an error while reading left the scan under way until the auction
+  house closed. Now every step has one (`Watch`): the ask is sent again at 20 seconds and given
+  up at 60, when it no longer holds the 15 minutes and a late answer is read still; reading
+  stops at 90; an error stops the scan and goes to the game's error handler (`Guard`). That a
+  second ask helps, or that the server answers it, is unseen. `TradewindsDB.scanTrace` keeps
+  the last 40 steps: read it in the saved file when a scan sticks, and drop the trace once the
+  cause is seen.
 - **The auction history notes mail when it is collected, never when it is
   seen** (`History.lua`), or every visit to the mailbox would note it again.
   What was asked for out of a mail (`Attempt`) and is then gone from the inbox

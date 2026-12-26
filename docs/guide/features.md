@@ -780,9 +780,14 @@ units, the cheapest unit, the middle one and the units listed. An item the
 price file lists and the scan found none of is gone from every tab. Only
 buyouts count, and random-suffix gear is left out. The server allows one full
 scan in 15 minutes, whether Tradewinds or Auctionator asks, so the button
-counts the minutes down. Items the game has not loaded yet get 20 seconds,
-then keep the price file's price. Closing the auction house before the scan is
-read stops it, and nothing changes. A full scan sees only the house you are
+counts the minutes down. While it runs the button counts the seconds of the
+wait, then how much is read; click it to stop. Unanswered after 20 seconds the
+scan asks again, and after a minute it stops; an ask never answered does not
+hold the next for 15 minutes, and its answer, if it still comes while the
+auction house is open, is read. Items the game has not loaded yet get 20
+seconds, then keep the price file's price; reading stops after a minute and a
+half in all. Closing the auction house before the scan is read stops it, and
+nothing changes. A full scan sees only the house you are
 at: Blackwater's prices stay the price file's until you scan there. Each full scan
 also counts into that house's sold per day (see [Sold per day](#sold-per-day)).
 
