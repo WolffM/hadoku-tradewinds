@@ -211,7 +211,7 @@ Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
 Stub.RunTimers()
 eq(Row(100), "100 100 100 4", "an answer after the auction house closed is not read")
 
--- A second answer, to the ask sent again, while the first is read: read anew, once.
+-- The game sends the answer again and again while it is read: the first is read, once.
 ns.db.fullScanAt = nil
 Stub.replicate = {}
 for _ = 1, 600 do
@@ -224,7 +224,8 @@ eq(button:GetText(), "Reading 83%", "500 of 600 read")
 Stub.Fire("REPLICATE_ITEM_LIST_UPDATE")
 Stub.RunTimers()
 Stub.RunTimers()
-eq(Row(3371), "12 12 12 600", "the vials counted once, not 1,100 times")
+eq(Row(3371), "12 12 12 600", "the vials counted once, the read not begun anew")
+eq(ns.db.scanTrace[#ns.db.scanTrace]:match("the answer again %d+ times$"), "the answer again 1 times", "the repeat noted")
 
 -- An error while reading stops the scan, and reaches the game's error handler.
 ns.db.fullScanAt = nil

@@ -132,7 +132,9 @@ agent needs that those do not say.
   house closed. Now every step has one (`Watch`): the ask is sent again at 20 seconds and given
   up at 60, when it no longer holds the 15 minutes and a late answer is read still; reading
   stops at 90; an error stops the scan and goes to the game's error handler (`Guard`). That a
-  second ask helps, or that the server answers it, is unseen. `TradewindsDB.scanTrace` keeps
+  second ask helps, or that the server answers it, is unseen. `REPLICATE_ITEM_LIST_UPDATE` fires
+  again and again once answered (the user, the same day: a read begun anew on each never ended):
+  only the first is read, as Auctionator does, the rest counted in the trace. `TradewindsDB.scanTrace` keeps
   the last 40 steps: read it in the saved file when a scan sticks, and drop the trace once the
   cause is seen.
 - **The auction history notes mail when it is collected, never when it is

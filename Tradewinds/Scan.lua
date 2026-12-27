@@ -173,8 +173,8 @@ local function Finish()
 	for _ in pairs(run.unsure) do
 		unloaded = unloaded + 1
 	end
-	Trace(("read %d auctions in %ds: %d priced, %d gone, %d unloaded"):format(run.count, time() - run.answeredAt,
-		priced, gone, unloaded))
+	Trace(("read %d auctions in %ds: %d priced, %d gone, %d unloaded, the answer again %d times"):format(run.count,
+		time() - run.answeredAt, priced, gone, unloaded, run.echoes))
 	ns.Print(("full scan of %s auctions: %s items priced, %s gone%s."):format(FormatLargeNumber(run.count),
 		FormatLargeNumber(priced), FormatLargeNumber(gone),
 		unloaded > 0 and (", %d not loaded, left as they were"):format(unloaded) or ""))
@@ -249,11 +249,10 @@ local function AwaitItems()
 	end
 end
 
--- A read of the answer: `pass` tells it from a read begun anew on a second answer.
 local function ReadBatch()
-	local this, pass = run, run.pass
+	local this = run
 	C_Timer.After(0, function()
-		if run ~= this or run.pass ~= pass or run.state ~= "reading" then
+		if run ~= this or run.state ~= "reading" then
 			return
 		end
 		Guard(function()
@@ -275,7 +274,7 @@ end
 -- Reads the server's answer from its first auction: the run asked, or an ask given up whose
 -- answer came late.
 local function Read()
-	run.state, run.count, run.next, run.pass = "reading", C_AuctionHouse.GetNumReplicateItems(), 0, (run.pass or 0) + 1
+	run.state, run.count, run.next, run.echoes = "reading", C_AuctionHouse.GetNumReplicateItems(), 0, 0
 	run.found, run.waiting, run.unsure, run.units = {}, {}, {}, {}
 	run.answeredAt = time() -- the moment the units are of
 	Trace(("answered %ds after asking: %d auctions"):format(run.answeredAt - run.askedAt, run.count))
@@ -355,9 +354,12 @@ events:RegisterEvent("ADDON_LOADED")
 -- The first argument: the item loaded, or the addon.
 events:SetScript("OnEvent", function(_, event, itemID)
 	if event == "REPLICATE_ITEM_LIST_UPDATE" then
-		if run then
-			-- A second answer, to the ask sent again, replaces the list being read: read anew.
+		if run and run.state == "asked" then
 			Guard(Read)
+		elseif run then
+			-- The game sends the event again and again once it has answered (seen 2026-12-26):
+			-- the first is read, the rest only counted.
+			run.echoes = run.echoes + 1
 		elseif late and late.house == Tooltip:OpenHouse() then
 			run = { house = late.house, askedAt = late.askedAt }
 			ns.db.fullScanAt, late = late.askedAt, nil
