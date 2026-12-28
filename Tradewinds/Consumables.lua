@@ -191,6 +191,7 @@ end
 Consumables.COLUMNS = {
 	{ key = "name", label = "Consumable", width = 180, left = true },
 	{ key = "effect", label = "Effect", width = 160, left = true },
+	{ key = "lasts", label = "Lasts", width = 40, tip = "How long it lasts. Perm.: an enchant that stays." },
 	{ key = "power", label = "Power", width = 44, tip = "Stats weighted for the role. Point at a row for the sum." },
 	{ key = "value", label = "Per 1g", width = 46,
 		tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
@@ -215,10 +216,11 @@ end
 function Consumables.FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.effect)
-	cells[3]:SetText(Twink.Points(entry.power))
-	cells[4]:SetText(Twink.PerGoldLabel(entry.value))
-	cells[5]:SetText(ShortMoney(entry.price))
-	cells[6]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
+	cells[3]:SetText(Consumables.LastsLabel(entry.lasts))
+	cells[4]:SetText(Twink.Points(entry.power))
+	cells[5]:SetText(Twink.PerGoldLabel(entry.value))
+	cells[6]:SetText(ShortMoney(entry.price))
+	cells[7]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
 end
 
 function Consumables.ShowTooltip(row, entry)

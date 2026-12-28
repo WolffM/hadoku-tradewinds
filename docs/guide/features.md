@@ -1111,6 +1111,7 @@ holds on Gear too.
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
 | Effect      | What it gives                                                       |
+| Lasts       | How long it lasts; Perm. for an enchant that stays                  |
 | Power       | Its stats weighted for the role                                     |
 | Per 1g      | Power per gold                                                      |
 | Price       | Its price in your faction's house                                   |

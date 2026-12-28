@@ -460,7 +460,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Consumable, Effect, Power, Per 1g, Price, Usual", "its columns")
+eq(table.concat(headers, ", "), "Consumable, Effect, Lasts, Power, Per 1g, Price, Usual", "its columns")
 -- The dropdown before the Shopping list button: one kind, or all.
 local kindMenu
 for _, frame in ipairs(Stub.frames) do
@@ -482,11 +482,11 @@ local function RowOf(list, index)
 	for column, cell in ipairs(list.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
-	"a row: the item, what it gives, power, power per gold, price; against its usual (green: cheaper)")
-eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
+eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 1h | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
+	"a row: the item, what it gives, how long, power, power per gold, price; against its usual (green: cheaper)")
+eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 20s | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
 	"per use for a potion; dearer than usual, red")
-eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
+eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 30m | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
 valueBox.rows[3].scripts.OnEnter(valueBox.rows[3])
 eq(Stub.tooltip[#Stub.tooltip - 1] .. " / " .. Stub.tooltip[#Stub.tooltip],
 	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h",
@@ -586,7 +586,7 @@ Element(gearOptions, "Only the best of each").setSelected()
 eq(options.bestOnly and #box.provider.list or 0, 11, "back to the best")
 local columns = {}
 for _, element in ipairs(Element(consumableOptions, "Columns").elements) do columns[#columns + 1] = element.text end
-eq(table.concat(columns, ", "), "Power, Per 1g, Price, Usual", "each page's own columns")
+eq(table.concat(columns, ", "), "Lasts, Power, Per 1g, Price, Usual", "each page's own columns")
 
 -- A click on a header sorts by it; a column can be switched off.
 powerTabs:SetTab(2, true)
