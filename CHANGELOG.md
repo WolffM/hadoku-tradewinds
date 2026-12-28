@@ -3,6 +3,17 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.11.0
+
+- **Power-up**'s Consumables page has a **Lasts** column: how long each lasts, Perm. for
+  an enchant that stays. Click it to sort.
+- **Full scan** no longer sits on "Scanning..." for good. The button counts the seconds,
+  then how much is read, and a click on it stops the scan. If the server does not answer
+  in 20 seconds it is asked again; after a minute the scan stops, and you can try again
+  at once instead of waiting 15 minutes. An answer that comes late while the auction
+  house is still open is still read. Reading stops after a minute and a half, and an
+  error stops the scan with a message instead of leaving it stuck.
+
 ## v3.10.0
 
 - **Settings**' switches show what is on. Under Options > AddOns they all read off the
