@@ -1112,6 +1112,7 @@ holds on Gear too.
 | ----------- | ------------------------------------------------------------------- |
 | Effect      | What it gives                                                       |
 | Lasts       | How long it lasts; Perm. for an enchant that stays                  |
+| Stacks      | What it does not stack with: two rows with the same icon, only the stronger counts |
 | Power       | Its stats weighted for the role                                     |
 | Per 1g      | Power per gold                                                      |
 | Price       | Its price in your faction's house                                   |
@@ -1122,10 +1123,21 @@ gives twice its power for its price, and a 15-minute food a quarter. What lasts
 less, a potion for one fight, counts once.
 
 The page is one list, the most power per gold first; a click on a header sorts
-by that column. Only the best of each keeps six of each kind, no two whose power
-comes from the same stats: of two potions that give only Strength, the one with
-more per gold. Point at a row for the stats behind its power, its kind and how
-long it lasts.
+by that column. Only the best of each keeps six of each kind, eighteen when the
+dropdown shows one kind, no two whose power comes from the same stats: of two
+potions that give only Strength, the one with more per gold. Point at a row for
+the stats behind its power, its kind, how long it lasts and what it does not
+stack with.
+
+**Stacks** follows what Forever's players report, since the game's files do not
+say: of two buffs of the same stat, only the strongest counts, class buffs
+included. A Greater Intellect elixir adds nothing under Arcane Intellect or
+Arcane Brilliance, nor a Spirit elixir under Divine Spirit or Prayer of Spirit:
+those groups show the class buff's icon. Every other stat shows the icon of the
+consumable that gives the most of it; all critical strike counts as one stat.
+One flask, one Well Fed and one enchant a piece of gear (an oil or stone a
+weapon, a scope, an armor kit) count at a time; a flask and food stack with the
+rest. Sorting by Stacks puts what does not stack together.
 
 ### Both pages
 

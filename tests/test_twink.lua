@@ -87,6 +87,10 @@ Tradewinds_Prices.houses["us-rppvp-neutral"].data = "800:4000:4000:4000:1:0.2"
 
 -- What the game says each adds.
 local BEAR = "item:809::::::::::::1:501"
+-- Each consumable's icon is 9000 and its id, to tell them apart.
+Stub.itemIcons = {}
+for itemID = 810, 831 do Stub.itemIcons[itemID] = 9000 + itemID end
+Stub.spellTextures[10157] = 135932 -- Arcane Intellect
 Stub.itemStats = {
 	[800] = { ITEM_MOD_STRENGTH_SHORT = 5, ITEM_MOD_STAMINA_SHORT = 4, RESISTANCE0_NAME = 100 },
 	[801] = { ITEM_MOD_AGILITY_SHORT = 6, ITEM_MOD_STAMINA_SHORT = 3, RESISTANCE0_NAME = 60 },
@@ -253,7 +257,8 @@ eq(Keys((List({ cap = 40 }))):find("802", 1, true) ~= nil, true, "plate for a wa
 -- Consumables -----------------------------------------------------------------------------------
 -- The list, a kind at a time here to read it more easily; the page sorts it by power per gold.
 -- The game's names for the stats, as its global strings give them.
-ITEM_MOD_STRENGTH_SHORT, ITEM_MOD_STAMINA_SHORT, ITEM_MOD_AGILITY_SHORT = "Strength", "Stamina", "Agility"
+ITEM_MOD_STRENGTH_SHORT, ITEM_MOD_STAMINA_SHORT, ITEM_MOD_AGILITY_SHORT, ITEM_MOD_INTELLECT_SHORT = "Strength", "Stamina", "Agility",
+	"Intellect"
 RESISTANCE0_NAME = "Armor"
 local Consumables = ns.Consumables
 local GROUP_ORDER = { Food = 1, Enhancement = 2, Elixir = 3, Potion = 4, Misc = 5 }
@@ -319,6 +324,29 @@ eq(("%s %s %s %s %s"):format(Consumables.Group(3, { lasts = 7200 }), Consumables
 	Consumables.Group(8, { lasts = 3600 }), Consumables.Group(14, { enchant = true }),
 	Consumables.Group(8, { lasts = 1800, enchant = true })), "Elixir Misc Misc Enhancement Enhancement",
 	"each kind by its subclass")
+-- What does not stack: a stat's buffs, the largest share first; every crit one; ranged attack
+-- power with melee's one; food one Well Fed whatever it gives; a flask (3) one flask; an
+-- enchant its piece of gear.
+local function Groups(effect, subclass) return table.concat(Consumables.StackGroups(effect, subclass), " ") end
+eq(Groups({ stats = { AGILITY = 25, CRIT_RATING = 2 }, lasts = 1800 }, 2), "AGILITY CRIT", "Elixir of the Mongoose")
+eq(Groups({ stats = { CRIT_SPELL_RATING = 1, CRIT_MELEE_RATING = 2 } }, 4), "CRIT", "two crits, one stat")
+eq(Groups({ stats = { ATTACK_POWER = 6, RANGED_ATTACK_POWER = 6 }, lasts = 1800 }, 4), "ATTACK_POWER",
+	"attack power, melee and ranged")
+eq(Groups({ stats = { RANGED_ATTACK_POWER = 6 }, lasts = 1800 }, 4), "RANGED_ATTACK_POWER", "ranged alone")
+eq(Groups({ stats = { STRENGTH = 3 }, eat = true, lasts = 900 }, 5), "WELL_FED", "food")
+eq(Groups({ stats = { INTELLECT = 65 }, lasts = 7200 }, 3), "FLASK", "a flask")
+eq(Groups({ stats = { DAMAGE = 2 }, enchant = true }, 8) .. " " .. Groups({ stats = { RANGED_DAMAGE = 7 }, enchant = true }, 14)
+	.. " " .. Groups({ stats = { ARMOR = 8 }, enchant = true }, 6), "WEAPON SCOPE KIT", "a stone, a scope, a kit")
+eq(Consumables.StackLine("INTELLECT"), "Intellect: only the strongest counts, with Arcane Intellect and Arcane Brilliance.",
+	"Intellect's class buffs")
+eq(Consumables.StackLine("STRENGTH") .. " / " .. Consumables.StackLine("WELL_FED"),
+	"Strength: only the strongest counts. / One Well Fed at a time.", "a stat without one, and food")
+-- Icons: a class buff's where it has one; else the item with the most of it: Strength the
+-- Greater Rage Potion's 40 (811), Stamina the elixir's 4 (813; the kit's is the kit's group),
+-- a weapon's the Rough Stone, the one stone.
+eq(Consumables.StacksText({ "INTELLECT", "STRENGTH", "STAMINA", "WEAPON" }),
+	"|T135932:16:16|t |T9811:16:16|t |T9813:16:16|t", "Arcane Intellect's, then the most of each; three at most")
+eq(Consumables.StacksText({ "WEAPON" }), "|T9827:16:16|t", "the stone's")
 -- A tank: Stamina 1.2, armor 0.05 a point. The kit: 8 x 0.05 + 1.2 = 1.6, for 5s: 32.
 eq(Find(Consume({ role = "tank" }), 828).power, 1.6, "a tank's: armor counts")
 -- Any role: the Mageblood Potion's mana at a healer's 1.5, 9; the elixir at strength's 11.2;
@@ -460,7 +488,7 @@ for _, frame in ipairs(Stub.frames) do
 		headers[#headers + 1] = frame.column.label
 	end
 end
-eq(table.concat(headers, ", "), "Consumable, Effect, Lasts, Power, Per 1g, Price, Usual", "its columns")
+eq(table.concat(headers, ", "), "Consumable, Effect, Lasts, Stacks, Power, Per 1g, Price, Usual", "its columns")
 -- The dropdown before the Shopping list button: one kind, or all.
 local kindMenu
 for _, frame in ipairs(Stub.frames) do
@@ -482,15 +510,16 @@ local function RowOf(list, index)
 	for column, cell in ipairs(list.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 1h | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
-	"a row: the item, what it gives, how long, power, power per gold, price; against its usual (green: cheaper)")
-eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 20s | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
+eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 1h | |T9811:16:16|t |T9813:16:16|t | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
+	"a row: the item, what it gives, how long, what it does not stack with, power, power per gold, price; against its usual (green: cheaper)")
+eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 20s | |T9811:16:16|t | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
 	"per use for a potion; dearer than usual, red")
-eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 30m | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
+eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 30m | |T9827:16:16|t | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
 valueBox.rows[3].scripts.OnEnter(valueBox.rows[3])
-eq(Stub.tooltip[#Stub.tooltip - 1] .. " / " .. Stub.tooltip[#Stub.tooltip],
-	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h",
-	"the tooltip: the power's sum, its kind and how long it lasts")
+eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 3) }, " / "),
+	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h / Strength: only the strongest counts. / "
+		.. "Stamina: only the strongest counts.",
+	"the tooltip: the power's sum, its kind, how long it lasts and what it does not stack with")
 eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   ", 1, true) ~= nil
 	and not StatusText():find("Most efficient", 1, true), true, "the status line: for whom, and no cost")
 
@@ -586,7 +615,7 @@ Element(gearOptions, "Only the best of each").setSelected()
 eq(options.bestOnly and #box.provider.list or 0, 11, "back to the best")
 local columns = {}
 for _, element in ipairs(Element(consumableOptions, "Columns").elements) do columns[#columns + 1] = element.text end
-eq(table.concat(columns, ", "), "Lasts, Power, Per 1g, Price, Usual", "each page's own columns")
+eq(table.concat(columns, ", "), "Lasts, Stacks, Power, Per 1g, Price, Usual", "each page's own columns")
 
 -- A click on a header sorts by it; a column can be switched off.
 powerTabs:SetTab(2, true)

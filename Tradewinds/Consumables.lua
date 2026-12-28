@@ -27,8 +27,10 @@ Consumables.KINDS = { FOOD, ELIXIR, POTION, ENHANCEMENT, MISC }
 -- on gear, as weightstones and oils are.
 local KIND_OF_SUBCLASS = { [5] = FOOD, [2] = ELIXIR, [3] = ELIXIR, [1] = POTION, [6] = ENHANCEMENT,
 	[14] = ENHANCEMENT, [15] = ENHANCEMENT }
--- How many of each kind the best-only list keeps, no two of them adding the same stats.
+-- How many of each kind the best-only list keeps, no two of them adding the same stats; three
+-- times as many with one kind chosen (the user, 2026-12-28).
 local KEEP = 6
+local KEEP_ONE_KIND = KEEP * 3
 -- A weapon enchant adds damage a swing: counted as damage a second on a weapon this slow, a
 -- guess, at the role's weight for a melee or a ranged weapon's damage a second.
 local SWING_SECONDS = 2.5
@@ -46,6 +48,26 @@ local LABEL = { DAMAGE = "Weapon damage", RANGED_DAMAGE = "Ranged damage" }
 local SURVIVAL = { ARMOR = true, HEALTH = true, HEALTH_REGEN = true, DEFENSE_SKILL_RATING = true,
 	DODGE_RATING = true, PARRY_RATING = true, BLOCK_RATING = true, BLOCK_VALUE = true }
 local TANK = "tank"
+
+-- What does not stack, as Forever's players report it: the game's tables do not say (no
+-- label or category joins the Greater Intellect elixir, 11394, to Arcane Intellect), and
+-- classic's server data (`spell_elixir`) lets every elixir stack but a flask. Of two buffs of
+-- one stat, only the strongest counts, class buffs among them (the user, 2026-12-28: a Greater
+-- Intellect elixir under Arcane Intellect); one flask, one Well Fed, one enchant a piece of
+-- gear. A flask and food stack with the rest. Every crit counts as one stat.
+local FLASK_SUBCLASS = 3
+local WELL_FED_SPELL = 19705
+local WELL_FED, FLASK, WEAPON, SCOPE, KIT = "WELL_FED", "FLASK", "WEAPON", "SCOPE", "KIT"
+local STAT_GROUP = { CRIT_RATING = "CRIT", CRIT_MELEE_RATING = "CRIT", CRIT_SPELL_RATING = "CRIT" }
+-- Class buffs in a stat's group, by name and spell: the first one's icon stands for it.
+local CLASS_BUFFS = {
+	INTELLECT = { { "Arcane Intellect", 10157 }, { "Arcane Brilliance", 23028 } },
+	SPIRIT = { { "Divine Spirit", 27841 }, { "Prayer of Spirit", 27681 } },
+}
+local ONE_OF = { [WELL_FED] = "One Well Fed at a time.", [FLASK] = "One flask at a time.",
+	[WEAPON] = "One oil or stone a weapon.", [SCOPE] = "One scope a ranged weapon.",
+	[KIT] = "One kit a piece of armor." }
+local ICONS_SHOWN = 3
 
 -- Whether the data carries any effects: a copy without them lists nothing.
 function Consumables:Known()
@@ -126,6 +148,94 @@ function Consumables.Describe(effect)
 	return table.concat(texts, ", ")
 end
 
+-- The groups a consumable is in, of which only one counts, the largest share of it first.
+function Consumables.StackGroups(effect, subclass)
+	if effect.eat then
+		return { WELL_FED }
+	elseif subclass == FLASK_SUBCLASS then
+		return { FLASK }
+	elseif effect.enchant then
+		return { effect.stats.RANGED_DAMAGE and SCOPE or effect.stats.ARMOR and KIT or WEAPON }
+	end
+	local amounts = {}
+	for stat, amount in pairs(effect.stats) do
+		-- Ranged attack power comes with melee's: one stat.
+		if not (stat == "RANGED_ATTACK_POWER" and effect.stats.ATTACK_POWER) then
+			local group = STAT_GROUP[stat] or stat
+			amounts[group] = math.max(amounts[group] or 0, amount)
+		end
+	end
+	local groups = {}
+	for group in pairs(amounts) do
+		groups[#groups + 1] = group
+	end
+	table.sort(groups, function(a, b)
+		if amounts[a] ~= amounts[b] then
+			return amounts[a] > amounts[b]
+		end
+		return a < b
+	end)
+	return groups
+end
+
+-- Each group's icon: its class buff's, Well Fed's, else that of the item with the most of it
+-- (the lowest id of those even).
+local icons
+local function Icon(group)
+	if not icons then
+		icons = {}
+		local best = {}
+		for itemID, effect in pairs(effects) do
+			local _, subclass = Market:ItemClass(itemID)
+			for _, each in ipairs(Consumables.StackGroups(effect, subclass)) do
+				local amount = effect.stats[each] or 0
+				for stat, value in pairs(effect.stats) do
+					if STAT_GROUP[stat] == each then
+						amount = math.max(amount, value)
+					end
+				end
+				local held = best[each]
+				if not held or amount > held[2] or amount == held[2] and itemID < held[1] then
+					best[each] = { itemID, amount }
+				end
+			end
+		end
+		for each, held in pairs(best) do
+			icons[each] = C_Item.GetItemIconByID(held[1])
+		end
+		for stat, buffs in pairs(CLASS_BUFFS) do
+			icons[stat] = C_Spell.GetSpellTexture(buffs[1][2]) or icons[stat]
+		end
+		icons[WELL_FED] = C_Spell.GetSpellTexture(WELL_FED_SPELL) or icons[WELL_FED]
+	end
+	return icons[group]
+end
+
+-- The icons of a row's groups, as text.
+function Consumables.StacksText(groups)
+	local texts = {}
+	for index = 1, math.min(#groups, ICONS_SHOWN) do
+		local icon = Icon(groups[index])
+		texts[#texts + 1] = icon and ("|T%s:16:16|t"):format(icon) or "?"
+	end
+	return table.concat(texts, " ")
+end
+
+-- What a group means, for the tooltip: "Intellect: only the strongest counts, with Arcane
+-- Intellect and Arcane Brilliance."
+function Consumables.StackLine(group)
+	if ONE_OF[group] then
+		return ONE_OF[group]
+	end
+	local names = {}
+	for _, buff in ipairs(CLASS_BUFFS[group] or {}) do
+		names[#names + 1] = buff[1]
+	end
+	local name = group == "CRIT" and Label("CRIT_RATING") or Label(group)
+	return ("%s: only the strongest counts%s."):format(name,
+		#names > 0 and (", with " .. table.concat(names, " and ")) or "")
+end
+
 -- Power per gold: for an hour of what lasts HOURLY or more, else for one use.
 function Consumables.Value(power, lasts, price)
 	local value = power / (price / COPPER_PER_GOLD)
@@ -158,6 +268,9 @@ function Consumables:List(filter)
 			entry.group = group
 			entry.effect = self.Describe(effect)
 			entry.lasts = effect.lasts or PERMANENT
+			entry.groups = self.StackGroups(effect, entry.subclass)
+			-- Sorted by the first group, so what does not stack sits together.
+			entry.stacks = entry.groups[1] and entry.groups[1]:lower()
 			entry.value = self.Value(entry.power, entry.lasts, entry.price)
 			local usual = Market:UsualIn(homeKey, entry.key)
 			entry.vsUsual = usual and usual > 0 and entry.price / usual - 1 or nil
@@ -173,11 +286,12 @@ function Consumables:List(filter)
 	if not filter.bestOnly then
 		return entries, loading
 	end
+	local keep = filter.kind and KEEP_ONE_KIND or KEEP
 	local kept, counts, had = {}, {}, {}
 	for _, entry in ipairs(entries) do
 		local count = (counts[entry.group] or 0) + 1
 		local same = entry.group .. ":" .. Consumables.StatsOf(entry.parts)
-		if count <= KEEP and not had[same] then
+		if count <= keep and not had[same] then
 			counts[entry.group], had[same] = count, true
 			kept[#kept + 1] = entry
 		end
@@ -192,6 +306,8 @@ Consumables.COLUMNS = {
 	{ key = "name", label = "Consumable", width = 180, left = true },
 	{ key = "effect", label = "Effect", width = 160, left = true },
 	{ key = "lasts", label = "Lasts", width = 40, tip = "How long it lasts. Perm.: an enchant that stays." },
+	{ key = "stacks", label = "Stacks", width = 60,
+		tip = "The same icon does not stack: only the strongest counts. Point at a row for which." },
 	{ key = "power", label = "Power", width = 44, tip = "Stats weighted for the role. Point at a row for the sum." },
 	{ key = "value", label = "Per 1g", width = 46,
 		tip = "Power per gold: an hour of it if it lasts 10 minutes or more, else one use." },
@@ -217,10 +333,11 @@ function Consumables.FillRow(cells, entry)
 	cells[1]:SetText(W.ColoredItemName(entry.item, entry.name))
 	cells[2]:SetText(entry.effect)
 	cells[3]:SetText(Consumables.LastsLabel(entry.lasts))
-	cells[4]:SetText(Twink.Points(entry.power))
-	cells[5]:SetText(Twink.PerGoldLabel(entry.value))
-	cells[6]:SetText(ShortMoney(entry.price))
-	cells[7]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
+	cells[4]:SetText(Consumables.StacksText(entry.groups))
+	cells[5]:SetText(Twink.Points(entry.power))
+	cells[6]:SetText(Twink.PerGoldLabel(entry.value))
+	cells[7]:SetText(ShortMoney(entry.price))
+	cells[8]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
 end
 
 function Consumables.ShowTooltip(row, entry)
@@ -233,5 +350,8 @@ function Consumables.ShowTooltip(row, entry)
 	GameTooltip_AddHighlightLine(GameTooltip, ("Power %s: %s"):format(Twink.Points(entry.power), table.concat(parts, ", ")),
 		true)
 	GameTooltip_AddHighlightLine(GameTooltip, ("%s, lasts %s"):format(entry.group, Consumables.LastsLabel(entry.lasts)))
+	for _, group in ipairs(entry.groups) do
+		GameTooltip_AddNormalLine(GameTooltip, Consumables.StackLine(group), true)
+	end
 	GameTooltip:Show()
 end

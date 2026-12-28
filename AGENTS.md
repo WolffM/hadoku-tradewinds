@@ -205,6 +205,16 @@ agent needs that those do not say.
   Required level and weapon speed are read from `C_TooltipInfo` lines by the client's
   `ITEM_MIN_LEVEL`, `ITEM_MIN_SKILL` and `SPEED` strings: the user saw Fire Goggles ask level 36 in game
   where the item table and Umbral say 0; that the tooltip data carries it is unverified.
+- **Consumables' Stacks column is what players report, unseen in the client's tables**
+  (`Consumables.StackGroups`). Of two buffs of a stat only the strongest counts, class buffs
+  among them: the user saw a Greater Intellect elixir do nothing under Arcane Intellect
+  (2026-12-28), and players say the same of Spirit under Divine Spirit (forum, wowforever.be,
+  the mythicsim-forever-engine's `consumes.rs`). Forever's spell tables join the elixir's
+  spell (11394) to Arcane Intellect by no label or category, and classic-db's `spell_elixir`
+  lets every elixir stack but flasks, so the rule is the server's own. A flask is one group,
+  food one Well Fed, an enchant its piece of gear; those stack with the rest. Unverified:
+  Stamina under Fortitude, the other stats against class buffs (Strength of Earth, Mark of
+  the Wild), a potion's buff against an elixir's of the same stat.
 - **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
   `ItemSparse` carries critical strike and hit as rating stats (32, 31), and its
   `CombatRatings` game table (file 1391669, read from the local install with

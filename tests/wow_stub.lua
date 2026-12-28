@@ -341,7 +341,8 @@ G.C_Item = {
 	end,
 	-- Stub.inventoryType[id].
 	GetItemInventoryTypeByID = function(itemID) return Stub.inventoryType[itemID] end,
-	GetItemIconByID = function() return 134400 end,
+	-- Stub.itemIcons[id], else the question mark's.
+	GetItemIconByID = function(itemID) return Stub.itemIcons and Stub.itemIcons[itemID] or 134400 end,
 	-- Stub.isEquipment[id], as the auction house's item key info has it.
 	IsEquippableItem = function(item) return Stub.isEquipment[tonumber(item) or 0] == true end,
 	-- Stub.stackSize[item id], 20 when not set; false while it is loading.
@@ -829,7 +830,10 @@ Stub.auras = {}
 G.C_UnitAuras = { GetPlayerAuraBySpellID = function(spell) return Stub.auras[spell] and { spellId = spell } or nil end }
 -- Spell names by number: Stub.spellNames.
 Stub.spellNames = { [13262] = "Disenchant" }
-G.C_Spell = { GetSpellName = function(spellID) return Stub.spellNames[spellID] end }
+-- Stub.spellTextures[id]: a spell's icon.
+Stub.spellTextures = {}
+G.C_Spell = { GetSpellName = function(spellID) return Stub.spellNames[spellID] end,
+	GetSpellTexture = function(spellID) return Stub.spellTextures[spellID] end }
 
 Stub.merchant = {}
 function G.GetMerchantNumItems() return #Stub.merchant end
