@@ -87,6 +87,7 @@ end
 local function Label(stat)
 	return LABEL[stat] or Twink.StatName(Twink.StatKey(stat))
 end
+Consumables.Label = Label
 
 local function PowerFor(effect, role)
 	local power, parts = 0, {}

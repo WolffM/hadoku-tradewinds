@@ -80,10 +80,11 @@ local state = {
 
 -- The pages of the window; ns.char.tab keeps the one last open, so their numbers stay as
 -- they were saved. Each has a tab under the window but Crafting's two (Profit and Advance),
--- More's four (Disenchant, Writs, Crates and Gamble) and Power-up's two (Gear and
--- Consumables), which share one and are chosen by the tabs at its top.
+-- More's four (Disenchant, Writs, Crates and Gamble) and Power-up's three (Gear,
+-- Consumables and Enchants), which share one and are chosen by the tabs at its top.
 local TAB_CRAFTING, TAB_BLACKWATER, TAB_HOLDINGS, TAB_HISTORY, TAB_SPECULATION, TAB_WRITS, TAB_CRATES, TAB_DISENCHANT,
-	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES, TAB_SETTINGS, TAB_GATHERING, TAB_GAMBLE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+	TAB_TWINK, TAB_ADVANCE, TAB_CONSUMABLES, TAB_SETTINGS, TAB_GATHERING, TAB_GAMBLE, TAB_ENCHANTS =
+	1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 -- Pages that share a tab under the window: their labels at its top, where those stand, and
 -- the field of ns.char keeping the one last open. The tab opens on that one. Crafting's are
 -- each 72 wide, so each page's controls after them, from UI.CRAFT_CONTROLS_X, stand clear.
@@ -101,9 +102,11 @@ local WRITS_GROUP = {
 }
 -- Where a More page's own controls start, clear of its four tabs: 300 + 4 x 84, and 12.
 UI.WRITS_CONTROLS_X = 648
--- Power-up's stand after the row its two pages share: class, level and search.
+-- Power-up's stand after the row its pages share: class, level and search; 455 + 3 x 90
+-- ends at 725, clear of the Shopping list button and the kind dropdown, 100 wide before Options.
 local POWERUP_GROUP = {
-	pages = { TAB_TWINK, TAB_CONSUMABLES }, labels = { "Gear", "Consumables" }, saved = "powerupTab", x = 500, width = 90,
+	pages = { TAB_TWINK, TAB_CONSUMABLES, TAB_ENCHANTS }, labels = { "Gear", "Consumables", "Enchants" },
+	saved = "powerupTab", x = 455, width = 90,
 }
 -- Pages of a group that an option can hide, as TABS' third field does a tab: the Advance
 -- page goes with profession leveling.
@@ -1306,7 +1309,7 @@ function UI:SelectTab(tab)
 	ns.Gathering:SetShown(tab == TAB_GATHERING, frame)
 	ns.Gamble:SetShown(tab == TAB_GAMBLE, frame)
 	ns.Twink:SetShown(BUTTON_OF[tab] == POWERUP_GROUP.button, frame,
-		tab == TAB_CONSUMABLES and ns.Twink.CONSUMABLES or ns.Twink.GEAR)
+		tab == TAB_CONSUMABLES and ns.Twink.CONSUMABLES or tab == TAB_ENCHANTS and ns.Twink.ENCHANTS or ns.Twink.GEAR)
 	UI:ShowSettingsPage(tab == TAB_SETTINGS)
 	UI:Refresh(true)
 end
@@ -1349,7 +1352,7 @@ function UI:Refresh(resetScroll)
 		awaitingItems = false
 		ns.Gamble:Refresh(resetScroll)
 		return
-	elseif CurrentTab() == TAB_TWINK or CurrentTab() == TAB_CONSUMABLES then
+	elseif CurrentTab() == TAB_TWINK or CurrentTab() == TAB_CONSUMABLES or CurrentTab() == TAB_ENCHANTS then
 		awaitingItems = ns.Twink:Refresh(resetScroll)
 		return
 	elseif CurrentTab() == TAB_ADVANCE then
@@ -1503,6 +1506,10 @@ end
 
 function UI:OpenConsumables()
 	OpenTab(TAB_CONSUMABLES)
+end
+
+function UI:OpenEnchants()
+	OpenTab(TAB_ENCHANTS)
 end
 
 -- The Power-up tab, on the page of it last open.

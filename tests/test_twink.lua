@@ -38,6 +38,8 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[810] = { "Rage Potion", 1, 0, 1, 22, 12, 0 }
 		items[811] = { "Greater Rage Potion", 1, 0, 1, 31, 21, 0 }
 		items[832] = { "Scroll of Strength", 1, 0, 4, 10, 5, 0 } -- none listed
+		items[840], items[841], items[842], items[843] = { "Item 840", 1, 7, 12, 10, 1, 0 },
+			{ "Item 841", 1, 7, 12, 10, 1, 0 }, { "Item 842", 1, 7, 12, 10, 1, 0 }, { "Item 843", 1, 7, 12, 10, 1, 0 }
 		items[812] = { "Minor Rage Potion", 1, 0, 1, 5, 1, 0 }
 		items[813] = { "Elixir of Might", 1, 0, 2, 12, 2, 0 }
 		items[816] = { "Plain Helm", 1, 4, 3, 12, 7, 1 }
@@ -71,6 +73,17 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 			[830] = { stats = { STRENGTH = 8 }, lasts = 120 },
 			[832] = { stats = { STRENGTH = 5 }, lasts = 1800 },
 		}
+		-- What each enchant gives, its slot and reagents, as tools/build_sources.py reads them.
+		-- 840 a dust, 841 an essence, 842 none listed, 843 at a vendor for less than its listing.
+		Tradewinds_Sources.enchants = {
+			[9100] = { stats = { STAMINA = 3 }, slot = "Wrist", reagents = { { 840, 2 } } },
+			[9101] = { stats = { STRENGTH = 3 }, slot = "Wrist", reagents = { { 840, 1 }, { 841, 1 } } },
+			[9102] = { stats = { STRENGTH = 5 }, slot = "Wrist", reagents = { { 841, 2 } } },
+			[9103] = { stats = { INTELLECT = 3 }, slot = "Chest", reagents = { { 840, 1 } } },
+			[9104] = { stats = { AGILITY = 5 }, slot = "Feet", reagents = { { 842, 1 } } },
+			[9105] = { stats = { STRENGTH = 7 }, slot = "Hands", reagents = { { 843, 1 } } },
+			[9106] = { stats = { STRENGTH = 15 }, slot = "Weapon", reagents = { { 840, 1 } }, level = 40 },
+		}
 	end
 end)
 -- id:market:lowest:median:listed:sold per day. 814 and 815 are in no data: the game tells.
@@ -80,10 +93,10 @@ house.data = "800:5000:5000:5000:3:1;801:3000:3000:3000:1:1;802:900:900:900:1:1;
 	.. "810:50:50:50:20:9;811:90:90:90:20:9;812:10:10:10:40:9;813:30:30:30:5:2;815:1:1:1:1:1;"
 	.. "816:150:150:150:2:1;817:120:120:120:2:1;818:90:90:90:2:1;"
 	.. "826:200:200:200:6:3;827:20:20:20:10:4;828:500:500:500:2:1;829:40:40:40:8:2;830:30:30:30:4:1;"
-	.. "831:5:5:5:50:20;814:2500:2500:2500:1:0.1"
+	.. "831:5:5:5:50:20;814:2500:2500:2500:1:0.1;840:10:10:10:50:20;841:100:100:100:5:2;843:500:500:500:1:1"
 house.variants = "809-501:1500:1500:1500:2:0.5"
 -- Usually: the Elixir of Might 40c, the Minor Rage Potion 5c.
-house.usual = "813:40:14;812:5:14"
+house.usual = "813:40:14;812:5:14;840:5:14"
 -- Blackwater's vest is cheaper, but the page prices in the faction house only.
 Tradewinds_Prices.houses["us-rppvp-neutral"].data = "800:4000:4000:4000:1:0.2"
 
@@ -371,6 +384,38 @@ local any = Consume({ role = "any" })
 eq(("%g %g %g"):format(Find(any, 829).power, Find(any, 813).power, Find(any, 828).power), "9 11.2 1.6",
 	"any role: each at the role it suits best")
 
+-- Enchants ---------------------------------------------------------------------------------------
+-- A level 19 warrior, melee and strength: Strength 1, Stamina 0.8 a point. The reagents: the
+-- dust 10c, the essence 1s, 843 at the vendor's 50c, not its 5s listing; 842 has no price.
+-- The gloves' Strength 7 for 50c: 1400 a gold; the bracer's Stamina 2.4 for 20c: 1200; its
+-- Strength 3 for 1.1s: 272.7, 5 for 2s: 250. Intellect adds nothing for a warrior; the weapon's
+-- needs level 40.
+ns.db.vendorBuy[843] = 50
+Stub.spellNames[9100], Stub.spellNames[9101], Stub.spellNames[9105] = "Enchant Bracer - Minor Stamina",
+	"Enchant Bracer - Minor Strength", "Enchant Gloves - Strength"
+local Enchants = ns.Enchants
+local function Enchanting(filter)
+	local base = Twink:Filter("", "enchants")
+	for key, value in pairs(filter or {}) do base[key] = value end
+	local entries = Enchants:List(base)
+	local keys = {}
+	for index, entry in ipairs(entries) do keys[index] = entry.spell end
+	return table.concat(keys, " "), entries
+end
+eq((Enchanting({ bestOnly = false })), "9105 9100 9101 9102", "the most power for the reagents' cost first")
+eq((Enchanting({ bestOnly = true })), "9105 9100 9101", "the best only: one bracer of Strength")
+local _, enchanted = Enchanting({ bestOnly = true })
+eq(("%s / %s / %s / %g / %g / %d / %s"):format(enchanted[2].name, enchanted[2].group, enchanted[2].effect,
+	enchanted[2].power, enchanted[2].value, enchanted[2].price, tostring(enchanted[2].vsUsual)),
+	"Bracer - Minor Stamina / Wrist / +3 Stamina / 2.4 / 1200 / 20 / 1", "a row; its dust usually 5c: twice its usual")
+eq(tostring(enchanted[3].vsUsual), "nil", "no usual price for the essence: none against it")
+eq((Enchanting({ search = "strength" })), "9105 9101", "search")
+eq((Enchanting({ cap = 40, bestOnly = false })), "9106 9105 9100 9101 9102", "at 40 the weapon's: 15 for 10c")
+eq((Enchanting({ known = true })), "", "only what the account's characters know: none yet")
+ns.NoteKnownRecipe(9100)
+eq((Enchanting({ known = true })), "9100", "known once the profession window listed it")
+ns.db.known[UnitGUID("player")][9100] = nil
+
 -- The page ----------------------------------------------------------------------------------------
 SlashCmdList.TRADEWINDS("twink")
 eq(TradewindsFrame.selectedTab .. " " .. tostring(ns.db.options.twinkTab), "8 true", "/tw twink opens the eighth tab, and switches it on")
@@ -381,7 +426,7 @@ local boxes = {}
 for _, frame in ipairs(Stub.frames) do
 	if frame.template == "WowScrollBoxList" then boxes[#boxes + 1] = frame end
 end
-local box, efficientBox, valueBox = boxes[#boxes - 2], boxes[#boxes - 1], boxes[#boxes]
+local box, efficientBox, valueBox, enchantBox = boxes[#boxes - 3], boxes[#boxes - 2], boxes[#boxes - 1], boxes[#boxes]
 eq(#box.provider.list .. " " .. #efficientBox.provider.list, "8 7", "the page lists the best gear, and the most efficient")
 local efficientRows = {}
 for index, entry in ipairs(efficientBox.provider.list) do efficientRows[index] = tostring(entry.key) end
@@ -489,7 +534,7 @@ rawset(_G, "Auctionator", nil)
 SlashCmdList.TRADEWINDS("consumables")
 local powerTabs = Stub.FindByTemplate("TabSystemTemplate", 3)
 eq(("%d %d %s %d"):format(TradewindsFrame.selectedTab, ns.char.tab, table.concat(powerTabs.tabLabels, ", "),
-	powerTabs.selectedTabID), "8 11 Gear, Consumables 2", "/tw consumables opens Power-up on its second page")
+	powerTabs.selectedTabID), "8 11 Gear, Consumables, Enchants 2", "/tw consumables opens Power-up on its second page")
 eq(tostring(box.parent.shown) .. " " .. tostring(valueBox.parent.shown), "false true", "its list in place of the gear")
 local function Rows(list)
 	local rows = {}
@@ -661,6 +706,30 @@ eq(tostring(shopButton.parent.shown) .. " " .. tostring(kindMenu.parent.shown), 
 TradewindsFrame:Hide()
 SlashCmdList.TRADEWINDS("powerup")
 eq(ns.char.tab, 11, "/tw powerup: Consumables, last open")
+
+-- The Enchants page, the third: its rows, the reagents' shopping, the tooltip.
+powerTabs:SetTab(3, true)
+eq(ns.char.tab, 15, "Enchants")
+eq(Rows(enchantBox), "enchant:9105 enchant:9100 enchant:9101", "the page's list, the best only")
+local function EnchantRow(index)
+	local cells = {}
+	for column, cell in ipairs(enchantBox.rows[index].cells) do cells[column] = cell.text end
+	return table.concat(cells, " | ")
+end
+eq(EnchantRow(2), "Bracer - Minor Stamina | Wrist | +3 Stamina | 2 | 1200 | 20c | " .. ns.Widgets.SignedPercent(1, true),
+	"a row: the enchant, its slot, what it gives, power (2.4, shown whole), per gold, the reagents' cost, against usual")
+enchantBox.rows[3].scripts.OnEnter(enchantBox.rows[3])
+eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 2) }, " / "),
+	"Power 3: Strength 3: 3 / Item 840 x1: 10c / Item 841 x1: 1s",
+	"the tooltip: the power's sum and each reagent's cost")
+eq(tostring(shopButton.parent.shown) .. " " .. tostring(kindMenu.parent.shown), "false false",
+	"neither the Shopping list button nor the kind dropdown")
+local enchantOptions = optionsMenu:GenerateMenu()
+eq(tostring(Element(enchantOptions, "Only what your characters know") ~= nil) .. " "
+	.. tostring(Element(enchantOptions, "Only what your professions allow") == nil), "true true",
+	"its Options: what the characters know, in place of the professions")
+SlashCmdList.TRADEWINDS("enchants")
+eq(ns.char.tab, 15, "/tw enchants")
 
 io.write(("%d checks, %d failed\n"):format(checks, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -796,13 +796,20 @@ end
 
 -- Remembers which of the recipes this character's open profession window lists as learned.
 function Market:NoteKnownRecipes()
+	local function Note(spell)
+		local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, spell)
+		if ok and info and info.learned then
+			ns.NoteKnownRecipe(spell)
+		end
+	end
 	for _, recipe in ipairs(recipes) do
 		if recipe.spell then
-			local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipe.spell)
-			if ok and info and info.learned then
-				ns.NoteKnownRecipe(recipe.spell)
-			end
+			Note(recipe.spell)
 		end
+	end
+	-- Enchants make nothing, so the price file has no recipe for them.
+	for spell in pairs(Tradewinds_Sources and Tradewinds_Sources.enchants or {}) do
+		Note(spell)
 	end
 end
 

@@ -1042,17 +1042,17 @@ rounded down, so it reads a little low. Nothing of it is yet seen in the game.
 ## Power-up
 
 The **Power-up** tab (switched on under Options › AddOns) is what to buy to be
-stronger, for a class at a level cap, in your faction's auction house. It has two
-pages, chosen at its top: **Gear** (`/tw gear`) and **Consumables**
-(`/tw consumables`); `/tw powerup` opens the one last open. The row above them is
-both pages': pick a class and a role, and type the levels beside them, from and
+stronger, for a class at a level cap, in your faction's auction house. It has three
+pages, chosen at its top: **Gear** (`/tw gear`), **Consumables**
+(`/tw consumables`) and **Enchants** (`/tw enchants`); `/tw powerup` opens the one
+last open. The row above them is every page's: pick a class and a role, and type the levels beside them, from and
 to; the list follows as you type. The second box is the cap. It starts at your
 character's class and the bracket of its level: 19, 29, and so on, and an empty
 box goes back to that. The first is the least level an item may need, to leave
 out what a lower character would use: 30 to 39 lists only what asks for level 30
 or more. Empty, it leaves nothing out. The role **Any**
 counts each item for the role it suits best. The search box and Options hold on
-both pages too.
+every page too.
 
 ### Gear
 
@@ -1143,13 +1143,39 @@ food, oil or elixir of the same sort replaces a weaker one goes without saying.
 One flask, one Well Fed and one enchant a piece of gear count at a time.
 Sorting by Stacks puts what does not stack together.
 
-### Both pages
+### Enchants
+
+Enchants are what Enchanting puts on gear for a stat: a bracer's Stamina, a
+cloak's armor, a weapon's damage or healing power. The enchants, the slot each
+goes on, what it adds and its reagents come from the game's own spell tables.
+**Cost** is what the reagents cost in your faction's house, each at its listing
+or at a vendor where that is cheaper: what you would bring an enchanter. An
+enchant whose reagents are not all priced is left out, as are enchants that only
+proc (Crusader, Fiery Weapon), resist, or speed you up.
+
+| Column      | What it means                                                       |
+| ----------- | ------------------------------------------------------------------- |
+| Slot        | Where it goes                                                       |
+| Effect      | What it gives                                                       |
+| Power       | Its stats weighted for the role, as consumables' are                |
+| Per 1g      | Power per gold of the reagents; an enchant stays, so once           |
+| Cost        | The reagents in your faction's house, or at a vendor                |
+| Usual       | The cost against the reagents' usual prices; green when cheaper     |
+
+Only the best of each keeps three of each slot, no two whose power comes from
+the same stats. Under Options, **Only what your characters know**, off at first,
+keeps the enchants one of your characters has learned, as seen in its
+profession window. Point at a row for the spell, the stats behind its power,
+each reagent's cost and who knows it; right-click puts the reagents on the
+shopping list.
+
+### Every page
 
 On Gear, **Shopping list** puts every row shown on the shopping list, once each,
 though both lists show it; on either page, right-click puts one. The bottom line says what the rows
 cost together on Gear: each list's own total, as either is a way to spend. Under **Options**:
 the buy price, only the best of each, only upgrades (gear only), and only what
-your professions allow. That last one is on at first: what asks for a profession
+your professions allow (Enchants: what your characters know). That last one is on at first: what asks for a profession
 on its tooltip, such as engineers' goggles, shows only when the character you are
 playing has it at that skill. Turn it off to shop for a twink with other
 professions. Each page has its own Columns list.

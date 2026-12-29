@@ -498,25 +498,23 @@ STAT_OF_AURA = {34: "HEALTH", 52: "CRIT_MELEE_RATING", 54: "HIT_RATING", 55: "HI
 ENCHANT_DAMAGE, ENCHANT_EQUIP_SPELL, ENCHANT_RESISTANCE, ENCHANT_STAT = 2, 3, 4, 5
 STAT_OF_ITEM_MOD = {3: "AGILITY", 4: "STRENGTH", 5: "INTELLECT", 6: "SPIRIT", 7: "STAMINA",
                     12: "DEFENSE_SKILL_RATING", 13: "DODGE_RATING", 14: "PARRY_RATING", 31: "HIT_RATING",
-                    32: "CRIT_RATING", 38: "ATTACK_POWER", 45: "SPELL_POWER"}
+                    32: "CRIT_RATING", 38: "ATTACK_POWER", 45: "SPELL_POWER",
+                    41: "SPELL_HEALING_DONE", 42: "SPELL_DAMAGE_DONE", 84: "HOLY_DAMAGE_DONE",
+                    85: "FIRE_DAMAGE_DONE", 86: "NATURE_DAMAGE_DONE", 87: "FROST_DAMAGE_DONE",
+                    88: "SHADOW_DAMAGE_DONE", 89: "ARCANE_DAMAGE_DONE"}
+# 41 and 42 as retail numbers them; 84 to 89 Forever's schools, told by the gear that has
+# them in its ItemSparse (Shining Gloves holy, Inferno Robe fire, Stormcloth Boots nature,
+# Azure Silk Vest frost, Shadow Hood shadow, Nether Force Wand arcane).
 # Weapon subclasses, as SpellEquippedItems masks them: bows, guns, thrown, crossbows.
 RANGED_MASK = (1 << 2) | (1 << 3) | (1 << 16) | (1 << 18)
 # Eating and drinking: health or mana regained while seated, for at most this long; not a stat.
 SEATED_SECONDS = 60
 
 
-def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc, durations, enchants, equipped):
-    """The stats each consumable adds, from the game's tables: {item: {"stats": {stat: amount},
-    "lasts": seconds, "eat": True, "enchant": True}}, for those that add one. stats are named
-    as the game's ITEM_MOD_*_SHORT strings are (ARMOR the armor, DAMAGE weapon damage a swing,
-    RANGED_DAMAGE a ranged weapon's); lasts is how long they last, missing for an enchant that
-    stays; eat marks what is eaten or drunk, seated, and enchant what enchants gear. What
-    only restores health or mana adds none. item_classes: item -> (class,
-    subclass), as Umbral Market has them; the rest rows of the game's ItemXItemEffect,
-    ItemEffect, SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment and
-    SpellEquippedItems. A well fed buff is the spell food triggers after eating, with its
-    amount from the food when the trigger carries one ("gain $s2 Strength"); eating and
-    drinking themselves are left out, as is whatever lowers a stat."""
+def spell_reader(spell_effects, spell_misc, durations, enchants, equipped):
+    """What a spell gives, from the game's SpellEffect, SpellMisc, SpellDuration,
+    SpellItemEnchantment and SpellEquippedItems: cast(found, spell, value, depth) adds it to
+    found = {"stats": {...}}, as consumables_of describes."""
     effects_of = {}
     for row in spell_effects:
         effects_of.setdefault(int(row["SpellID"]), []).append(row)
@@ -527,7 +525,6 @@ def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc,
     enchant_of = {int(row["ID"]): row for row in enchants}
     mask_of = {int(row["SpellID"]): int(row["EquippedItemSubclass"]) for row in equipped
                if int(row["EquippedItemClass"]) == WEAPON}
-    spell_of_effect = {int(row["ID"]): int(row["SpellID"]) for row in item_effects}
 
     def add(found, key, amount):
         if amount > 0:
@@ -597,6 +594,23 @@ def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc,
             elif effect in (ENCHANT_ITEM, ENCHANT_ITEM_TEMPORARY) and misc in enchant_of:
                 enchant(found, spell, enchant_of[misc])
 
+    return cast
+
+
+def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc, durations, enchants, equipped):
+    """The stats each consumable adds, from the game's tables: {item: {"stats": {stat: amount},
+    "lasts": seconds, "eat": True, "enchant": True}}, for those that add one. stats are named
+    as the game's ITEM_MOD_*_SHORT strings are (ARMOR the armor, DAMAGE weapon damage a swing,
+    RANGED_DAMAGE a ranged weapon's); lasts is how long they last, missing for an enchant that
+    stays; eat marks what is eaten or drunk, seated, and enchant what enchants gear. What
+    only restores health or mana adds none. item_classes: item -> (class,
+    subclass), as Umbral Market has them; the rest rows of the game's ItemXItemEffect,
+    ItemEffect, SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment and
+    SpellEquippedItems. A well fed buff is the spell food triggers after eating, with its
+    amount from the food when the trigger carries one ("gain $s2 Strength"); eating and
+    drinking themselves are left out, as is whatever lowers a stat."""
+    cast = spell_reader(spell_effects, spell_misc, durations, enchants, equipped)
+    spell_of_effect = {int(row["ID"]): int(row["SpellID"]) for row in item_effects}
     given = {}
     for row in links:
         item = int(row["ItemID"])
@@ -604,6 +618,55 @@ def consumables_of(item_classes, links, item_effects, spell_effects, spell_misc,
         if item_classes.get(item, (None,))[0] == CONSUMABLE and spell:
             cast(given.setdefault(item, {"stats": {}}), spell, None, 0)
     return {item: found for item, found in sorted(given.items()) if found["stats"]}
+
+
+ENCHANTING = 333
+# Where an enchant goes, by the inventory types SpellEquippedItems masks for armor (bit n:
+# inventory type n), or the shield subclass; a weapon's mask with none of the one-handed
+# subclasses (axe, mace, sword, fist weapon, dagger) is a two-hander's.
+SLOT_OF_INV_TYPE = ((2, "Neck"), (5, "Chest"), (20, "Chest"), (8, "Feet"), (9, "Wrist"), (10, "Hands"),
+                    (16, "Back"), (14, "Shield"), (23, "Off-hand"), (1, "Head"), (3, "Shoulder"), (6, "Waist"),
+                    (7, "Legs"))
+SHIELD_SUBCLASS = 6
+ONE_HANDED = (1 << 0) | (1 << 4) | (1 << 7) | (1 << 13) | (1 << 15)
+
+
+def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations, enchants, equipped):
+    """The enchants Enchanting puts on gear that add a stat, by spell: {spell: {"stats": {...},
+    "slot": "Wrist", "reagents": [[item, count], ...], "level": the enchantment's least level,
+    when it has one}}, from the game's SkillLineAbility, SpellReagents, SpellItemEnchantment
+    and SpellEquippedItems; the stats read as consumables_of reads an enchant's. An enchant
+    whose effect is a proc (Crusader) or a resistance adds none and is left out."""
+    cast = spell_reader(spell_effects, spell_misc, durations, enchants, equipped)
+    by_spell = {int(r["SpellID"]): int(r["EffectMiscValue_0"]) for r in spell_effects
+                if int(r["Effect"]) == ENCHANT_ITEM}
+    level_of = {int(r["ID"]): int(r["MinLevel"]) for r in enchants}
+    equipped_of = {int(r["SpellID"]): r for r in equipped}
+    reagents_of = {int(r["SpellID"]): r for r in spell_reagents}
+    found = {}
+    for ability in abilities:
+        spell = int(ability["Spell"])
+        if int(ability["SkillLine"]) != ENCHANTING or spell not in by_spell:
+            continue
+        given = {"stats": {}}
+        cast(given, spell, None, 0)
+        row, slot = equipped_of.get(spell), None
+        if row and int(row["EquippedItemClass"]) == WEAPON:
+            slot = "Weapon" if int(row["EquippedItemSubclass"]) & ONE_HANDED else "2H Weapon"
+        elif row and int(row["EquippedItemClass"]) == ARMOR:
+            types = int(row["EquippedItemInvTypes"])
+            slot = next((name for bit, name in SLOT_OF_INV_TYPE if types & (1 << bit)), None)
+            if not slot and int(row["EquippedItemSubclass"]) & (1 << SHIELD_SUBCLASS):
+                slot = "Shield"
+        reagent_row = reagents_of.get(spell, {})
+        reagents = [[int(reagent_row[f"Reagent_{i}"]), int(reagent_row[f"ReagentCount_{i}"])] for i in range(8)
+                    if int(reagent_row.get(f"Reagent_{i}") or 0) > 0]
+        if given["stats"] and slot and reagents:
+            entry = {"stats": given["stats"], "slot": slot, "reagents": reagents}
+            if level_of.get(by_spell[spell]):
+                entry["level"] = level_of[by_spell[spell]]
+            found[spell] = entry
+    return dict(sorted(found.items()))
 
 
 CLASSIC_DB_REPO = "cmangos/classic-db"
@@ -1254,7 +1317,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
 
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
            no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None,
-           gathering=None, conversions=None, gambles=None):
+           gathering=None, conversions=None, gambles=None, enchants=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -1299,6 +1362,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
             "-- name them; DAMAGE a swing's weapon damage) and how many seconds they last, none for an",
             "-- enchant that stays.", "consumables = {"]
     out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((consumables or {}).items())]
+    out += ["},", "-- What Enchanting puts on gear, from the game's tables: spell -> its stats, as consumables'",
+            "-- are named, the slot, the reagents ({ item, count }) and the least level, if any.", "enchants = {"]
+    out += [f"  [{spell}]={lua_value(fields)}," for spell, fields in sorted((enchants or {}).items())]
     out += ["},", "-- The levels a reagent is mostly found at, by the lowest of its band (1, 20, 30, 40, 50, 60):",
             f"-- derived from cmangos' classic-db ({CLASSIC_DB_HOME}, GPL-3.0), commit {found_commit},",
             "-- by the creatures that drop it and the nodes that hold it.", "found = {"]
@@ -1397,6 +1463,13 @@ def main():
                                  wago_table(cache_dir, "SpellDuration", builds["forever"]),
                                  wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
                                  wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
+    enchants = enchants_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]),
+                           wago_table(cache_dir, "SpellReagents", builds["forever"]),
+                           wago_table(cache_dir, "SpellEffect", builds["forever"]),
+                           wago_table(cache_dir, "SpellMisc", builds["forever"]),
+                           wago_table(cache_dir, "SpellDuration", builds["forever"]),
+                           wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
+                           wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
     dump, found_commit = fetch_classic_db(cache_dir)
     reagents = {item for recipe in recipes for item, _count in recipe["reagents"]}
     found = found_levels(dump, reagents)
@@ -1419,7 +1492,7 @@ def main():
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
                                       no_disenchant, starters, tools, consumables, found, found_commit, gathering,
-                                      conversions, gambles))
+                                      conversions, gambles, enchants))
 
     kinds = {}
     for sources in items.values():
@@ -1433,7 +1506,7 @@ def main():
           f"{len(conversions)} recipes that are an item's use; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted, "
-          f"{len(consumables)} consumables' effects, where {len(found)} of {len(reagents)} reagents are found, "
+          f"{len(consumables)} consumables' effects, {len(enchants)} enchants, where {len(found)} of {len(reagents)} reagents are found, "
           f"{len(gathering['nodes'])} kinds of node in {len(gathering['places'])} zones, "
           f"{len(gambles['bets'])} turn-ins for {len(gambles['boxes'])} boxes "
           f"-> {args.out}")

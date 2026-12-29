@@ -71,6 +71,7 @@ game reads them at login and on `/reload`.
 | `Tradewinds/Gamble.lua`     | The Gamble page: turn-ins for a box, what they take at auction against what the box holds |
 | `Tradewinds/Twink.lua`      | The Power-up tab's row of filters, and its Gear page: gear a class can wear under a level cap, scored from the game's stats |
 | `Tradewinds/Consumables.lua` | The Power-up tab's Consumables page: the stats each consumable adds, weighted for the role, per gold |
+| `Tradewinds/Enchants.lua`   | The Power-up tab's Enchants page: the stats each enchant adds, per gold of its reagents |
 | `Tradewinds/Tooltip.lua`    | Auction price (scan or seen live) and, switched on, the Disenchant line in item tooltips; the Buy Now warning |
 | `Tradewinds/Scan.lua`       | The full scan: every auction of the open house at once, priced as the scans do, into what was seen |
 | `Tradewinds/Auction.lua`    | The Shopping, Selling and Cancelling tabs at the auction house, without Auctionator: their tabs and the page over the game's |

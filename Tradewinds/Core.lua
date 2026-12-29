@@ -523,6 +523,7 @@ local function InitSavedVariables()
 	db.options.twink.view = nil
 	db.options.hiddenTwinkColumns = db.options.hiddenTwinkColumns or {}
 	db.options.hiddenConsumableColumns = db.options.hiddenConsumableColumns or {}
+	db.options.hiddenEnchantColumns = db.options.hiddenEnchantColumns or {}
 	-- The History tab: how far back, what to leave out, and its hidden columns.
 	db.options.history = FillDefaults(db.options.history or {}, HISTORY_DEFAULTS)
 	db.options.hiddenHistoryColumns = db.options.hiddenHistoryColumns or {}
@@ -679,6 +680,10 @@ SlashCmdList.TRADEWINDS = function(message)
 	end
 	if wanted == "consumables" or wanted == "consumable" then
 		ns.UI:OpenConsumables()
+		return
+	end
+	if wanted == "enchants" or wanted == "enchant" then
+		ns.UI:OpenEnchants()
 		return
 	end
 	if wanted == "powerup" or wanted == "power-up" then

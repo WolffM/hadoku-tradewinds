@@ -220,6 +220,18 @@ agent needs that those do not say.
   group holds a class buff or another kind (`Consumables.Clashes`): the user did not want
   ranks of the same sort marked. Unverified: the other stats against class buffs (Strength of
   Earth, Mark of the Wild).
+- **Power-up's Enchants are the game's tables, their cost the reagents', unseen in the game**
+  (`enchants_of` in `build_sources.py`, `Enchants.lua`; the user asked on 2026-12-28).
+  Enchanting's `SkillLineAbility` spells with an Enchant Item effect, their stats read as a
+  consumable's enchant (`spell_reader`), the slot from `SpellEquippedItems`, the reagents from
+  `SpellReagents`. Item mods 41 and 42 are healing and spell damage, 84 to 89 Forever's
+  schools (holy, fire, nature, frost, shadow, arcane), told by the gear carrying them. Umbral
+  Market's recipes hold only the enchanting recipes that make an item, so the price file has
+  none of these. The cost is each reagent at its listing or a vendor's, in the faction house
+  as the rest of Power-up; that an enchanter takes nothing more is assumed. Procs (Crusader)
+  and resistances add no stat and are left out. `recipe_sources.lua`'s `enchants` was put in by
+  hand as `render` writes it, from build 71542's tables, not rebuilt (no terrain of the newest
+  build). Known enchants are noted from the profession window (`Market:NoteKnownRecipes`).
 - **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
   `ItemSparse` carries critical strike and hit as rating stats (32, 31), and its
   `CombatRatings` game table (file 1391669, read from the local install with

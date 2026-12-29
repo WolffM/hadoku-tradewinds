@@ -44,6 +44,7 @@ Gathering.lua
 Gamble.lua
 Twink.lua
 Consumables.lua
+Enchants.lua
 Tooltip.lua
 Professions.lua
 Scan.lua

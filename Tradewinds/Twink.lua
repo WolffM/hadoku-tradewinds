@@ -13,8 +13,8 @@ ns.Twink = Twink
 
 local STATUS_HEIGHT = 26
 local WEAPON, ARMOR = 2, 4
-local GEAR, CONSUMABLES = "gear", "consumables"
-Twink.GEAR, Twink.CONSUMABLES = GEAR, CONSUMABLES
+local GEAR, CONSUMABLES, ENCHANTS = "gear", "consumables", "enchants"
+Twink.GEAR, Twink.CONSUMABLES, Twink.ENCHANTS = GEAR, CONSUMABLES, ENCHANTS
 local COPPER_PER_GOLD = 10000
 local DPS = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
 local ARMOR_STAT = "RESISTANCE0_NAME"
@@ -405,9 +405,9 @@ function Twink:Defaults()
 	return CAN_WEAR[class] and class or "WARRIOR", cap
 end
 
--- The filter the options make, the same on both pages: view (GEAR or CONSUMABLES), class,
--- role, cap, from (the least level an item may need, 0 for any), bestOnly, upgrades,
--- professions, search.
+-- The filter the options make, the same on every page: view (GEAR, CONSUMABLES or ENCHANTS),
+-- class, role, cap, from (the least level an item may need, 0 for any), bestOnly, upgrades,
+-- professions, known (enchants the account's characters know), search.
 function Twink:Filter(search, view)
 	local options = ns.db.options.twink
 	local class, cap = self:Defaults()
@@ -415,7 +415,8 @@ function Twink:Filter(search, view)
 	return {
 		view = view or GEAR, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
 		from = options.from or 0, kind = options.kind,
-		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions, search = search or "",
+		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions,
+		known = options.knownEnchants, search = search or "",
 	}
 end
 
@@ -660,7 +661,7 @@ end
 -- The page
 ------------------------------------------------------------------------
 local page, capBox, fromBox
-local view = GEAR -- the page shown: GEAR or CONSUMABLES
+local view = GEAR -- the page shown: GEAR, CONSUMABLES or ENCHANTS
 local pages = {} -- view -> { holder, lists }: each page's best and most efficient
 local search = ""
 local shown = {} -- the rows on the page
@@ -776,7 +777,11 @@ local function BuildOptionsMenu(_, root)
 	if view == GEAR then
 		switches[#switches + 1] = { "Only upgrades on what you wear", "upgrades" }
 	end
-	switches[#switches + 1] = { "Only what your professions allow", "professions" }
+	if view == ENCHANTS then
+		switches[#switches + 1] = { "Only what your characters know", "knownEnchants" }
+	else
+		switches[#switches + 1] = { "Only what your professions allow", "professions" }
+	end
 	for _, option in ipairs(switches) do
 		root:CreateCheckbox(option[1], function()
 			return options[option[2]]
@@ -801,9 +806,10 @@ local function CreatePageList(holder, inset, config)
 		link = function(entry)
 			return entry.link
 		end,
+		icon = config.icon,
 		fill = config.fill,
 		tooltip = config.tooltip,
-		shop = function(entry)
+		shop = config.shop or function(entry)
 			return { { entry.name } }
 		end,
 		onSort = function()
@@ -888,7 +894,7 @@ local function BuildConsumables(frame, options)
 			end },
 	})
 	local kinds = CreateFrame("DropdownButton", nil, pages[CONSUMABLES].holder, "WowStyle1DropdownTemplate")
-	kinds:SetWidth(110)
+	kinds:SetWidth(100)
 	kinds:SetPoint("RIGHT", options, "LEFT", -10, 0)
 	kinds:SetupMenu(function(_, root)
 		local options = ns.db.options.twink
@@ -909,13 +915,24 @@ local function BuildConsumables(frame, options)
 	end)
 end
 
+-- The Enchants page: one list, the most power for what the reagents cost first.
+local function BuildEnchants(frame)
+	local Enchants = ns.Enchants
+	pages[ENCHANTS] = BuildPanes(frame, WHOLE, {
+		{ columns = Enchants.COLUMNS, sortKey = "value", descending = true, fill = Enchants.FillRow,
+			tooltip = Enchants.ShowTooltip, icon = Enchants.Icon, shop = Enchants.Shop, hidden = function()
+				return ns.db.options.hiddenEnchantColumns
+			end },
+	})
+end
+
 local function Build(frame)
 	page = CreateFrame("Frame", nil, frame)
 	page:SetAllPoints()
 
 	local classDropdown = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
-	-- The row ends before the Gear and Consumables tabs, which start 500 from the left.
-	classDropdown:SetWidth(150)
+	-- The row ends before the Gear, Consumables and Enchants tabs, which start 455 from the left.
+	classDropdown:SetWidth(130)
 	classDropdown:SetPoint("TOPLEFT", 70, -30)
 	classDropdown:SetupMenu(BuildClassMenu)
 
@@ -974,7 +991,7 @@ local function Build(frame)
 	end)
 
 	local searchBox = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
-	searchBox:SetSize(120, 20)
+	searchBox:SetSize(100, 20)
 	searchBox:SetPoint("LEFT", capBox, "RIGHT", 12, 0)
 	searchBox:HookScript("OnTextChanged", function(self)
 		local text = self:GetText():lower()
@@ -993,16 +1010,17 @@ local function Build(frame)
 	-- The Gear page's alone: a consumable is bought one at a time, by right-click.
 	local shop = CreateFrame("Button", nil, pages[GEAR].holder, "UIPanelButtonTemplate")
 	shop:SetText("Shopping list")
-	shop:SetSize(110, 22)
+	shop:SetSize(100, 22)
 	shop:SetPoint("RIGHT", options, "LEFT", -10, 0)
 	shop:SetScript("OnClick", function()
 		W.Shop(Wanted())
 	end)
 	BuildConsumables(frame, options)
+	BuildEnchants(frame)
 end
 
--- Shows or hides the tab inside the window on one of its pages, `which`: GEAR or
--- CONSUMABLES. Builds it the first time it is shown.
+-- Shows or hides the tab inside the window on one of its pages, `which`: GEAR, CONSUMABLES
+-- or ENCHANTS. Builds it the first time it is shown.
 function Twink:SetShown(isShown, frame, which)
 	if isShown and not page then
 		Build(frame)
@@ -1028,6 +1046,8 @@ local function Message(entries, loading)
 		return ("Reading %d items from the game..."):format(loading)
 	elseif #entries == 0 and view == CONSUMABLES and not ns.Consumables:Known() then
 		return "This copy has no consumables' effects.\nUpdate Tradewinds."
+	elseif #entries == 0 and view == ENCHANTS and not ns.Enchants:Known() then
+		return "This copy has no enchants.\nUpdate Tradewinds."
 	elseif #entries == 0 then
 		return "Nothing matches.\nClear the search or loosen Options."
 	end
@@ -1078,6 +1098,8 @@ function Twink:Refresh(resetScroll)
 	local entries, loading, wearing, efficient
 	if view == CONSUMABLES then
 		entries, loading = ns.Consumables:List(filter)
+	elseif view == ENCHANTS then
+		entries, loading = ns.Enchants:List(filter)
 	else
 		entries, loading, wearing, efficient = self:List(filter)
 	end
