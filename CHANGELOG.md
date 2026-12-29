@@ -3,6 +3,24 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.12.0
+
+- **Power-up** has a third page, **Enchants** (`/tw enchants`): what Enchanting puts on
+  gear for its stats, with the slot, the power for your role, the power per gold of the
+  reagents, what the reagents cost in your faction's house (or from a vendor, if cheaper)
+  and that against their usual price. Only the best of each keeps three a slot; Options has
+  **Only what your characters know**, learned from their profession window. Right-click a
+  row to put its reagents on the shopping list. Enchants that only proc (Crusader) or give
+  resistances are left out.
+- Consumables has a **Stacks** column: an icon for each buff of which only the strongest
+  counts, class buffs among them (a Greater Intellect elixir does nothing under Arcane
+  Intellect). It shows only where something clashes: food, flasks and ranks of one kind are
+  left alone, and a potion stacks with an elixir. Picking one kind lists 18 of it, not 6.
+- **History**'s Trades no longer charges what you gather for what you bought before. What
+  your characters were seen without for a minute (handed in, drunk, traded) is noted as
+  Used, so what comes in after it is own stock at no cost. Mail to your own characters
+  counts as held until it is opened.
+
 ## v3.11.0
 
 - **Power-up**'s Consumables page has a **Lasts** column: how long each lasts, Perm. for
