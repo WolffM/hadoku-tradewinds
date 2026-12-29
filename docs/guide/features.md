@@ -1131,13 +1131,17 @@ stack with.
 
 **Stacks** follows what Forever's players report, since the game's files do not
 say: of two buffs of the same stat, only the strongest counts, class buffs
-included. A Greater Intellect elixir adds nothing under Arcane Intellect or
-Arcane Brilliance, nor a Spirit elixir under Divine Spirit or Prayer of Spirit:
-those groups show the class buff's icon. Every other stat shows the icon of the
-consumable that gives the most of it; all critical strike counts as one stat.
-One flask, one Well Fed and one enchant a piece of gear (an oil or stone a
-weapon, a scope, an armor kit) count at a time; a flask and food stack with the
-rest. Sorting by Stacks puts what does not stack together.
+included. A Greater Intellect elixir or scroll adds nothing under Arcane
+Intellect or Arcane Brilliance, nor one of Spirit under Divine Spirit or Prayer
+of Spirit, nor a scroll of Stamina under Fortitude: those groups show the class
+buff's icon. A scroll of Strength, Agility or Protection is one of a kind and
+stacks with the elixirs, which clash only with each other. Every other stat
+shows the icon of the consumable that gives the most of it; all critical strike
+counts as one stat. A potion's buff stacks with the rest. An icon shows only
+where it clashes with a class buff or another kind of item: that a stronger
+food, oil or elixir of the same sort replaces a weaker one goes without saying.
+One flask, one Well Fed and one enchant a piece of gear count at a time.
+Sorting by Stacks puts what does not stack together.
 
 ### Both pages
 

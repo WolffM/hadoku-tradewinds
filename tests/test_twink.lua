@@ -37,6 +37,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[809] = { "Bracers", 2, 4, 2, 17, 12, 9 }
 		items[810] = { "Rage Potion", 1, 0, 1, 22, 12, 0 }
 		items[811] = { "Greater Rage Potion", 1, 0, 1, 31, 21, 0 }
+		items[832] = { "Scroll of Strength", 1, 0, 4, 10, 5, 0 } -- none listed
 		items[812] = { "Minor Rage Potion", 1, 0, 1, 5, 1, 0 }
 		items[813] = { "Elixir of Might", 1, 0, 2, 12, 2, 0 }
 		items[816] = { "Plain Helm", 1, 4, 3, 12, 7, 1 }
@@ -68,6 +69,7 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 			[828] = { stats = { ARMOR = 8, STAMINA = 1 } },
 			[829] = { stats = { POWER_REGEN0 = 6 }, lasts = 3600 },
 			[830] = { stats = { STRENGTH = 8 }, lasts = 120 },
+			[832] = { stats = { STRENGTH = 5 }, lasts = 1800 },
 		}
 	end
 end)
@@ -329,23 +331,37 @@ eq(("%s %s %s %s %s"):format(Consumables.Group(3, { lasts = 7200 }), Consumables
 -- enchant its piece of gear.
 local function Groups(effect, subclass) return table.concat(Consumables.StackGroups(effect, subclass), " ") end
 eq(Groups({ stats = { AGILITY = 25, CRIT_RATING = 2 }, lasts = 1800 }, 2), "AGILITY CRIT", "Elixir of the Mongoose")
-eq(Groups({ stats = { CRIT_SPELL_RATING = 1, CRIT_MELEE_RATING = 2 } }, 4), "CRIT", "two crits, one stat")
+eq(Groups({ stats = { CRIT_SPELL_RATING = 1, CRIT_MELEE_RATING = 2 }, lasts = 1800 }, 4), "CRIT", "two crits, one stat")
 eq(Groups({ stats = { ATTACK_POWER = 6, RANGED_ATTACK_POWER = 6 }, lasts = 1800 }, 4), "ATTACK_POWER",
 	"attack power, melee and ranged")
 eq(Groups({ stats = { RANGED_ATTACK_POWER = 6 }, lasts = 1800 }, 4), "RANGED_ATTACK_POWER", "ranged alone")
 eq(Groups({ stats = { STRENGTH = 3 }, eat = true, lasts = 900 }, 5), "WELL_FED", "food")
 eq(Groups({ stats = { INTELLECT = 65 }, lasts = 7200 }, 3), "FLASK", "a flask")
+eq(Groups({ stats = { SPELL_DAMAGE_DONE = 40 }, lasts = 15 }, 1), "", "a potion's buff stacks with an elixir's")
+-- A scroll of Strength, Agility or armor is one of a kind; of Intellect, Spirit or Stamina it
+-- is in the stat's group, with the class buff.
+eq(Groups({ stats = { STRENGTH = 17 }, lasts = 1800 }, 4) .. " " .. Groups({ stats = { STAMINA = 15 }, lasts = 1800 }, 4),
+	"STRENGTH_SCROLL STAMINA", "a scroll of Strength, of Stamina")
+-- Shown only where it clashes with a class buff or another kind: Strength holds the elixir
+-- (813) alone, the scroll (832) apart and the potions left out; Stamina the elixir and
+-- Fortitude.
+local function Clashes(groups, kind) return table.concat(Consumables.Clashes(groups, kind), " ") end
+eq(Clashes({ "STRENGTH", "STAMINA" }, "Elixir"), "STAMINA", "an elixir: Fortitude's Stamina; only elixirs of Strength")
+eq(Clashes({ "STRENGTH_SCROLL" }, "Misc"), "", "the scroll of Strength stacks with all")
+eq(Clashes({ "INTELLECT" }, "Elixir"), "INTELLECT", "a class buff's stat always")
+eq(Clashes({ "WEAPON", "KIT" }, "Enhancement") .. Clashes({ "WELL_FED" }, "Food"), "",
+	"a stronger stone, kit or food of the same sort goes without saying")
 eq(Groups({ stats = { DAMAGE = 2 }, enchant = true }, 8) .. " " .. Groups({ stats = { RANGED_DAMAGE = 7 }, enchant = true }, 14)
-	.. " " .. Groups({ stats = { ARMOR = 8 }, enchant = true }, 6), "WEAPON SCOPE KIT", "a stone, a scope, a kit")
+	.. " " .. Groups({ stats = { ARMOR = 8 } }, 6), "WEAPON SCOPE KIT", "a stone, a scope, a kit (none lasts)")
 eq(Consumables.StackLine("INTELLECT"), "Intellect: only the strongest counts, with Arcane Intellect and Arcane Brilliance.",
 	"Intellect's class buffs")
 eq(Consumables.StackLine("STRENGTH") .. " / " .. Consumables.StackLine("WELL_FED"),
 	"Strength: only the strongest counts. / One Well Fed at a time.", "a stat without one, and food")
--- Icons: a class buff's where it has one; else the item with the most of it: Strength the
--- Greater Rage Potion's 40 (811), Stamina the elixir's 4 (813; the kit's is the kit's group),
--- a weapon's the Rough Stone, the one stone.
+-- Icons: a class buff's where it has one (Fortitude's none here, so the elixir's, 4: the
+-- kit's is the kit's group); else the item with the most of it: Strength the elixir's 8
+-- (813; the potions are in no stat's group), a weapon's the Rough Stone, the one stone.
 eq(Consumables.StacksText({ "INTELLECT", "STRENGTH", "STAMINA", "WEAPON" }),
-	"|T135932:16:16|t |T9811:16:16|t |T9813:16:16|t", "Arcane Intellect's, then the most of each; three at most")
+	"|T135932:16:16|t |T9813:16:16|t |T9813:16:16|t", "Arcane Intellect's, then the most of each; three at most")
 eq(Consumables.StacksText({ "WEAPON" }), "|T9827:16:16|t", "the stone's")
 -- A tank: Stamina 1.2, armor 0.05 a point. The kit: 8 x 0.05 + 1.2 = 1.6, for 5s: 32.
 eq(Find(Consume({ role = "tank" }), 828).power, 1.6, "a tank's: armor counts")
@@ -510,15 +526,15 @@ local function RowOf(list, index)
 	for column, cell in ipairs(list.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 1h | |T9811:16:16|t |T9813:16:16|t | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
+eq(RowOf(valueBox, 3), "Elixir of Might | +8 Strength, +4 Stamina | 1h | |T9813:16:16|t | 11 | 3733 | 30c | " .. ns.Widgets.SignedPercent(-0.25, true),
 	"a row: the item, what it gives, how long, what it does not stack with, power, power per gold, price; against its usual (green: cheaper)")
-eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 20s | |T9811:16:16|t | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
+eq(RowOf(valueBox, 1), "Minor Rage Potion | +10 Strength | 20s |  | 10 | 10000 | 10c | " .. ns.Widgets.SignedPercent(1, true),
 	"per use for a potion; dearer than usual, red")
-eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 30m | |T9827:16:16|t | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
+eq(RowOf(valueBox, 4), "Rough Stone | +2 Weapon damage | 30m |  | 6 | 1400 | 20c | " .. ns.Widgets.DASH, "no usual price")
 valueBox.rows[3].scripts.OnEnter(valueBox.rows[3])
-eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 3) }, " / "),
-	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h / Strength: only the strongest counts. / "
-		.. "Stamina: only the strongest counts.",
+eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 2) }, " / "),
+	"Power 11: Strength 8: 8, Stamina 4: 3 / Elixir, lasts 1h / "
+		.. "Stamina: only the strongest counts, with Power Word: Fortitude and Prayer of Fortitude.",
 	"the tooltip: the power's sum, its kind, how long it lasts and what it does not stack with")
 eq(StatusText() and StatusText():find("Level 19 Warrior, melee, strength   |   ", 1, true) ~= nil
 	and not StatusText():find("Most efficient", 1, true), true, "the status line: for whom, and no cost")

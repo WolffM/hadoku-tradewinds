@@ -212,9 +212,14 @@ agent needs that those do not say.
   the mythicsim-forever-engine's `consumes.rs`). Forever's spell tables join the elixir's
   spell (11394) to Arcane Intellect by no label or category, and classic-db's `spell_elixir`
   lets every elixir stack but flasks, so the rule is the server's own. A flask is one group,
-  food one Well Fed, an enchant its piece of gear; those stack with the rest. Unverified:
-  Stamina under Fortitude, the other stats against class buffs (Strength of Earth, Mark of
-  the Wild), a potion's buff against an elixir's of the same stat.
+  food one Well Fed, an enchant its piece of gear; those stack with the rest. The user, the
+  same day: scrolls of Intellect, Stamina and Spirit clash with the cast buffs; a potion is
+  unlikely to clash with an elixir (Greater Spellblasting Potion, Greater Arcane Elixir), so
+  potions are in no stat's group. Scrolls of Strength, Agility and Protection are apart
+  (`SCROLL_APART`), as `consumes.rs` has them; unseen in the game. An icon shows only where a
+  group holds a class buff or another kind (`Consumables.Clashes`): the user did not want
+  ranks of the same sort marked. Unverified: the other stats against class buffs (Strength of
+  Earth, Mark of the Wild).
 - **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
   `ItemSparse` carries critical strike and hit as rating stats (32, 31), and its
   `CombatRatings` game table (file 1391669, read from the local install with

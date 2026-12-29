@@ -54,8 +54,17 @@ local TANK = "tank"
 -- classic's server data (`spell_elixir`) lets every elixir stack but a flask. Of two buffs of
 -- one stat, only the strongest counts, class buffs among them (the user, 2026-12-28: a Greater
 -- Intellect elixir under Arcane Intellect); one flask, one Well Fed, one enchant a piece of
--- gear. A flask and food stack with the rest. Every crit counts as one stat.
+-- gear. A flask and food stack with the rest. Every crit counts as one stat. A potion's buff
+-- is left out of the stats' groups: the user doubted (2026-12-28) that a Greater Arcane Elixir
+-- and a Greater Spellblasting Potion are exclusive, and no report says so.
 local FLASK_SUBCLASS = 3
+local POTION_SUBCLASS = 1
+local SCROLL_SUBCLASS = 4
+-- A scroll of these is one of a kind: it stacks with the elixirs of its stat, which clash
+-- only with each other (mythicsim-forever-engine's `consumes.rs`: the scroll alone in its
+-- stat's group). Of Intellect, Spirit and Stamina a scroll clashes with the class buff, as
+-- the user has seen (2026-12-28).
+local SCROLL_APART = { STRENGTH = true, AGILITY = true, ARMOR = true }
 local WELL_FED_SPELL = 19705
 local WELL_FED, FLASK, WEAPON, SCOPE, KIT = "WELL_FED", "FLASK", "WEAPON", "SCOPE", "KIT"
 local STAT_GROUP = { CRIT_RATING = "CRIT", CRIT_MELEE_RATING = "CRIT", CRIT_SPELL_RATING = "CRIT" }
@@ -63,6 +72,7 @@ local STAT_GROUP = { CRIT_RATING = "CRIT", CRIT_MELEE_RATING = "CRIT", CRIT_SPEL
 local CLASS_BUFFS = {
 	INTELLECT = { { "Arcane Intellect", 10157 }, { "Arcane Brilliance", 23028 } },
 	SPIRIT = { { "Divine Spirit", 27841 }, { "Prayer of Spirit", 27681 } },
+	STAMINA = { { "Power Word: Fortitude", 10938 }, { "Prayer of Fortitude", 21564 } },
 }
 local ONE_OF = { [WELL_FED] = "One Well Fed at a time.", [FLASK] = "One flask at a time.",
 	[WEAPON] = "One oil or stone a weapon.", [SCOPE] = "One scope a ranged weapon.",
@@ -154,14 +164,19 @@ function Consumables.StackGroups(effect, subclass)
 		return { WELL_FED }
 	elseif subclass == FLASK_SUBCLASS then
 		return { FLASK }
-	elseif effect.enchant then
+	elseif effect.enchant or not effect.lasts then
 		return { effect.stats.RANGED_DAMAGE and SCOPE or effect.stats.ARMOR and KIT or WEAPON }
+	elseif subclass == POTION_SUBCLASS then
+		return {}
 	end
 	local amounts = {}
 	for stat, amount in pairs(effect.stats) do
 		-- Ranged attack power comes with melee's: one stat.
 		if not (stat == "RANGED_ATTACK_POWER" and effect.stats.ATTACK_POWER) then
 			local group = STAT_GROUP[stat] or stat
+			if subclass == SCROLL_SUBCLASS and SCROLL_APART[group] then
+				group = group .. "_SCROLL"
+			end
 			amounts[group] = math.max(amounts[group] or 0, amount)
 		end
 	end
@@ -179,15 +194,18 @@ function Consumables.StackGroups(effect, subclass)
 end
 
 -- Each group's icon: its class buff's, Well Fed's, else that of the item with the most of it
--- (the lowest id of those even).
-local icons
-local function Icon(group)
+-- (the lowest id of those even); and the kinds of what is in it.
+local icons, kindsIn
+local function Survey()
 	if not icons then
-		icons = {}
+		icons, kindsIn = {}, {}
 		local best = {}
 		for itemID, effect in pairs(effects) do
 			local _, subclass = Market:ItemClass(itemID)
+			local kind = Consumables.Group(subclass, effect)
 			for _, each in ipairs(Consumables.StackGroups(effect, subclass)) do
+				kindsIn[each] = kindsIn[each] or {}
+				kindsIn[each][kind] = true
 				local amount = effect.stats[each] or 0
 				for stat, value in pairs(effect.stats) do
 					if STAT_GROUP[stat] == each then
@@ -208,7 +226,29 @@ local function Icon(group)
 		end
 		icons[WELL_FED] = C_Spell.GetSpellTexture(WELL_FED_SPELL) or icons[WELL_FED]
 	end
+end
+
+local function Icon(group)
+	Survey()
 	return icons[group]
+end
+
+-- The groups worth showing on a row of a kind: those with a class buff or another kind in
+-- them. That a stronger food, potion or oil of the same sort does not stack goes without
+-- saying (the user, 2026-12-28).
+function Consumables.Clashes(groups, kind)
+	Survey()
+	local shown = {}
+	for _, group in ipairs(groups) do
+		local others = CLASS_BUFFS[group] ~= nil
+		for each in pairs(kindsIn[group] or {}) do
+			others = others or each ~= kind
+		end
+		if others then
+			shown[#shown + 1] = group
+		end
+	end
+	return shown
 end
 
 -- The icons of a row's groups, as text.
@@ -268,7 +308,7 @@ function Consumables:List(filter)
 			entry.group = group
 			entry.effect = self.Describe(effect)
 			entry.lasts = effect.lasts or PERMANENT
-			entry.groups = self.StackGroups(effect, entry.subclass)
+			entry.groups = self.Clashes(self.StackGroups(effect, entry.subclass), group)
 			-- Sorted by the first group, so what does not stack sits together.
 			entry.stacks = entry.groups[1] and entry.groups[1]:lower()
 			entry.value = self.Value(entry.power, entry.lasts, entry.price)
