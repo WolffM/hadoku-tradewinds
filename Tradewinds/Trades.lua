@@ -16,6 +16,12 @@
 -- on, for the item's next sales: a sale of some of them is charged their share of it. What
 -- no sale has made up for yet goes on what is held of the item, or else on what was used of
 -- it: every lost deposit is in some row, and in the profit.
+--
+-- Units the account was seen without, twice, are noted as used (`Trades:CheckUsed`): a
+-- quest took them, they were eaten, traded or crafted without a craft noted. They come off
+-- the oldest lots, so what comes in after is own stock. On 2026-12-28 the user gathered 22
+-- Un'Goro Soil and saw them cost 45s each, the price of soil bought ten days before and
+-- gone since.
 local _, ns = ...
 local Market, W, UI, History = ns.Market, ns.Widgets, ns.UI, ns.History
 local Money, SignedMoney, Percent, ShortMoney, ShortSignedMoney = W.Money, W.SignedMoney, W.Percent, W.ShortMoney, W.ShortSignedMoney
@@ -384,9 +390,9 @@ end
 -- held is valued at today's price or the usual one, whichever is less: a price far above
 -- the usual is often a few listings nobody buys, and the sums should not count on them.
 -- Deposits lost since the item last sold go on what is held of it, or else on what was
--- used, and are taken out of lost. What is held and up for auction now is a row of its own,
+-- used, and are taken out of lost. spent: id -> the parts used up before (Trades:CheckUsed). What is held and up for auction now is a row of its own,
 -- marked listed, taken from the lots in the order the used units are.
-local function Left(lots, listed, lost, rows)
+local function Left(lots, listed, lost, rows, spent)
 	local now, home = time(), HomeHouse()
 	local cut = Market:CutIn(FactionOf(home) == "neutral")
 	for id, queue in pairs(lots) do
@@ -397,22 +403,27 @@ local function Left(lots, listed, lost, rows)
 		local have = Have(id, listed)
 		local gone = have and math.max(0, left - have) or 0
 		local groups, up = {}, listed[id] or 0
+		local function Put(status, lot, units, each, mail, isListed)
+			local how = status == USED and UsedHowOf(lot) or HowOf(lot, home)
+			local name = status .. how .. (isListed and " listed" or "")
+			local group = groups[name] or { status = status, how = how, units = 0, cost = 0, age = 0, parts = {}, t = lot.t,
+				profession = lot.leveling, listed = isListed }
+			groups[name] = group
+			group.units, group.cost = group.units + units, group.cost + units * each
+			group.age = group.age + units * (now - lot.t)
+			group.parts[#group.parts + 1] = { lot = lot, units = units, each = each, mail = mail }
+		end
+		for _, part in ipairs(spent[id] or {}) do
+			Put(USED, part.lot, part.units, part.each, part.mail)
+		end
 		for _, lot in ipairs(queue) do
 			local used = math.min(gone, lot.units)
 			gone = gone - used
 			local onSale = math.min(up, lot.units - used)
 			up = up - onSale
 			for _, part in ipairs({ { USED, used }, { HOLDING, lot.units - used - onSale }, { HOLDING, onSale, true } }) do
-				local status, units, isListed = part[1], part[2], part[3]
-				if units > 0 then
-					local how = status == USED and UsedHowOf(lot) or HowOf(lot, home)
-					local name = status .. how .. (isListed and " listed" or "")
-					local group = groups[name] or { status = status, how = how, units = 0, cost = 0, age = 0, parts = {}, t = lot.t,
-						profession = lot.leveling, listed = isListed }
-					groups[name] = group
-					group.units, group.cost = group.units + units, group.cost + units * lot.each
-					group.age = group.age + units * (now - lot.t)
-					group.parts[#group.parts + 1] = { lot = lot, units = units, each = lot.each, mail = lot.mailEach or 0 }
+				if part[2] > 0 then
+					Put(part[1], lot, part[2], lot.each, lot.mailEach or 0, part[3])
 				end
 			end
 		end
@@ -493,6 +504,7 @@ Trades.WAY_SHOWN_DAYS = 14
 -- name) -> time, as the last Replay found.
 local soldOut = {}
 local listedNow = {} -- item -> units up for auction, as the last Replay counted them
+local lotsLeft = {}  -- item (a key) -> { units, name } its lots hold, as the last Replay left them
 
 -- Units of an item the account has now, those up for auction too, as the last Replay saw
 -- them; nil for an item known only by name.
@@ -502,7 +514,7 @@ end
 
 -- Every trade of the history, unfiltered: sales, what is held, what was used.
 function Trades:Replay()
-	local lots, lost, listed, rows, postage, listedAt = {}, {}, {}, {}, {}, {}
+	local lots, lost, listed, rows, postage, listedAt, spent = {}, {}, {}, {}, {}, {}, {}
 	soldOut = {}
 	local now = time()
 	for _, item in ipairs(InOrder(ns.db.history.events)) do
@@ -521,6 +533,12 @@ function Trades:Replay()
 			Disenchanted(lots, event)
 		elseif event.kind == "stocked" then
 			Stocked(lots, event, rows)
+		elseif event.kind == "used" then
+			lots[id] = lots[id] or {}
+			spent[id] = spent[id] or {}
+			for _, part in ipairs((Take(lots, id, event.count, event.name))) do
+				table.insert(spent[id], part)
+			end
 		elseif event.kind == "sold" or event.kind == "vendored" or event.kind == "deleted" then
 			Sale(lots, event, lost, rows, postage)
 			if not (Queue(lots, id, event.name) or {})[1] then
@@ -536,7 +554,17 @@ function Trades:Replay()
 			listedAt[id] = event.each
 		end
 	end
-	Left(lots, listed, lost, rows)
+	lotsLeft = {}
+	for id, queue in pairs(lots) do
+		local units = 0
+		for _, lot in ipairs(queue) do
+			units = units + lot.units
+		end
+		if units > 0 and IsKey(id) then
+			lotsLeft[id] = { units = units, name = queue[1].name }
+		end
+	end
+	Left(lots, listed, lost, rows, spent)
 	LostOnStock(lost, listed, rows, postage)
 	-- The price a unit went for, is up at, or would fetch today.
 	for _, row in ipairs(rows) do
@@ -548,6 +576,79 @@ function Trades:Replay()
 	end
 	listedNow = listed
 	return rows
+end
+
+-- Units of an item the account holds fewer of than its lots are used, once seen so at two
+-- checks this far apart: a craft, a disenchant or a listing is noted a moment after the
+-- bags change, and the units are not used.
+local USED_SEEN_APART = 30
+-- A mail waits this long in the mailbox.
+local MAIL_LASTS = 30 * 86400
+local short = {}     -- item -> units the account was short of its lots at the last check
+local checkQueued
+
+-- Units of an item the account's mailboxes held when last read.
+local function InMail(id)
+	local units = 0
+	for _, character in pairs(ns.db.holdings.characters) do
+		units = units + (character.mail and character.mail[id] or 0)
+	end
+	return units
+end
+
+-- Whether units of an item were mailed to one of the account's characters whose mailbox
+-- has not been read since: on the way, not used. Mail to anyone else left the account.
+local function InTransit(id)
+	local since = time() - MAIL_LASTS
+	for _, event in ipairs(ns.db.history.events) do
+		if event.kind == "mailed" and event.key == id and event.t >= since and event.to then
+			local to = event.to:match("^(%S+)"):lower()
+			for _, character in pairs(ns.db.holdings.characters) do
+				if character.name and character.name:lower() == to and (character.mailSeen or 0) < event.t then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Notes as used what the account was short of its lots at this check and the one before,
+-- the fewer of the two: gone in a way the history does not see.
+function Trades:CheckUsed()
+	checkQueued = false
+	self:Replay()
+	local wasShort = short
+	short = {}
+	for id, left in pairs(lotsLeft) do
+		local have = Have(id, listedNow)
+		have = have and have + InMail(id)
+		if have and have < left.units and not InTransit(id) then
+			local units = left.units - have
+			if wasShort[id] then
+				table.insert(ns.db.history.events, {
+					t = time(), who = UnitGUID("player"), kind = "used", key = id, name = left.name,
+					count = math.min(units, wasShort[id]),
+				})
+			else
+				short[id] = units
+			end
+		end
+	end
+	if next(short) then
+		self:QueueUsedCheck()
+	end
+end
+
+-- Checks for what was used a while after the bags change.
+function Trades:QueueUsedCheck()
+	if checkQueued then
+		return
+	end
+	checkQueued = true
+	C_Timer.After(USED_SEEN_APART, function()
+		Trades:CheckUsed()
+	end)
 end
 
 -- What each item sold by one way of trading, as Replay counts it: how -> item id -> { units,

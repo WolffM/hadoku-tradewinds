@@ -39,7 +39,8 @@ local function CountBank(bankType)
 end
 
 -- This character's record, kept by its GUID:
--- { name, surname, house (where it sells), bags, bank, bankSeen, money }. The account's
+-- { name, surname, house (where it sells), bags, bank, bankSeen, mail (what the mailbox
+-- holds, key -> units), mailSeen, money }. The account's
 -- bank is { items, seen }, and its gold accountMoney, beside the characters.
 -- Forever has no realm names. A character has a surname instead, which the game hands
 -- out where it would name the realm.
@@ -76,9 +77,29 @@ function Holdings:Scan()
 			ns.db.holdings.account = { items = CountBank(Enum.BankType.Account), seen = time() }
 		end
 	end
+	ns.Trades:QueueUsedCheck()
 	if page and page:IsShown() then
 		UI:Refresh()
 	end
+end
+
+local MAIL_SLOTS = 16 -- attachments a mail can hold
+
+-- What this character's mailbox holds, read while it is open: Trades:CheckUsed counts it
+-- as held, and mail sent to the character as on its way until it is read.
+local function ReadMailbox()
+	local items = {}
+	for index = 1, GetInboxNumItems() do
+		for slot = 1, MAIL_SLOTS do
+			local _, itemID, _, count = GetInboxItem(index, slot)
+			if itemID then
+				local key = Market:LinkKey(itemID, GetInboxItemLink and GetInboxItemLink(index, slot))
+				items[key] = (items[key] or 0) + (count or 1)
+			end
+		end
+	end
+	local record = Character()
+	record.mail, record.mailSeen = items, time()
 end
 
 -- The gold this character carries, and the gold in the account's bank.
@@ -107,11 +128,15 @@ function Holdings:Watch()
 	for _, event in ipairs({
 		"PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
 		"PLAYERBANKSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", "PLAYER_MONEY", "ACCOUNT_MONEY",
+		"MAIL_SHOW", "MAIL_INBOX_UPDATE",
 	}) do
 		watcher:RegisterEvent(event)
 	end
 	watcher:SetScript("OnEvent", function(_, event)
-		if event == "PLAYER_MONEY" or event == "ACCOUNT_MONEY" then
+		if event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
+			ReadMailbox()
+			return
+		elseif event == "PLAYER_MONEY" or event == "ACCOUNT_MONEY" then
 			NoteMoney()
 			if page and page:IsShown() then
 				UI:Refresh()

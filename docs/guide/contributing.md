@@ -151,7 +151,10 @@ once the cast is done.
 craft adds a lot of units at a cost, and a craft or a sale takes units off the
 oldest lots of the item, goods into a crate off the newest. Units a sale finds
 no lot for are own stock, at an unknown cost. What is left of the lots is held, up to what the last seen bags,
-banks and open listings have; the rest counts as used. A lot made by a crafted event with
+banks and open listings have; the rest counts as used. `Trades:CheckUsed`, queued 30 seconds
+after each bag read, writes a `used` event when the account (with its mailboxes, read on
+`MAIL_SHOW` and `MAIL_INBOX_UPDATE`) holds fewer than the lots at two checks in a row; the
+replay takes it off the oldest lots, so what comes in later finds none. A lot made by a crafted event with
 `skillUp`, made of reagents from such a lot, or given by disenchanting one carries the
 profession as `leveling`, and its rows go to the Leveling way of trading.
 `History.lua` notes `skillUp` from the profession's rank (`GetProfessionInfo`), read when

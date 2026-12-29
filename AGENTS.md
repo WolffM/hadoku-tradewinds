@@ -188,6 +188,16 @@ agent needs that those do not say.
   `deleted` (price 0) when `DeleteCursorItem`, hooked, is called within two minutes; only an
   item the history knows. Trades replays it as a sale, so its cost is a loss in its way.
   That every delete in this client goes through that event is unverified.
+- **What the account was seen without is noted used, unseen in the game** (`Trades:CheckUsed`).
+  On 2026-12-28 the user gathered 22 Un'Goro Soil and Trades charged them 45s each: the lots
+  of 40 bought on 2026-12-18, of which 28 had gone unseen (handed in, likely Morrowgrain), as
+  what was left of the lots was matched against what is held now. Now, 30 seconds after a bag
+  read and again 30 seconds later, an item the account holds fewer of than its lots (bags,
+  banks, open listings and the mailboxes as last read) gets a `used` event for the fewer of
+  the two shortfalls; a craft, a disenchant or a listing is noted within that time. Mail to a
+  character of the account whose mailbox was not read since is on its way, not used, for 30
+  days. The soil's 28 were put in by hand, `inferred`. That `GetInboxItem` reads every mail's
+  attachments without opening it is the client's `MailFrame.lua`'s, unseen here.
 - **No profit counts a deposit on a sale.** The house gives it back when the auction sells:
   Crafting, Blackwater and Disenchant take only the cut off; a deposit costs only through
   the listings that expired or were cancelled, the History tab's Lost. The user chose this

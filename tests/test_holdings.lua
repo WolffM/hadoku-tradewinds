@@ -115,7 +115,9 @@ eq(Counts(db.holdings.account.items), "402=100", "and the account's bank with it
 eq(kythe.bankSeen ~= nil and kythe.bankSeen >= now, true, "with the time it was seen")
 eq(Counts(kythe.bags), "401=20 402=200", "reading again does not add to what was counted")
 
--- Closed, the bank reads as empty; what was seen stays.
+-- Closed, the bank reads as empty; what was seen stays. (The read queued a check of what
+-- was used, which reads nothing.)
+Stub.timers = {}
 Stub.Fire("BANKFRAME_CLOSED")
 eq(#Stub.timers, 0, "closing the bank reads nothing")
 local bankTab = Stub.containers[6]
@@ -124,6 +126,19 @@ Stub.Fire("BAG_UPDATE_DELAYED")
 Stub.RunTimers()
 eq(Counts(kythe.bank), "401=40 403=2 405=10 406-501=1 408=3", "a closed bank keeps what was last seen in it")
 Stub.containers[6] = bankTab
+
+-- The mailbox is read while it is open, every attachment, for the check of what was used.
+Stub.inbox = {
+	{ sender = "Tiptoe", subject = "goods", items = { { id = 401, name = "Item 401", count = 5 }, [3] = { id = 401, name = "Item 401", count = 2 } } },
+	{ sender = "Alliance Auction House", subject = "Auction won: Item 403", items = { { id = 403, name = "Item 403", count = 1 } } },
+}
+Stub.Fire("MAIL_SHOW")
+eq(Counts(kythe.mail), "401=7 403=1", "the mailbox is read, the attachments of every mail")
+eq(kythe.mailSeen >= now, true, "with the time it was read")
+Stub.inbox = {}
+Stub.Fire("MAIL_INBOX_UPDATE")
+eq(next(kythe.mail), nil, "and again as it changes")
+Stub.timers = {}
 
 -- The list ----------------------------------------------------------------------------------
 local function List(filter)

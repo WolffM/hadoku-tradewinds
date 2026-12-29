@@ -256,6 +256,46 @@ eq(profits, lostSummary.profit + lostSummary.stock, "so the rows add up to the p
 for _ = 1, 3 do table.remove(events) end
 db.holdings.characters[TIPTOE].bags[104] = nil
 
+-- What the account holds fewer of than its lots, at two checks in a row, was used: noted as
+-- such, off the oldest lots, so what comes in after is own stock. Ten Soil S bought at 50,
+-- none held now: a quest took them. Cloth C is one short too (above).
+local function CheckedTwice()
+	local before = #events
+	Trades:CheckUsed()
+	local once = #events - before
+	Trades:CheckUsed()
+	local used = {}
+	for index = before + 1, #events do
+		used[events[index].name] = events[index].kind .. " x" .. events[index].count
+	end
+	return once, used, before
+end
+table.insert(events, { t = now - 2 * DAY, who = KYTHE, kind = "bought", key = 131, name = "Soil S", count = 10, price = 500, from = HOUSE })
+local once, used, before = CheckedTwice()
+eq(once, 0, "short at one check: not yet used, as a craft or a listing is noted a moment after the bags change")
+eq(used["Soil S"], "used x10", "short at the next: used")
+eq(used["Cloth C"], "used x1", "as the Cloth C the account no longer has")
+-- Four gathered since: own stock, not the soil bought.
+db.holdings.characters[KYTHE].bags[131] = 4
+eq(Find(Trades:Replay(), "Soil S"), "Soil S used stock x10 cost 500 held 2d", "the ten bought were used")
+eq(ns.Holdings.Costs()[131], nil, "and the four held cost nothing")
+eq(select(2, CheckedTwice())["Soil S"], nil, "nothing more is short")
+while #events > before - 1 do table.remove(events) end
+db.holdings.characters[KYTHE].bags[131] = nil
+-- Five Ore R mailed to Tiptoe, whose mailbox was not read since: on the way, not used.
+table.insert(events, { t = now - 2 * DAY, who = KYTHE, kind = "bought", key = 132, name = "Ore R", count = 5, price = 500, from = HOUSE })
+table.insert(events, { t = now - DAY, who = KYTHE, kind = "mailed", key = 132, name = "Ore R", count = 5, postage = 30, to = "Tiptoe Battlehammer" })
+before = #events
+eq(select(2, CheckedTwice())["Ore R"], nil, "mail to a character of the account whose mailbox was not read since is on its way")
+local tiptoe = db.holdings.characters[TIPTOE]
+tiptoe.mail, tiptoe.mailSeen = { [132] = 5 }, now
+eq(select(2, CheckedTwice())["Ore R"], nil, "in the mailbox it is held")
+tiptoe.mail = {}
+eq(select(2, CheckedTwice())["Ore R"], "used x5", "taken from it and gone from the bags: used")
+while #events > before - 2 do table.remove(events) end
+tiptoe.mail, tiptoe.mailSeen = nil, nil
+Stub.timers = {}
+
 ------------------------------------------------------------------------
 -- The list
 ------------------------------------------------------------------------

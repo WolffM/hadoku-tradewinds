@@ -13,7 +13,7 @@ ns.History = History
 local STATUS_HEIGHT = 26
 local LISTED, SOLD, BOUGHT, EXPIRED, CANCELLED, CRAFTED = "listed", "sold", "bought", "expired", "cancelled", "crafted"
 local MAILED, DISENCHANTED, STOCKED, VENDORED = "mailed", "disenchanted", "stocked", "vendored"
-local DELETED = "deleted"
+local DELETED, USED = "deleted", "used"
 local MAIL_SLOTS = 16         -- attachments a mail can hold
 local MAIL_LASTS = 30 * 86400 -- how long an auction house's mail waits in the mailbox
 -- An auction runs two days at most and its mail waits thirty, so a listing older than
@@ -55,6 +55,8 @@ end
 --   disenchanted        got: { item, units, what one would have cost to buy then } a
 --                       material it gave; nil when its loot was not seen
 --   deleted             price (0): destroyed, a sale for nothing
+--   used                gone from the account in a way not seen (a quest, eaten, traded):
+--                       the account held fewer than its lots at two checks (Trades:CheckUsed)
 --   stocked             crate (the Waylaid Crate's item id), crateName: the goods a crate
 --                       was filled with, gone from the bags; inferred (true when the event
 --                       was added to the history afterwards, from what was bought)
@@ -1107,13 +1109,13 @@ local PERIODS = { { 1, "Last 24 hours" }, { 7, "Last 7 days" }, { 30, "Last 30 d
 local KIND_LABEL = {
 	[LISTED] = "Listed", [SOLD] = "Sold", [BOUGHT] = "Bought", [EXPIRED] = "Expired", [CANCELLED] = "Cancelled", [CRAFTED] = "Crafted",
 	[MAILED] = "Mailed", [DISENCHANTED] = "Disenchanted", [STOCKED] = "Stocked", [VENDORED] = "Vendored",
-	[DELETED] = "Deleted",
+	[DELETED] = "Deleted", [USED] = "Used",
 }
 -- The option that shows each kind of event.
 local SHOWN_BY = {
 	[LISTED] = "listings", [SOLD] = "sales", [BOUGHT] = "purchases", [EXPIRED] = "returns", [CANCELLED] = "returns", [CRAFTED] = "crafts",
 	[MAILED] = "mail", [DISENCHANTED] = "disenchants", [STOCKED] = "crafts", [VENDORED] = "sales",
-	[DELETED] = "sales",
+	[DELETED] = "sales", [USED] = "sales",
 }
 
 -- The events that pass the filter, each as a row, and what they add up to:
@@ -1146,7 +1148,7 @@ function History:List(filter)
 			elseif event.kind == VENDORED then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, event.price
 				summary.sold = summary.sold + event.price
-			elseif event.kind == DELETED then
+			elseif event.kind == DELETED or event.kind == USED then
 				entry.each, entry.total, entry.gain = 0, 0, 0
 			elseif event.kind == BOUGHT then
 				entry.each, entry.total, entry.gain = event.price / event.count, event.price, -event.price
@@ -1227,7 +1229,7 @@ local COLUMNS = {
 		tip = "Change to your gold." },
 }
 
-local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [VENDORED] = GREEN_FONT_COLOR, [DELETED] = RED_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
+local KIND_COLOR = { [LISTED] = GRAY_FONT_COLOR, [CRAFTED] = GRAY_FONT_COLOR, [DISENCHANTED] = GRAY_FONT_COLOR, [STOCKED] = GRAY_FONT_COLOR, [SOLD] = GREEN_FONT_COLOR, [VENDORED] = GREEN_FONT_COLOR, [DELETED] = RED_FONT_COLOR, [USED] = GRAY_FONT_COLOR, [EXPIRED] = RED_FONT_COLOR, [CANCELLED] = RED_FONT_COLOR }
 
 local function Kind(kind)
 	local color = KIND_COLOR[kind]
@@ -1298,6 +1300,8 @@ local function ShowTooltip(row, entry)
 		end
 	elseif event.kind == MAILED then
 		Pair("To", event.to or UNKNOWN)
+	elseif event.kind == USED then
+		GameTooltip_AddDisabledLine(GameTooltip, "Gone from your characters unseen: a quest, eaten or traded")
 	elseif not event.deposit then
 		GameTooltip_AddDisabledLine(GameTooltip, "Deposit unknown")
 	end

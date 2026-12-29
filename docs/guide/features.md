@@ -451,10 +451,14 @@ the cut, at today's price or its usual one, whichever is less: a price far
 above the usual is often a few listings nobody buys. The tooltip has both, and
 the trend. What of it you have up for auction now says **Listed** instead, in a
 row of its own, valued the same way. **Used** is what
-the account no longer has in any bag, bank or open auction it has seen: drunk,
-learned, equipped, vendored before it was noted, or still in the mail. What was
+the account no longer has in any bag, bank, mailbox or open auction it has seen: drunk,
+learned, equipped, handed in for a quest, or vendored before it was noted. What was
 bought and is Used shows as Own stock. It is left out of the sums,
-apart from its lost deposits.
+apart from its lost deposits. Tradewinds notes it as Used once your characters
+have held fewer than the lots for a minute, so what comes in after it, gathered or
+looted, is own stock and costs nothing: soil you farm is not charged at the price
+of soil you bought and handed in last week. Mail to one of your characters counts
+as held until that character opens the mailbox.
 Gear you disenchant is not Used: its cost moves to what it gave. A disenchant is
 noted when you cast it: the gear is what your bags hold one fewer of after the
 cast, and what it gave is what the loot window holds right after.
