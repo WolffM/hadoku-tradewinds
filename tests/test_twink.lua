@@ -765,6 +765,24 @@ enchantBox.rows[6].scripts.OnEnter(enchantBox.rows[6])
 eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 1) }, " / "),
 	"Goes on Chest, Feet, Hands, Legs / Power 2: Stamina 3: 2",
 	"an item's tooltip: every slot it goes on, its power, no reagents")
+-- Shift-click puts the row into chat: an enchant's spell link, an item's item link. With no
+-- box being typed in, one is opened with it; with one, it goes in there.
+Stub.modifiedClick = true
+enchantBox.rows[5].scripts.OnClick(enchantBox.rows[5], "LeftButton")
+eq(tostring(Stub.chatLink) .. " " .. tostring(Stub.chatOpened), "|Hspell:9100|h[Enchant Bracer - Minor Stamina]|h true",
+	"an enchant's spell link, in a chat box opened for it")
+Stub.chatOpened, Stub.chatBoxOpen = nil, true
+enchantBox.rows[10].scripts.OnClick(enchantBox.rows[10], "LeftButton")
+eq(tostring(Stub.chatLink) .. " " .. tostring(Stub.chatOpened), "|Hspell:9108|h[Tinker: Teleport]|h nil",
+	"a tinker's, into the box being typed in")
+Stub.sellPrice[846] = 25
+enchantBox.rows[6].scripts.OnClick(enchantBox.rows[6], "LeftButton")
+eq(Stub.chatLink, "|Hitem:846|h", "an item's row links the item")
+local requested = Stub.requested or 0
+enchantBox.rows[7].scripts.OnClick(enchantBox.rows[7], "LeftButton")
+eq(tostring(Stub.chatLink) .. " " .. (Stub.requested or 0) - requested, "|Hitem:846|h 1",
+	"an item the game has not loaded links nothing yet, and is asked for")
+Stub.modifiedClick, Stub.chatBoxOpen, Stub.chatOpened, Stub.sellPrice[846] = false, nil, nil, nil
 eq(tostring(shopButton.parent.shown) .. " " .. tostring(kindMenu.parent.shown), "false false",
 	"neither the Shopping list button nor the kind dropdown")
 local enchantOptions = optionsMenu:GenerateMenu()

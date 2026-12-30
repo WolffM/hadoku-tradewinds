@@ -308,8 +308,16 @@ function G.wipe(tbl) for key in pairs(tbl) do tbl[key] = nil end return tbl end
 G.time, G.date = os.time, os.date
 function G.PlaySound() end
 G.SOUNDKIT = setmetatable({}, { __index = function() return 1 end })
--- Set Stub.modifiedClick to click with shift held; the link it puts into chat is kept.
-function G.IsModifiedClick() return Stub.modifiedClick == true end
+-- Set Stub.modifiedClick to click with shift held (CHATLINK); the link it puts into chat is
+-- kept, Stub.chatOpened set when no box was open for it (Stub.chatBoxOpen).
+function G.IsModifiedClick(kind) return Stub.modifiedClick == true and (kind == nil or kind == "CHATLINK") end
+G.ChatFrameUtil = {
+	InsertLink = function(link)
+		if Stub.chatBoxOpen then Stub.chatLink = link end
+		return Stub.chatBoxOpen == true
+	end,
+	OpenChat = function(text) Stub.chatLink, Stub.chatOpened = text, true end,
+}
 -- Set Stub.controlDown to click with ctrl held.
 function G.IsControlKeyDown() return Stub.controlDown == true end
 -- Set Stub.altDown to click with alt held.
@@ -833,7 +841,10 @@ Stub.spellNames = { [13262] = "Disenchant" }
 -- Stub.spellTextures[id]: a spell's icon.
 Stub.spellTextures = {}
 G.C_Spell = { GetSpellName = function(spellID) return Stub.spellNames[spellID] end,
-	GetSpellTexture = function(spellID) return Stub.spellTextures[spellID] end }
+	GetSpellTexture = function(spellID) return Stub.spellTextures[spellID] end,
+	GetSpellLink = function(spellID)
+		return ("|Hspell:%d|h[%s]|h"):format(spellID, Stub.spellNames[spellID] or ("Spell " .. spellID))
+	end }
 
 Stub.merchant = {}
 function G.GetMerchantNumItems() return #Stub.merchant end

@@ -121,14 +121,31 @@ function W.SetAtlasIfPresent(texture, atlas, useAtlasSize)
 	return false
 end
 
--- Shift-click puts the item's link into chat, as everywhere else in the game.
+-- Puts a link into chat: into the box being typed in, as the game's InsertLink does, or a box
+-- opened for it when none is (the game's own puts it nowhere then).
+function W.ChatLink(link)
+	if not ChatFrameUtil.InsertLink(link) then
+		ChatFrameUtil.OpenChat(link)
+	end
+	return true
+end
+
+-- Shift-click puts the item's link into chat, as everywhere else in the game; another
+-- modified click (dress up) is the game's.
 -- item: an item id, or the item string of a variant; nil for a row whose item is not known.
 function W.HandleItemModifiedClick(item)
 	if not item or not IsModifiedClick() then
 		return false
 	end
 	local link = select(2, C_Item.GetItemInfo(item))
-	return link ~= nil and HandleModifiedItemClick(link)
+	if not link then
+		-- Not loaded yet: asked for, so the next click finds it.
+		C_Item.RequestLoadItemDataByID(tonumber(item) or tonumber(tostring(item):match("item:(%d+)")))
+		return false
+	elseif IsModifiedClick("CHATLINK") then
+		return W.ChatLink(link)
+	end
+	return HandleModifiedItemClick(link)
 end
 
 -- What to put on the shopping list for one item: { name, count, item id }, or nil while the
@@ -412,6 +429,8 @@ function List:BuildRow(row)
 			elseif config.shop then
 				W.Shop(config.shop(entry))
 			end
+		elseif config.chatLink and IsModifiedClick("CHATLINK") and config.chatLink(entry) then
+			W.ChatLink(config.chatLink(entry))
 		elseif not W.HandleItemModifiedClick(config.link and config.link(entry) or config.item(entry))
 			and config.select then
 			config.select(entry)
@@ -559,6 +578,8 @@ end
 --              where it is known by name only
 --   link       function(entry) returning the item string of a row that an id does not
 --              say all about, or nil; optional
+--   chatLink   function(entry) returning the link a shift-click puts into chat for a row
+--              that is no item (a spell's), or nil; optional
 --   fill       function(cells, entry) writing the row's texts
 --   icon       function(entry), a texture for rows that are not items; optional
 --   tooltip    function(row, entry), on hover

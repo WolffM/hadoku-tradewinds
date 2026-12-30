@@ -187,6 +187,12 @@ function Enchants.FillRow(cells, entry)
 	cells[8]:SetText(entry.vsUsual and W.SignedPercent(entry.vsUsual, true) or DASH)
 end
 
+-- What a shift-click puts into chat: an enchant's or a tinker's spell link; an item's row
+-- links the item, as every list does.
+function Enchants.ChatLink(entry)
+	return entry.spell and C_Spell.GetSpellLink(entry.spell) or nil
+end
+
 function Enchants.Icon(entry)
 	if entry.item then
 		return C_Item.GetItemIconByID(entry.item)

@@ -809,6 +809,7 @@ local function CreatePageList(holder, inset, config)
 			return entry.link
 		end,
 		icon = config.icon,
+		chatLink = config.chatLink,
 		fill = config.fill,
 		tooltip = config.tooltip,
 		shop = config.shop or function(entry)
@@ -923,7 +924,8 @@ local function BuildEnchants(frame, options)
 	local Enchants = ns.Enchants
 	pages[ENCHANTS] = BuildPanes(frame, WHOLE, {
 		{ columns = Enchants.COLUMNS, sortKey = "power", descending = true, fill = Enchants.FillRow,
-			tooltip = Enchants.ShowTooltip, icon = Enchants.Icon, shop = Enchants.Shop, hidden = function()
+			tooltip = Enchants.ShowTooltip, icon = Enchants.Icon, shop = Enchants.Shop, chatLink = Enchants.ChatLink,
+			hidden = function()
 				return ns.db.options.hiddenEnchantColumns
 			end },
 	})

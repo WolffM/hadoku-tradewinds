@@ -1189,7 +1189,7 @@ the buy price, only the best of each, only upgrades (gear only), and only what
 your professions allow (Enchants: what your characters know). That last one is on at first: what asks for a profession
 on its tooltip, such as engineers' goggles, shows only when the character you are
 playing has it at that skill. Turn it off to shop for a twink with other
-professions. Each page has its own Columns list.
+professions. Each page has its own Columns list. Shift-click a row to link it in chat.
 
 What it does not do: the role weights are a rough guide, not a theorycraft, and
 the classic rules for who wears what are not yet checked against Forever. A one-hand
@@ -1215,6 +1215,10 @@ list first, so it always holds one row's shopping:
 
 A left-click only selects the row, and shift-click still puts the item's link in
 chat.
+
+**Shift-click** a row on any tab to link its item in chat: into what you are
+typing, or a chat box opened for it when you are typing nothing. On the Enchants
+page an enchant or a tinker links its spell, which shows what it does.
 
 **With Auctionator**, the list is Auctionator's, an exact search by name with the
 count to buy. At the auction house its Shopping tab opens and searches them
