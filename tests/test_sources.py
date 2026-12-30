@@ -340,12 +340,13 @@ class Sources(unittest.TestCase):
         # 7200 bracer Stamina, 7201 a two-hander's damage, 7202 a weapon's healing power (healing
         # and a third of it as damage), 7203 a shield's Spirit by the shield subclass, 7204 a proc
         # (Crusader: no stat, kept all the same), 7205 another profession's, 7206 a cloak's Agility,
-        # at level 35, its name's $k1 the points of its first effect.
+        # at level 35, its name's $k1 the points of its first effect, 7207 Engineering's belt
+        # tinker, named after the spell its text points at.
         abilities = [{"SkillLine": "333", "Spell": str(7200 + n)} for n in (0, 1, 2, 3, 4, 6)]
-        abilities.append({"SkillLine": "164", "Spell": "7205"})
+        abilities += [{"SkillLine": "164", "Spell": "7205"}, {"SkillLine": "202", "Spell": "7207"}]
         spell_effects = [{"SpellID": str(7200 + n), "EffectIndex": "0", "Effect": "53", "EffectAura": "0",
                           "EffectBasePointsF": "0", "EffectMiscValue_0": str(60 + n), "EffectTriggerSpell": "0"}
-                         for n in range(7)]
+                         for n in range(8)]
 
         def enchant(row, *parts, level=0, name=""):
             fields = {"ID": str(row), "Duration": "0", "MinLevel": str(level), "Name_lang": name}
@@ -357,20 +358,21 @@ class Sources(unittest.TestCase):
         enchants = [enchant(60, (5, 3, 7), name="+3 Stamina"), enchant(61, (2, 9, 0), name="+9 Damage"),
                     enchant(62, (5, 16, 41), (5, 6, 42), name="Healing Power"), enchant(63, (5, 5, 6), name="+5 Spirit"),
                     enchant(64, (1, 0, 20007), name="Crusader"), enchant(65, (5, 3, 7)),
-                    enchant(66, (5, 3, 3), level=35, name="+$k1 Agility")]
+                    enchant(66, (5, 3, 3), level=35, name="+$k1 Agility"), enchant(67, name="$@spelldesc7300")]
 
         def equip(spell, kind, types, subclass):
             return {"SpellID": str(spell), "EquippedItemClass": str(kind), "EquippedItemInvTypes": str(types),
                     "EquippedItemSubclass": str(subclass)}
         # Two-handed axes, maces, polearms, swords and staves (1378); every melee weapon (189939).
         equipped = [equip(7200, 4, 512, 31), equip(7201, 2, 0, 1378), equip(7202, 2, 0, 189939), equip(7203, 4, 0, 64),
-                    equip(7204, 2, 0, 189939), equip(7205, 4, 512, 31), equip(7206, 4, 65536, 31)]
+                    equip(7204, 2, 0, 189939), equip(7205, 4, 512, 31), equip(7206, 4, 65536, 31), equip(7207, 4, 64, 0)]
         reagents = [{"SpellID": str(7200 + n), **{f"Reagent_{i}": "0" for i in range(8)},
-                     **{f"ReagentCount_{i}": "0" for i in range(8)}} for n in range(7)]
+                     **{f"ReagentCount_{i}": "0" for i in range(8)}} for n in range(8)]
         for row in reagents:
             row["Reagent_0"], row["ReagentCount_0"] = "10940", "2"
         reagents[2]["Reagent_1"], reagents[2]["ReagentCount_1"] = "11176", "1"
-        self.assertEqual(build_sources.enchants_of(abilities, reagents, spell_effects, [], [], enchants, equipped), {
+        names = {7300: "Tinker: Teleport"}
+        self.assertEqual(build_sources.enchants_of(abilities, reagents, spell_effects, [], [], enchants, equipped, names), {
             7200: {"text": "+3 Stamina", "stats": {"STAMINA": 3}, "slot": "Wrist", "reagents": [[10940, 2]]},
             7201: {"text": "+9 Damage", "stats": {"DAMAGE": 9}, "slot": "2H Weapon", "reagents": [[10940, 2]]},
             7202: {"text": "Healing Power", "stats": {"SPELL_HEALING_DONE": 16, "SPELL_DAMAGE_DONE": 6}, "slot": "Weapon",
@@ -378,6 +380,23 @@ class Sources(unittest.TestCase):
             7203: {"text": "+5 Spirit", "stats": {"SPIRIT": 5}, "slot": "Shield", "reagents": [[10940, 2]]},
             7204: {"text": "Crusader", "stats": {}, "slot": "Weapon", "reagents": [[10940, 2]]},
             7206: {"text": "+3 Agility", "stats": {"AGILITY": 3}, "slot": "Back", "reagents": [[10940, 2]], "level": 35},
+            7207: {"text": "Teleport", "stats": {}, "slot": "Waist", "reagents": [[10940, 2]], "by": "Engineering"},
+        })
+        # Items that enchant for good: 900 an armor kit for chest, legs, feet and hands (bits 5,
+        # 7, 8, 10, and 20 the robe); 901 a scope for bows, guns and crossbows; 902 none sells
+        # (no class known); 903 a trade good. 904 enchants for a while: a stone, not here.
+        links = [{"ItemID": str(item), "ItemEffectID": str(item)} for item in (900, 901, 902, 903, 904)]
+        item_effects = [{"ID": str(item), "SpellID": str(item + 7000)} for item in (900, 901, 902, 903, 904)]
+        item_spells = [{"SpellID": str(item + 7000), "EffectIndex": "0", "Effect": "54" if item == 904 else "53",
+                        "EffectAura": "0", "EffectBasePointsF": "0", "EffectMiscValue_0": "60", "EffectTriggerSpell": "0"}
+                       for item in (900, 901, 902, 903, 904)]
+        kit = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 10 | 1 << 20
+        item_equipped = [equip(7900, 4, kit, 0), equip(7901, 2, 0, 1 << 2 | 1 << 3 | 1 << 18)]
+        classes = {900: (0, 6), 901: (0, 14), 903: (7, 0), 904: (0, 8)}
+        self.assertEqual(build_sources.enhancements_of(classes, links, item_effects, item_spells, [], [], enchants,
+                                                       item_equipped, names), {
+            900: {"text": "+3 Stamina", "stats": {"STAMINA": 3}, "slot": "Chest", "slots": ["Chest", "Feet", "Hands", "Legs"]},
+            901: {"text": "+3 Stamina", "stats": {"STAMINA": 3}, "slot": "Ranged"},
         })
         text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
                                     1_800_000_000, enchants={7200: {"stats": {"STAMINA": 3}, "slot": "Wrist",

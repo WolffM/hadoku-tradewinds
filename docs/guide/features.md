@@ -1149,16 +1149,20 @@ Sorting by Stacks puts what does not stack together.
 
 ### Enchants
 
-Enchants is a lookup of everything Enchanting puts on gear: a bracer's Stamina,
-a weapon's Crusader, a cloak's fire resistance, gloves' mining skill. The
-enchants, the slot each goes on, what it gives in the game's words and its
-reagents come from the game's own spell tables. The dropdown before Options
+Enchants is a lookup of everything that enhances gear for good: what
+Enchanting puts on it (a bracer's Stamina, a weapon's Crusader, a cloak's fire
+resistance, gloves' mining skill), Engineering's belt tinkers, and the items you
+use on it, such as armor kits, scopes, shield spikes, a counterweight and spurs.
+**From** says which. Each one's slot, what it gives in the game's words and its
+reagents come from the game's own spell tables; an armor kit, which goes on the
+chest, legs, hands or feet, says Armor, and shows under each of them. The dropdown before Options
 shows one slot, or all; the search finds a name or an effect ("crusader",
 "resistance"). The most power comes first, then the enchants Tradewinds cannot
 weigh, a proc, a resistance or a speed, by name: their Power and Per 1g are a
 dash. **Cost** is what the reagents cost in your faction's house, each at its
-listing or at a vendor where that is cheaper: what you would bring an enchanter;
-a dash while one of them is not listed.
+listing or at a vendor where that is cheaper: what you would bring an enchanter.
+An item costs its own price there. Either is a dash while nobody lists it.
+Items that bind (arcanums, Zul'Gurub's idols) are not here.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |

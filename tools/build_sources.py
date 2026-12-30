@@ -631,13 +631,67 @@ SHIELD_SUBCLASS = 6
 ONE_HANDED = (1 << 0) | (1 << 4) | (1 << 7) | (1 << 13) | (1 << 15)
 
 
-def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations, enchants, equipped):
-    """Every enchant Enchanting puts on gear, by spell: {spell: {"text": what the game's
-    SpellItemEnchantment calls it ("+3 Stamina", "Crusader"), "stats": {...}, "slot": "Wrist",
-    "reagents": [[item, count], ...], "level": the enchantment's least level, when it has one}},
-    from the game's SkillLineAbility, SpellReagents, SpellItemEnchantment and
+# The professions whose spells put a lasting enchantment on gear: Enchanting's enchants and
+# Engineering's tinkers.
+ENGINEERING = 202
+ENCHANTING_LINES = {ENCHANTING: None, ENGINEERING: "Engineering"}
+
+
+RANGED = (1 << 2) | (1 << 3) | (1 << 18)  # bows, guns, crossbows
+
+
+def gear_slots(row):
+    """The slots a SpellEquippedItems row lets a spell go on, in SLOT_OF_INV_TYPE's order:
+    ["Wrist"], ["Chest", "Legs", "Feet", "Hands"] for an armor kit, or ["Other"]."""
+    slots = []
+    if row and int(row["EquippedItemClass"]) == WEAPON:
+        subclasses = int(row["EquippedItemSubclass"])
+        if subclasses & ONE_HANDED:
+            slots = ["Weapon"]
+        elif subclasses and not subclasses & ~RANGED:
+            slots = ["Ranged"]
+        else:
+            slots = ["2H Weapon"]
+    elif row and int(row["EquippedItemClass"]) == ARMOR:
+        types = int(row["EquippedItemInvTypes"])
+        for bit, name in SLOT_OF_INV_TYPE:
+            if types & (1 << bit) and name not in slots:
+                slots.append(name)
+        if not slots and int(row["EquippedItemSubclass"]) & (1 << SHIELD_SUBCLASS):
+            slots = ["Shield"]
+    return slots or ["Other"]
+
+
+def with_slots(entry, row):
+    """Puts the slot (the first) and, when it goes on more than one, slots on an entry."""
+    slots = gear_slots(row)
+    entry["slot"] = slots[0]
+    if len(slots) > 1:
+        entry["slots"] = slots
+    return entry
+
+
+def enchantment_text(enchant, spell_names):
+    """What SpellItemEnchantment calls an enchantment: "+$k1 Fire Resistance" with the points
+    of its first effect; "$@spelldesc1225951" (a tinker's) as the name of the spell it names."""
+    text = enchant.get("Name_lang") or ""
+    named = re.fullmatch(r"\$@spelldesc(\d+)", text)
+    if named:
+        return re.sub(r"^Tinker: ", "", spell_names.get(int(named.group(1)), ""))
+    return re.sub(r"\$k([123])", lambda m: str(abs(int(enchant.get(f"EffectPointsMin_{int(m.group(1)) - 1}") or 0))),
+                  text)
+
+
+def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations, enchants, equipped, spell_names):
+    """Every lasting enchantment a profession puts on gear, by spell: Enchanting's enchants and
+    Engineering's tinkers. {spell: {"text": what the game's SpellItemEnchantment calls it ("+3
+    Stamina", "Crusader"), "stats": {...}, "slot": "Wrist" (and "slots", every one, when it goes
+    on more than one), "reagents": [[item, count], ...],
+    "level": the enchantment's least level, when it has one, "by": "Engineering" for a
+    tinker}}, from the game's SkillLineAbility, SpellReagents, SpellItemEnchantment and
     SpellEquippedItems; the stats read as consumables_of reads an enchant's, none for a proc
-    (Crusader) or a resistance. The slot is "Other" when the spell names no gear it goes on."""
+    (Crusader) or a resistance. The slot is "Other" when the spell names no gear it goes on.
+    spell_names: spell -> name, the game's SpellName."""
     cast = spell_reader(spell_effects, spell_misc, durations, enchants, equipped)
     by_spell = {int(r["SpellID"]): int(r["EffectMiscValue_0"]) for r in spell_effects
                 if int(r["Effect"]) == ENCHANT_ITEM}
@@ -646,31 +700,52 @@ def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations,
     reagents_of = {int(r["SpellID"]): r for r in spell_reagents}
     found = {}
     for ability in abilities:
-        spell = int(ability["Spell"])
-        if int(ability["SkillLine"]) != ENCHANTING or spell not in by_spell:
+        spell, line = int(ability["Spell"]), int(ability["SkillLine"])
+        if line not in ENCHANTING_LINES or spell not in by_spell:
             continue
         given = {"stats": {}}
         cast(given, spell, None, 0)
-        row, slot = equipped_of.get(spell), None
-        if row and int(row["EquippedItemClass"]) == WEAPON:
-            slot = "Weapon" if int(row["EquippedItemSubclass"]) & ONE_HANDED else "2H Weapon"
-        elif row and int(row["EquippedItemClass"]) == ARMOR:
-            types = int(row["EquippedItemInvTypes"])
-            slot = next((name for bit, name in SLOT_OF_INV_TYPE if types & (1 << bit)), None)
-            if not slot and int(row["EquippedItemSubclass"]) & (1 << SHIELD_SUBCLASS):
-                slot = "Shield"
         reagent_row = reagents_of.get(spell, {})
         reagents = [[int(reagent_row[f"Reagent_{i}"]), int(reagent_row[f"ReagentCount_{i}"])] for i in range(8)
                     if int(reagent_row.get(f"Reagent_{i}") or 0) > 0]
         enchant = enchant_rows.get(by_spell[spell], {})
-        # "+$k1 Fire Resistance": the points of the enchantment's first effect.
-        text = re.sub(r"\$k([123])", lambda m: str(abs(int(enchant.get(f"EffectPointsMin_{int(m.group(1)) - 1}") or 0))),
-                      enchant.get("Name_lang") or "")
-        entry = {"text": text, "stats": given["stats"], "slot": slot or "Other",
-                 "reagents": reagents}
+        entry = with_slots({"text": enchantment_text(enchant, spell_names), "stats": given["stats"]},
+                           equipped_of.get(spell))
+        entry["reagents"] = reagents
         if int(enchant.get("MinLevel") or 0):
             entry["level"] = int(enchant["MinLevel"])
+        if ENCHANTING_LINES[line]:
+            entry["by"] = ENCHANTING_LINES[line]
         found[spell] = entry
+    return dict(sorted(found.items()))
+
+
+def enhancements_of(item_classes, links, item_effects, spell_effects, spell_misc, durations, enchants, equipped,
+                    spell_names):
+    """The items that put a lasting enchantment on gear, by item: armor kits, scopes, shield
+    spikes, spurs. {item: {"text", "stats", "slot", "level"?}} as enchants_of has them. Only
+    a consumable the auction house knows (item_classes, as Umbral Market has them), since
+    the rest are bound (arcanums, idols, signets) or the game's tests."""
+    cast = spell_reader(spell_effects, spell_misc, durations, enchants, equipped)
+    by_spell = {int(r["SpellID"]): int(r["EffectMiscValue_0"]) for r in spell_effects
+                if int(r["Effect"]) == ENCHANT_ITEM}
+    spell_of_effect = {int(row["ID"]): int(row["SpellID"]) for row in item_effects}
+    enchant_rows = {int(r["ID"]): r for r in enchants}
+    equipped_of = {int(r["SpellID"]): r for r in equipped}
+    found = {}
+    for row in links:
+        item = int(row["ItemID"])
+        spell = spell_of_effect.get(int(row["ItemEffectID"]))
+        if item_classes.get(item, (None,))[0] != CONSUMABLE or spell not in by_spell:
+            continue
+        given = {"stats": {}}
+        cast(given, spell, None, 0)
+        enchant = enchant_rows.get(by_spell[spell], {})
+        entry = with_slots({"text": enchantment_text(enchant, spell_names), "stats": given["stats"]},
+                           equipped_of.get(spell))
+        if int(enchant.get("MinLevel") or 0):
+            entry["level"] = int(enchant["MinLevel"])
+        found[item] = entry
     return dict(sorted(found.items()))
 
 
@@ -1322,7 +1397,7 @@ def gathering_of(dump, ui_maps, assignments, areas, locks, terrains, art=None, a
 
 def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, writs=None, crates=None,
            no_disenchant=None, starters=None, tools=None, consumables=None, found=None, found_commit=None,
-           gathering=None, conversions=None, gambles=None, enchants=None):
+           gathering=None, conversions=None, gambles=None, enchants=None, enhancements=None):
     out = [
         f"-- Where recipe items come from. From the AllTheThings database, {ATT_HOME}",
         "-- (MIT License, Copyright (c) 2026 AllTheThings WoW Addon),",
@@ -1367,10 +1442,13 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
             "-- name them; DAMAGE a swing's weapon damage) and how many seconds they last, none for an",
             "-- enchant that stays.", "consumables = {"]
     out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((consumables or {}).items())]
-    out += ["},", "-- What Enchanting puts on gear, from the game's tables: spell -> its text, as the game names the",
-            "-- enchantment, its stats, as consumables' are named (none for a proc), the slot, the reagents",
-            "-- ({ item, count }) and the least level, if any.", "enchants = {"]
+    out += ["},", "-- What Enchanting and Engineering (by) put on gear, from the game's tables: spell -> its text,",
+            "-- as the game names the enchantment, its stats, as consumables' are named (none for a proc), the",
+            "-- slot, the reagents ({ item, count }) and the least level, if any.", "enchants = {"]
     out += [f"  [{spell}]={lua_value(fields)}," for spell, fields in sorted((enchants or {}).items())]
+    out += ["},", "-- The items that put a lasting enchantment on gear (armor kits, scopes, shield spikes): item ->",
+            "-- its text, stats, slot and least level, as an enchant's.", "enhancements = {"]
+    out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((enhancements or {}).items())]
     out += ["},", "-- The levels a reagent is mostly found at, by the lowest of its band (1, 20, 30, 40, 50, 60):",
             f"-- derived from cmangos' classic-db ({CLASSIC_DB_HOME}, GPL-3.0), commit {found_commit},",
             "-- by the creatures that drop it and the nodes that hold it.", "found = {"]
@@ -1469,13 +1547,21 @@ def main():
                                  wago_table(cache_dir, "SpellDuration", builds["forever"]),
                                  wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
                                  wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
+    spell_names = {int(r["ID"]): r["Name_lang"] for r in wago_table(cache_dir, "SpellName", builds["forever"])}
     enchants = enchants_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]),
                            wago_table(cache_dir, "SpellReagents", builds["forever"]),
                            wago_table(cache_dir, "SpellEffect", builds["forever"]),
                            wago_table(cache_dir, "SpellMisc", builds["forever"]),
                            wago_table(cache_dir, "SpellDuration", builds["forever"]),
                            wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
-                           wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
+                           wago_table(cache_dir, "SpellEquippedItems", builds["forever"]), spell_names)
+    enhancements = enhancements_of(item_classes, wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
+                                   wago_table(cache_dir, "ItemEffect", builds["forever"]),
+                                   wago_table(cache_dir, "SpellEffect", builds["forever"]),
+                                   wago_table(cache_dir, "SpellMisc", builds["forever"]),
+                                   wago_table(cache_dir, "SpellDuration", builds["forever"]),
+                                   wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
+                                   wago_table(cache_dir, "SpellEquippedItems", builds["forever"]), spell_names)
     dump, found_commit = fetch_classic_db(cache_dir)
     reagents = {item for recipe in recipes for item, _count in recipe["reagents"]}
     found = found_levels(dump, reagents)
@@ -1498,7 +1584,7 @@ def main():
     update_prices.write_atomic(Path(args.out),
                                render(items, learn_at, commit, builds, now, stations, cooldowns, writs, crates,
                                       no_disenchant, starters, tools, consumables, found, found_commit, gathering,
-                                      conversions, gambles, enchants))
+                                      conversions, gambles, enchants, enhancements))
 
     kinds = {}
     for sources in items.values():
@@ -1512,7 +1598,7 @@ def main():
           f"{len(conversions)} recipes that are an item's use; "
           f"{len(writs)} Craftsman's Writs, {len(crates)} Waylaid Crates, "
           f"{len(no_disenchant)} items that cannot be disenchanted, "
-          f"{len(consumables)} consumables' effects, {len(enchants)} enchants, where {len(found)} of {len(reagents)} reagents are found, "
+          f"{len(consumables)} consumables' effects, {len(enchants)} enchants, {len(enhancements)} enhancements, where {len(found)} of {len(reagents)} reagents are found, "
           f"{len(gathering['nodes'])} kinds of node in {len(gathering['places'])} zones, "
           f"{len(gambles['bets'])} turn-ins for {len(gambles['boxes'])} boxes "
           f"-> {args.out}")

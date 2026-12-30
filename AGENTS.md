@@ -243,8 +243,13 @@ agent needs that those do not say.
   game's text for the enchantment (`text`, SpellItemEnchantment's name, `$k1` its points). The
   user, 2026-12-29: three a slot was of little use and left out what is hard to weigh, so the
   page is a lookup of every enchant, a slot at a time by its dropdown (`enchantSlot`), the most
-  power first; it has no best-only. `recipe_sources.lua`'s `enchants` was put in by
-  hand as `render` writes it, from build 71542's tables, not rebuilt (no terrain of the newest
+  power first; it has no best-only. The user, the same day: every lasting enhancement, not just
+  enchants. So Engineering's tinkers join them (`by`), and `enhancements_of` adds the items
+  whose use spell has an Enchant Item effect (53, not 54's while), of the consumables Umbral
+  Market knows: 31 (armor kits, scopes, shield spikes, the counterweight, spurs). The rest of
+  the 184 bind or are the game's tests. An item costs its own price; a kit's `slots` are four.
+  `recipe_sources.lua`'s `enchants` and `enhancements` were put in by
+  hand as `render` writes them, from build 71542's tables, not rebuilt (no terrain of the newest
   build). Known enchants are noted from the profession window (`Market:NoteKnownRecipes`).
 - **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
   `ItemSparse` carries critical strike and hit as rating stats (32, 31), and its

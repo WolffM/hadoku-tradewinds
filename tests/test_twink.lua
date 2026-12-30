@@ -57,6 +57,8 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[829] = { "Mageblood Potion", 1, 0, 1, 10, 5, 0 }
 		items[830] = { "Giant Potion", 1, 0, 1, 10, 5, 0 }
 		items[831] = { "Healing Potion", 1, 0, 1, 10, 5, 0 }
+		items[846] = { "Medium Kit", 1, 0, 6, 10, 5, 0 }
+		items[847] = { "Fine Scope", 1, 0, 14, 10, 5, 0 } -- none listed
 		Tradewinds_Recipes.suffixes[501] = "of the Bear"
 	elseif name == "Sources.lua" then
 		-- What each consumable adds, as tools/build_sources.py reads it from the game's tables.
@@ -85,6 +87,13 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 			[9105] = { stats = { STRENGTH = 7 }, slot = "Hands", reagents = { { 843, 1 } } },
 			[9106] = { stats = { STRENGTH = 15 }, slot = "Weapon", reagents = { { 840, 1 } }, level = 40 },
 			[9107] = { text = "Crusader", stats = {}, slot = "Weapon", reagents = { { 840, 4 } } },
+			[9108] = { text = "Teleport", stats = {}, slot = "Waist", reagents = { { 840, 1 } }, by = "Engineering" },
+		}
+		-- The items that enchant gear for good: a kit for four slots, a scope none has listed.
+		Tradewinds_Sources.enhancements = {
+			[846] = { text = "Stamina +3 and Armor +16", stats = { STAMINA = 3, ARMOR = 16 }, slot = "Chest",
+				slots = { "Chest", "Feet", "Hands", "Legs" } },
+			[847] = { text = "Scope (+3 Damage)", stats = { RANGED_DAMAGE = 3 }, slot = "Ranged" },
 		}
 	end
 end)
@@ -95,7 +104,7 @@ house.data = "800:5000:5000:5000:3:1;801:3000:3000:3000:1:1;802:900:900:900:1:1;
 	.. "810:50:50:50:20:9;811:90:90:90:20:9;812:10:10:10:40:9;813:30:30:30:5:2;815:1:1:1:1:1;"
 	.. "816:150:150:150:2:1;817:120:120:120:2:1;818:90:90:90:2:1;"
 	.. "826:200:200:200:6:3;827:20:20:20:10:4;828:500:500:500:2:1;829:40:40:40:8:2;830:30:30:30:4:1;"
-	.. "831:5:5:5:50:20;814:2500:2500:2500:1:0.1;840:10:10:10:50:20;841:100:100:100:5:2;843:500:500:500:1:1"
+	.. "831:5:5:5:50:20;814:2500:2500:2500:1:0.1;840:10:10:10:50:20;841:100:100:100:5:2;843:500:500:500:1:1;846:300:300:300:2:1"
 house.variants = "809-501:1500:1500:1500:2:0.5"
 -- Usually: the Elixir of Might 40c, the Minor Rage Potion 5c.
 house.usual = "813:40:14;812:5:14;840:5:14"
@@ -394,6 +403,7 @@ eq(("%g %g %g"):format(Find(any, 829).power, Find(any, 813).power, Find(any, 828
 -- Intellect adds nothing for a warrior, nor the Crusader proc, so they come last, by name; the
 -- boots' reagent has no price, so their cost is unknown. The weapon's needs level 40.
 ns.db.vendorBuy[843] = 50
+Stub.spellNames[9108] = "Tinker: Teleport"
 Stub.spellNames[9100], Stub.spellNames[9101], Stub.spellNames[9105] = "Enchant Bracer - Minor Stamina",
 	"Enchant Bracer - Minor Strength", "Enchant Gloves - Strength"
 local Enchants = ns.Enchants
@@ -402,25 +412,38 @@ local function Enchanting(filter)
 	for key, value in pairs(filter or {}) do base[key] = value end
 	local entries = Enchants:List(base)
 	local keys = {}
-	for index, entry in ipairs(entries) do keys[index] = entry.spell end
+	for index, entry in ipairs(entries) do keys[index] = entry.spell or entry.item end
 	return table.concat(keys, " "), entries
 end
-eq((Enchanting()), "9105 9102 9104 9101 9100 9103 9107", "every enchant, the most power first, those of none after")
+-- The kit's Stamina 3 is 2.4 for 3s, 80 a gold, its armor nothing but to a tank; it ties the
+-- bracer's and comes after it by name. The scope's damage counts on a warrior's ranged weapon.
+-- The tinker, of no stat, comes last by its name.
+eq((Enchanting()), "9105 9102 9104 9101 9100 846 847 9103 9107 9108",
+	"every enhancement, enchants, items and tinkers, the most power first, those of none after")
 local _, enchanted = Enchanting({ bestOnly = true })
-eq(#enchanted, 7, "Only the best of each is not this page's")
+eq(#enchanted, 10, "Only the best of each is not this page's")
 eq(("%s / %s / %s / %g / %g / %d / %s"):format(enchanted[5].name, enchanted[5].group, enchanted[5].effect,
 	enchanted[5].power, enchanted[5].value, enchanted[5].price, tostring(enchanted[5].vsUsual)),
 	"Bracer - Minor Stamina / Wrist / +3 Stamina / 2.4 / 1200 / 20 / 1", "a row; its dust usually 5c: twice its usual")
 eq(tostring(enchanted[4].vsUsual), "nil", "no usual price for the essence: none against it")
 eq(("%s %s %s"):format(tostring(enchanted[3].price), tostring(enchanted[3].value), enchanted[3].power), "nil nil 4.5",
 	"a reagent none has listed: no cost, nor per gold")
-eq(("%s / %s / %s / %d"):format(enchanted[7].effect, tostring(enchanted[7].power), tostring(enchanted[7].value),
-	enchanted[7].price), "Crusader / nil / nil / 40", "a proc: the game's text, no power")
+eq(("%s / %s / %s / %d"):format(enchanted[9].effect, tostring(enchanted[9].power), tostring(enchanted[9].value),
+	enchanted[9].price), "Crusader / nil / nil / 40", "a proc: the game's text, no power")
+eq(("%s / %s / %s / %s / %g / %d / %s"):format(enchanted[6].name, enchanted[6].group, enchanted[6].by,
+	enchanted[6].effect, enchanted[6].value, enchanted[6].price, tostring(enchanted[6].vsUsual)),
+	"Medium Kit / Armor / Item / Stamina +3 and Armor +16 / 80 / 300 / nil",
+	"an item: priced itself, on more slots than one, its own row")
+eq(("%s / %s / %s"):format(enchanted[7].group, tostring(enchanted[7].price), tostring(enchanted[7].value)),
+	"Ranged / nil / nil", "a scope none has listed: no price")
+eq(("%s / %s / %s / %d"):format(enchanted[10].name, enchanted[10].by, enchanted[10].group, enchanted[10].price),
+	"Tinker: Teleport / Engineering / Waist / 10", "an Engineering tinker, its reagents' cost")
 eq(enchanted[2].effect, "Strength +5", "the game's text where it has one")
 eq((Enchanting({ slot = "Wrist" })), "9102 9101 9100", "one slot")
+eq((Enchanting({ slot = "Hands" })), "9105 846", "an armor kit on each of its slots")
 eq((Enchanting({ search = "strength" })), "9105 9102 9101", "search, by name or effect")
 eq((Enchanting({ search = "crusader" })), "9107", "a proc found by its effect")
-eq((Enchanting({ cap = 40 })), "9106 9105 9102 9104 9101 9100 9103 9107", "at 40 the weapon's")
+eq((Enchanting({ cap = 40 })), "9106 9105 9102 9104 9101 9100 846 847 9103 9107 9108", "at 40 the weapon's")
 eq((Enchanting({ known = true })), "", "only what the account's characters know: none yet")
 ns.NoteKnownRecipe(9100)
 eq((Enchanting({ known = true })), "9100", "known once the profession window listed it")
@@ -720,24 +743,28 @@ eq(ns.char.tab, 11, "/tw powerup: Consumables, last open")
 -- The Enchants page, the third: its rows, the reagents' shopping, the tooltip.
 powerTabs:SetTab(3, true)
 eq(ns.char.tab, 15, "Enchants")
-eq(Rows(enchantBox), "enchant:9105 enchant:9102 enchant:9104 enchant:9101 enchant:9100 enchant:9103 enchant:9107",
-	"the page's list: every enchant")
+eq(Rows(enchantBox), "enchant:9105 enchant:9102 enchant:9104 enchant:9101 enchant:9100 846 847 enchant:9103 "
+	.. "enchant:9107 enchant:9108", "the page's list: every enhancement")
 local function EnchantRow(index)
 	local cells = {}
 	for column, cell in ipairs(enchantBox.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(EnchantRow(5), "Bracer - Minor Stamina | Wrist | +3 Stamina | 2 | 1200 | 20c | " .. ns.Widgets.SignedPercent(1, true),
+eq(EnchantRow(5), "Bracer - Minor Stamina | Wrist | Enchanting | +3 Stamina | 2 | 1200 | 20c | " .. ns.Widgets.SignedPercent(1, true),
 	"a row: the enchant, its slot, what it gives, power (2.4, shown whole), per gold, the reagents' cost, against usual")
 enchantBox.rows[4].scripts.OnEnter(enchantBox.rows[4])
 eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 2) }, " / "),
 	"Power 3: Strength 3: 3 / Item 840 x1: 10c / Item 841 x1: 1s",
 	"the tooltip: the power's sum and each reagent's cost")
-eq(EnchantRow(7), "Enchant 9107 | Weapon | Crusader | " .. ns.Widgets.DASH .. " | " .. ns.Widgets.DASH .. " | 40c | " .. ns.Widgets.SignedPercent(1, true),
+eq(EnchantRow(9), "Enchant 9107 | Weapon | Enchanting | Crusader | " .. ns.Widgets.DASH .. " | " .. ns.Widgets.DASH .. " | 40c | " .. ns.Widgets.SignedPercent(1, true),
 	"a proc's row: no power, nor per gold")
 enchantBox.rows[3].scripts.OnEnter(enchantBox.rows[3])
 eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 1) }, " / "),
 	"Power 5: Agility 5: 5 / Item 842 x1: none listed", "a reagent nobody lists: Agility 0.9 a point, 4.5 shown whole")
+enchantBox.rows[6].scripts.OnEnter(enchantBox.rows[6])
+eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 1) }, " / "),
+	"Goes on Chest, Feet, Hands, Legs / Power 2: Stamina 3: 2",
+	"an item's tooltip: every slot it goes on, its power, no reagents")
 eq(tostring(shopButton.parent.shown) .. " " .. tostring(kindMenu.parent.shown), "false false",
 	"neither the Shopping list button nor the kind dropdown")
 local enchantOptions = optionsMenu:GenerateMenu()
@@ -751,7 +778,7 @@ for _, frame in ipairs(Stub.frames) do
 end
 local slotNames = {}
 for _, element in ipairs(slotMenu:GenerateMenu().elements) do slotNames[#slotNames + 1] = element.text end
-eq(table.concat(slotNames, ", "), "All slots, Weapon, Chest, Wrist, Hands, Feet", "the slot dropdown, in the slots' order")
+eq(table.concat(slotNames, ", "), "All slots, Weapon, Ranged, Chest, Wrist, Hands, Waist, Legs, Feet", "the slot dropdown, in the slots' order")
 Element(slotMenu:GenerateMenu(), "Wrist").setSelected()
 eq(Rows(enchantBox) .. " " .. ns.db.options.twink.enchantSlot, "enchant:9102 enchant:9101 enchant:9100 Wrist", "one slot's")
 Element(slotMenu:GenerateMenu(), "All slots").setSelected()

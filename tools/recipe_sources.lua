@@ -4226,9 +4226,9 @@ consumables = {
   [279272]={stats={CRIT_RATING=2},enchant=true},
   [286152]={stats={ARMOR=150},eat=true,lasts=900},
 },
--- What Enchanting puts on gear, from the game's tables: spell -> its text, as the game names the
--- enchantment, its stats, as consumables' are named (none for a proc), the slot, the reagents
--- ({ item, count }) and the least level, if any.
+-- What Enchanting and Engineering (by) put on gear, from the game's tables: spell -> its text,
+-- as the game names the enchantment, its stats, as consumables' are named (none for a proc), the
+-- slot, the reagents ({ item, count }) and the least level, if any.
 enchants = {
   [7418]={text="Stamina +2",stats={STAMINA=2},slot="Wrist",reagents={{247786,1}}},
   [7420]={text="Stamina +2",stats={STAMINA=2},slot="Chest",reagents={{10940,1}}},
@@ -4378,6 +4378,9 @@ enchants = {
   [1219587]={text="+5 Agility",stats={AGILITY=5},slot="Back",reagents={{16203,3},{16204,9},{7078,1}}},
   [1220623]={text="+$1220596M1% Critical Strike Chance",stats={CRIT_MELEE_RATING=1,CRIT_SPELL_RATING=1},slot="Shield",reagents={{14344,5},{16204,15},{12938,1}}},
   [1220624]={text="+16 Spell Power",stats={SPELL_POWER=16},slot="Wrist",reagents={{16203,3},{16204,9},{12808,12},{8831,2}}},
+  [1226210]={text="Teleport",stats={},slot="Waist",reagents={{238737,1},{16006,1},{15994,1}},by="Engineering"},
+  [1226211]={text="Nitro Boosts",stats={},slot="Waist",reagents={{238737,1},{16006,1},{16000,1}},by="Engineering"},
+  [1226212]={text="Magnetic Displacement",stats={},slot="Waist",reagents={{238737,1},{16006,1},{4387,2}},by="Engineering"},
   [1231128]={text="Grand Crusader",stats={},slot="Weapon",reagents={{14344,5},{12811,2},{20725,2},{12938,1}}},
   [1231139]={text="Grand Arcanist",stats={},slot="2H Weapon",reagents={{14344,10},{12811,4},{20725,4},{12938,1}}},
   [1231164]={text="Grand Sorcerer",stats={},slot="Weapon",reagents={{14344,6},{12811,3},{20725,2},{12938,1}}},
@@ -4410,6 +4413,41 @@ enchants = {
   [1249071]={text="Absorption",stats={},slot="Chest",reagents={{11176,10},{11175,4},{11178,2}}},
   [1294054]={text="Lotus Claw",stats={},slot="Hands",reagents={{248822,1},{14343,2},{16204,12},{16202,4}}},
   [1328948]={text="Speed Increase",stats={},slot="Feet",reagents={{11178,2},{11176,8},{11175,2},{12361,1}}},
+},
+-- The items that put a lasting enchantment on gear (armor kits, scopes, shield spikes): item ->
+-- its text, stats, slot and least level, as an enchant's.
+enhancements = {
+  [2304]={text="Stamina +1 and Armor +8",stats={ARMOR=8,STAMINA=1},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [2313]={text="Stamina +2 and Armor +16",stats={ARMOR=16,STAMINA=2},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [4265]={text="Stamina +3 and Armor +24",stats={ARMOR=24,STAMINA=3},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [4405]={text="Scope (+1 Damage)",stats={RANGED_DAMAGE=1},slot="Ranged"},
+  [4406]={text="Scope (+2 Damage)",stats={RANGED_DAMAGE=2},slot="Ranged"},
+  [4407]={text="Scope (+3 Damage)",stats={RANGED_DAMAGE=3},slot="Ranged"},
+  [6041]={text="Weapon Chain - Immune Disarm",stats={},slot="Weapon"},
+  [6042]={text="Iron Spike (8-12)",stats={},slot="Shield"},
+  [6043]={text="Counterweight +3% Attack Speed",stats={},slot="2H Weapon"},
+  [7967]={text="Mithril Spike (16-20)",stats={},slot="Shield"},
+  [7969]={text="Mithril Spurs",stats={},slot="Feet"},
+  [8173]={text="Stamina +4 and Armor +32",stats={ARMOR=32,STAMINA=4},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [10546]={text="Scope (+5 Damage)",stats={RANGED_DAMAGE=5},slot="Ranged"},
+  [10548]={text="Scope (+7 Damage)",stats={RANGED_DAMAGE=7},slot="Ranged"},
+  [12645]={text="Thorium Spike (20-30)",stats={},slot="Shield"},
+  [15564]={text="Stamina +5 and Armor +40",stats={ARMOR=40,STAMINA=5},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [18251]={text="Defense +3",stats={DEFENSE_SKILL_RATING=3},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [18283]={text="+3% Hit",stats={HIT_RATING=3},slot="Ranged"},
+  [233802]={text="Spell Damage and Healing +10",stats={SPELL_DAMAGE_DONE=10,SPELL_HEALING_DONE=10},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [233803]={text="Thorns +20",stats={},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [235529]={text="Scope (+10 Damage)",stats={RANGED_DAMAGE=10},slot="Ranged"},
+  [252436]={text="Spell Power +2 and Armor +16",stats={ARMOR=16,SPELL_POWER=2},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252437]={text="Attack Power +4 and Armor +16",stats={ARMOR=16,ATTACK_POWER=4},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252452]={text="Spell Power +4 and Armor +24",stats={ARMOR=24,SPELL_POWER=4},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252453]={text="Attack Power +6 and Armor +24",stats={ARMOR=24,ATTACK_POWER=6},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252462]={text="Spell Power +5 and Armor +32",stats={ARMOR=32,SPELL_POWER=5},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252463]={text="Attack Power +8 and Armor +32",stats={ARMOR=32,ATTACK_POWER=8},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252487]={text="Spell Power +6 and Armor +40",stats={ARMOR=40,SPELL_POWER=6},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [252488]={text="Attack Power +10 and Armor +40",stats={ARMOR=40,ATTACK_POWER=10},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [279258]={text="Defense +4 and Stamina +10",stats={DEFENSE_SKILL_RATING=4,STAMINA=10},slot="Chest",slots={"Chest","Feet","Hands","Legs"}},
+  [279272]={text="+2% Crit",stats={CRIT_RATING=2},slot="Ranged"},
 },
 -- The levels a reagent is mostly found at, by the lowest of its band (1, 20, 30, 40, 50, 60):
 -- derived from cmangos' classic-db (https://github.com/cmangos/classic-db, GPL-3.0), commit 9f8848e66d1abe778e21a3d2c190156613cdf63b,
