@@ -3,6 +3,15 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.12.1
+
+- **Power-up**'s Enchants page lists every enchant, not three a slot: procs such as
+  Crusader and Fiery Weapon, resistances, gathering skill and speed too, each with the
+  game's own words for what it does. A dropdown shows one slot, or all, and the search
+  finds an effect as well as a name ("crusader", "resistance"). The most power for your role
+  comes first; what Tradewinds cannot weigh follows, by name. An enchant whose reagent
+  nobody lists stays, its cost a dash.
+
 ## v3.12.0
 
 - **Power-up** has a third page, **Enchants** (`/tw enchants`): what Enchanting puts on
