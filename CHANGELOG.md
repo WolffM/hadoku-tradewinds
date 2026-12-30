@@ -3,6 +3,14 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.13.0
+
+- **Power-up**'s Enchants page holds every lasting enhancement for gear, not only enchants:
+  Engineering's belt tinkers, and the items you use on gear, such as armor kits, scopes,
+  shield spikes, the Iron Counterweight and Mithril Spurs, each at its own price. A **From**
+  column says Enchanting, Engineering or Item. Scopes are under Ranged, and an armor kit
+  shows under each slot it fits: chest, legs, hands and feet.
+
 ## v3.12.1
 
 - **Power-up**'s Enchants page lists every enchant, not three a slot: procs such as
