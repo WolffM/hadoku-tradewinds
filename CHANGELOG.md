@@ -3,6 +3,13 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.14.0
+
+- **Shift-click** any row to link it in chat: an item on every tab, and on Power-up's
+  Enchants page an enchant or tinker links its spell, so others can hover it to see what it
+  does. With no chat box open, one opens with the link in it. An item the game has not
+  loaded yet links on the second click.
+
 ## v3.13.0
 
 - **Power-up**'s Enchants page holds every lasting enhancement for gear, not only enchants:
