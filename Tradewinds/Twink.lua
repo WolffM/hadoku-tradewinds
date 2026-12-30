@@ -406,15 +406,16 @@ function Twink:Defaults()
 end
 
 -- The filter the options make, the same on every page: view (GEAR, CONSUMABLES or ENCHANTS),
--- class, role, cap, from (the least level an item may need, 0 for any), bestOnly, upgrades,
--- professions, known (enchants the account's characters know), search.
+-- class, role, cap, from (the least level an item may need, 0 for any), kind (Consumables'),
+-- slot (Enchants'), bestOnly, upgrades, professions, known (enchants the account's characters
+-- know), search.
 function Twink:Filter(search, view)
 	local options = ns.db.options.twink
 	local class, cap = self:Defaults()
 	class = options.class or class
 	return {
 		view = view or GEAR, class = class, role = options.role or DEFAULT_ROLE[class], cap = options.cap or cap,
-		from = options.from or 0, kind = options.kind,
+		from = options.from or 0, kind = options.kind, slot = options.enchantSlot,
 		bestOnly = options.bestOnly, upgrades = options.upgrades, professions = options.professions,
 		known = options.knownEnchants, search = search or "",
 	}
@@ -773,13 +774,14 @@ local function BuildOptionsMenu(_, root)
 	UI.AddPriceOptions(root, "Buy price")
 	root:CreateDivider()
 	root:CreateTitle("Show")
-	local switches = { { "Only the best of each", "bestOnly" } }
-	if view == GEAR then
-		switches[#switches + 1] = { "Only upgrades on what you wear", "upgrades" }
-	end
+	local switches = {}
 	if view == ENCHANTS then
 		switches[#switches + 1] = { "Only what your characters know", "knownEnchants" }
 	else
+		switches[#switches + 1] = { "Only the best of each", "bestOnly" }
+		if view == GEAR then
+			switches[#switches + 1] = { "Only upgrades on what you wear", "upgrades" }
+		end
 		switches[#switches + 1] = { "Only what your professions allow", "professions" }
 	end
 	for _, option in ipairs(switches) do
@@ -915,15 +917,36 @@ local function BuildConsumables(frame, options)
 	end)
 end
 
--- The Enchants page: one list, the most power for what the reagents cost first.
-local function BuildEnchants(frame)
+-- The Enchants page: every enchant, the most power first, of every slot or one, as the
+-- dropdown before Options (`options`) chooses.
+local function BuildEnchants(frame, options)
 	local Enchants = ns.Enchants
 	pages[ENCHANTS] = BuildPanes(frame, WHOLE, {
-		{ columns = Enchants.COLUMNS, sortKey = "value", descending = true, fill = Enchants.FillRow,
+		{ columns = Enchants.COLUMNS, sortKey = "power", descending = true, fill = Enchants.FillRow,
 			tooltip = Enchants.ShowTooltip, icon = Enchants.Icon, shop = Enchants.Shop, hidden = function()
 				return ns.db.options.hiddenEnchantColumns
 			end },
 	})
+	local slots = CreateFrame("DropdownButton", nil, pages[ENCHANTS].holder, "WowStyle1DropdownTemplate")
+	slots:SetWidth(100)
+	slots:SetPoint("RIGHT", options, "LEFT", -10, 0)
+	slots:SetupMenu(function(_, root)
+		local options = ns.db.options.twink
+		root:CreateRadio("All slots", function()
+			return options.enchantSlot == nil
+		end, function()
+			options.enchantSlot = nil
+			UI:Refresh(true)
+		end)
+		for _, slot in ipairs(Enchants:Slots()) do
+			root:CreateRadio(slot, function()
+				return options.enchantSlot == slot
+			end, function()
+				options.enchantSlot = slot
+				UI:Refresh(true)
+			end)
+		end
+	end)
 end
 
 local function Build(frame)
@@ -1016,7 +1039,7 @@ local function Build(frame)
 		W.Shop(Wanted())
 	end)
 	BuildConsumables(frame, options)
-	BuildEnchants(frame)
+	BuildEnchants(frame, options)
 end
 
 -- Shows or hides the tab inside the window on one of its pages, `which`: GEAR, CONSUMABLES

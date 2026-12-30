@@ -73,16 +73,18 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 			[830] = { stats = { STRENGTH = 8 }, lasts = 120 },
 			[832] = { stats = { STRENGTH = 5 }, lasts = 1800 },
 		}
-		-- What each enchant gives, its slot and reagents, as tools/build_sources.py reads them.
-		-- 840 a dust, 841 an essence, 842 none listed, 843 at a vendor for less than its listing.
+		-- What each enchant gives, its slot and reagents, as tools/build_sources.py reads them, and
+		-- the game's text for some. 840 a dust, 841 an essence, 842 none listed, 843 at a vendor
+		-- for less than its listing. 9107 a proc, of no stat.
 		Tradewinds_Sources.enchants = {
 			[9100] = { stats = { STAMINA = 3 }, slot = "Wrist", reagents = { { 840, 2 } } },
 			[9101] = { stats = { STRENGTH = 3 }, slot = "Wrist", reagents = { { 840, 1 }, { 841, 1 } } },
-			[9102] = { stats = { STRENGTH = 5 }, slot = "Wrist", reagents = { { 841, 2 } } },
+			[9102] = { text = "Strength +5", stats = { STRENGTH = 5 }, slot = "Wrist", reagents = { { 841, 2 } } },
 			[9103] = { stats = { INTELLECT = 3 }, slot = "Chest", reagents = { { 840, 1 } } },
 			[9104] = { stats = { AGILITY = 5 }, slot = "Feet", reagents = { { 842, 1 } } },
 			[9105] = { stats = { STRENGTH = 7 }, slot = "Hands", reagents = { { 843, 1 } } },
 			[9106] = { stats = { STRENGTH = 15 }, slot = "Weapon", reagents = { { 840, 1 } }, level = 40 },
+			[9107] = { text = "Crusader", stats = {}, slot = "Weapon", reagents = { { 840, 4 } } },
 		}
 	end
 end)
@@ -388,8 +390,9 @@ eq(("%g %g %g"):format(Find(any, 829).power, Find(any, 813).power, Find(any, 828
 -- A level 19 warrior, melee and strength: Strength 1, Stamina 0.8 a point. The reagents: the
 -- dust 10c, the essence 1s, 843 at the vendor's 50c, not its 5s listing; 842 has no price.
 -- The gloves' Strength 7 for 50c: 1400 a gold; the bracer's Stamina 2.4 for 20c: 1200; its
--- Strength 3 for 1.1s: 272.7, 5 for 2s: 250. Intellect adds nothing for a warrior; the weapon's
--- needs level 40.
+-- Strength 3 for 1.1s: 272.7, 5 for 2s: 250. Every enchant is listed, the most power first:
+-- Intellect adds nothing for a warrior, nor the Crusader proc, so they come last, by name; the
+-- boots' reagent has no price, so their cost is unknown. The weapon's needs level 40.
 ns.db.vendorBuy[843] = 50
 Stub.spellNames[9100], Stub.spellNames[9101], Stub.spellNames[9105] = "Enchant Bracer - Minor Stamina",
 	"Enchant Bracer - Minor Strength", "Enchant Gloves - Strength"
@@ -402,15 +405,22 @@ local function Enchanting(filter)
 	for index, entry in ipairs(entries) do keys[index] = entry.spell end
 	return table.concat(keys, " "), entries
 end
-eq((Enchanting({ bestOnly = false })), "9105 9100 9101 9102", "the most power for the reagents' cost first")
-eq((Enchanting({ bestOnly = true })), "9105 9100 9101", "the best only: one bracer of Strength")
+eq((Enchanting()), "9105 9102 9104 9101 9100 9103 9107", "every enchant, the most power first, those of none after")
 local _, enchanted = Enchanting({ bestOnly = true })
-eq(("%s / %s / %s / %g / %g / %d / %s"):format(enchanted[2].name, enchanted[2].group, enchanted[2].effect,
-	enchanted[2].power, enchanted[2].value, enchanted[2].price, tostring(enchanted[2].vsUsual)),
+eq(#enchanted, 7, "Only the best of each is not this page's")
+eq(("%s / %s / %s / %g / %g / %d / %s"):format(enchanted[5].name, enchanted[5].group, enchanted[5].effect,
+	enchanted[5].power, enchanted[5].value, enchanted[5].price, tostring(enchanted[5].vsUsual)),
 	"Bracer - Minor Stamina / Wrist / +3 Stamina / 2.4 / 1200 / 20 / 1", "a row; its dust usually 5c: twice its usual")
-eq(tostring(enchanted[3].vsUsual), "nil", "no usual price for the essence: none against it")
-eq((Enchanting({ search = "strength" })), "9105 9101", "search")
-eq((Enchanting({ cap = 40, bestOnly = false })), "9106 9105 9100 9101 9102", "at 40 the weapon's: 15 for 10c")
+eq(tostring(enchanted[4].vsUsual), "nil", "no usual price for the essence: none against it")
+eq(("%s %s %s"):format(tostring(enchanted[3].price), tostring(enchanted[3].value), enchanted[3].power), "nil nil 4.5",
+	"a reagent none has listed: no cost, nor per gold")
+eq(("%s / %s / %s / %d"):format(enchanted[7].effect, tostring(enchanted[7].power), tostring(enchanted[7].value),
+	enchanted[7].price), "Crusader / nil / nil / 40", "a proc: the game's text, no power")
+eq(enchanted[2].effect, "Strength +5", "the game's text where it has one")
+eq((Enchanting({ slot = "Wrist" })), "9102 9101 9100", "one slot")
+eq((Enchanting({ search = "strength" })), "9105 9102 9101", "search, by name or effect")
+eq((Enchanting({ search = "crusader" })), "9107", "a proc found by its effect")
+eq((Enchanting({ cap = 40 })), "9106 9105 9102 9104 9101 9100 9103 9107", "at 40 the weapon's")
 eq((Enchanting({ known = true })), "", "only what the account's characters know: none yet")
 ns.NoteKnownRecipe(9100)
 eq((Enchanting({ known = true })), "9100", "known once the profession window listed it")
@@ -710,24 +720,42 @@ eq(ns.char.tab, 11, "/tw powerup: Consumables, last open")
 -- The Enchants page, the third: its rows, the reagents' shopping, the tooltip.
 powerTabs:SetTab(3, true)
 eq(ns.char.tab, 15, "Enchants")
-eq(Rows(enchantBox), "enchant:9105 enchant:9100 enchant:9101", "the page's list, the best only")
+eq(Rows(enchantBox), "enchant:9105 enchant:9102 enchant:9104 enchant:9101 enchant:9100 enchant:9103 enchant:9107",
+	"the page's list: every enchant")
 local function EnchantRow(index)
 	local cells = {}
 	for column, cell in ipairs(enchantBox.rows[index].cells) do cells[column] = cell.text end
 	return table.concat(cells, " | ")
 end
-eq(EnchantRow(2), "Bracer - Minor Stamina | Wrist | +3 Stamina | 2 | 1200 | 20c | " .. ns.Widgets.SignedPercent(1, true),
+eq(EnchantRow(5), "Bracer - Minor Stamina | Wrist | +3 Stamina | 2 | 1200 | 20c | " .. ns.Widgets.SignedPercent(1, true),
 	"a row: the enchant, its slot, what it gives, power (2.4, shown whole), per gold, the reagents' cost, against usual")
-enchantBox.rows[3].scripts.OnEnter(enchantBox.rows[3])
+enchantBox.rows[4].scripts.OnEnter(enchantBox.rows[4])
 eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 2) }, " / "),
 	"Power 3: Strength 3: 3 / Item 840 x1: 10c / Item 841 x1: 1s",
 	"the tooltip: the power's sum and each reagent's cost")
+eq(EnchantRow(7), "Enchant 9107 | Weapon | Crusader | " .. ns.Widgets.DASH .. " | " .. ns.Widgets.DASH .. " | 40c | " .. ns.Widgets.SignedPercent(1, true),
+	"a proc's row: no power, nor per gold")
+enchantBox.rows[3].scripts.OnEnter(enchantBox.rows[3])
+eq(table.concat({ unpack(Stub.tooltip, #Stub.tooltip - 1) }, " / "),
+	"Power 5: Agility 5: 5 / Item 842 x1: none listed", "a reagent nobody lists: Agility 0.9 a point, 4.5 shown whole")
 eq(tostring(shopButton.parent.shown) .. " " .. tostring(kindMenu.parent.shown), "false false",
 	"neither the Shopping list button nor the kind dropdown")
 local enchantOptions = optionsMenu:GenerateMenu()
 eq(tostring(Element(enchantOptions, "Only what your characters know") ~= nil) .. " "
 	.. tostring(Element(enchantOptions, "Only what your professions allow") == nil), "true true",
 	"its Options: what the characters know, in place of the professions")
+eq(Element(enchantOptions, "Only the best of each") == nil, true, "and no best only: every enchant shows")
+local slotMenu
+for _, frame in ipairs(Stub.frames) do
+	if frame.template == "WowStyle1DropdownTemplate" and frame.parent == enchantBox.parent then slotMenu = frame end
+end
+local slotNames = {}
+for _, element in ipairs(slotMenu:GenerateMenu().elements) do slotNames[#slotNames + 1] = element.text end
+eq(table.concat(slotNames, ", "), "All slots, Weapon, Chest, Wrist, Hands, Feet", "the slot dropdown, in the slots' order")
+Element(slotMenu:GenerateMenu(), "Wrist").setSelected()
+eq(Rows(enchantBox) .. " " .. ns.db.options.twink.enchantSlot, "enchant:9102 enchant:9101 enchant:9100 Wrist", "one slot's")
+Element(slotMenu:GenerateMenu(), "All slots").setSelected()
+eq(tostring(ns.db.options.twink.enchantSlot), "nil", "and every slot again")
 SlashCmdList.TRADEWINDS("enchants")
 eq(ns.char.tab, 15, "/tw enchants")
 

@@ -1149,13 +1149,16 @@ Sorting by Stacks puts what does not stack together.
 
 ### Enchants
 
-Enchants are what Enchanting puts on gear for a stat: a bracer's Stamina, a
-cloak's armor, a weapon's damage or healing power. The enchants, the slot each
-goes on, what it adds and its reagents come from the game's own spell tables.
-**Cost** is what the reagents cost in your faction's house, each at its listing
-or at a vendor where that is cheaper: what you would bring an enchanter. An
-enchant whose reagents are not all priced is left out, as are enchants that only
-proc (Crusader, Fiery Weapon), resist, or speed you up.
+Enchants is a lookup of everything Enchanting puts on gear: a bracer's Stamina,
+a weapon's Crusader, a cloak's fire resistance, gloves' mining skill. The
+enchants, the slot each goes on, what it gives in the game's words and its
+reagents come from the game's own spell tables. The dropdown before Options
+shows one slot, or all; the search finds a name or an effect ("crusader",
+"resistance"). The most power comes first, then the enchants Tradewinds cannot
+weigh, a proc, a resistance or a speed, by name: their Power and Per 1g are a
+dash. **Cost** is what the reagents cost in your faction's house, each at its
+listing or at a vendor where that is cheaper: what you would bring an enchanter;
+a dash while one of them is not listed.
 
 | Column      | What it means                                                       |
 | ----------- | ------------------------------------------------------------------- |
@@ -1166,8 +1169,8 @@ proc (Crusader, Fiery Weapon), resist, or speed you up.
 | Cost        | The reagents in your faction's house, or at a vendor                |
 | Usual       | The cost against the reagents' usual prices; green when cheaper     |
 
-Only the best of each keeps three of each slot, no two whose power comes from
-the same stats. Under Options, **Only what your characters know**, off at first,
+Every enchant shows: Only the best of each is not on this page. Under Options,
+**Only what your characters know**, off at first,
 keeps the enchants one of your characters has learned, as seen in its
 profession window. Point at a row for the spell, the stats behind its power,
 each reagent's cost and who knows it; right-click puts the reagents on the

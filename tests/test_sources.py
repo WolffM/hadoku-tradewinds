@@ -339,23 +339,25 @@ class Sources(unittest.TestCase):
     def test_enchants(self):
         # 7200 bracer Stamina, 7201 a two-hander's damage, 7202 a weapon's healing power (healing
         # and a third of it as damage), 7203 a shield's Spirit by the shield subclass, 7204 a proc
-        # (Crusader: no stat), 7205 another profession's, 7206 a cloak's Agility, at level 35.
+        # (Crusader: no stat, kept all the same), 7205 another profession's, 7206 a cloak's Agility,
+        # at level 35, its name's $k1 the points of its first effect.
         abilities = [{"SkillLine": "333", "Spell": str(7200 + n)} for n in (0, 1, 2, 3, 4, 6)]
         abilities.append({"SkillLine": "164", "Spell": "7205"})
         spell_effects = [{"SpellID": str(7200 + n), "EffectIndex": "0", "Effect": "53", "EffectAura": "0",
                           "EffectBasePointsF": "0", "EffectMiscValue_0": str(60 + n), "EffectTriggerSpell": "0"}
                          for n in range(7)]
 
-        def enchant(row, *parts, level=0):
-            fields = {"ID": str(row), "Duration": "0", "MinLevel": str(level)}
+        def enchant(row, *parts, level=0, name=""):
+            fields = {"ID": str(row), "Duration": "0", "MinLevel": str(level), "Name_lang": name}
             for index in range(3):
                 kind, points, arg = parts[index] if index < len(parts) else (0, 0, 0)
                 fields.update({f"Effect_{index}": str(kind), f"EffectPointsMin_{index}": str(points),
                                f"EffectArg_{index}": str(arg)})
             return fields
-        enchants = [enchant(60, (5, 3, 7)), enchant(61, (2, 9, 0)), enchant(62, (5, 16, 41), (5, 6, 42)),
-                    enchant(63, (5, 5, 6)), enchant(64, (1, 0, 20007)), enchant(65, (5, 3, 7)),
-                    enchant(66, (5, 3, 3), level=35)]
+        enchants = [enchant(60, (5, 3, 7), name="+3 Stamina"), enchant(61, (2, 9, 0), name="+9 Damage"),
+                    enchant(62, (5, 16, 41), (5, 6, 42), name="Healing Power"), enchant(63, (5, 5, 6), name="+5 Spirit"),
+                    enchant(64, (1, 0, 20007), name="Crusader"), enchant(65, (5, 3, 7)),
+                    enchant(66, (5, 3, 3), level=35, name="+$k1 Agility")]
 
         def equip(spell, kind, types, subclass):
             return {"SpellID": str(spell), "EquippedItemClass": str(kind), "EquippedItemInvTypes": str(types),
@@ -369,12 +371,13 @@ class Sources(unittest.TestCase):
             row["Reagent_0"], row["ReagentCount_0"] = "10940", "2"
         reagents[2]["Reagent_1"], reagents[2]["ReagentCount_1"] = "11176", "1"
         self.assertEqual(build_sources.enchants_of(abilities, reagents, spell_effects, [], [], enchants, equipped), {
-            7200: {"stats": {"STAMINA": 3}, "slot": "Wrist", "reagents": [[10940, 2]]},
-            7201: {"stats": {"DAMAGE": 9}, "slot": "2H Weapon", "reagents": [[10940, 2]]},
-            7202: {"stats": {"SPELL_HEALING_DONE": 16, "SPELL_DAMAGE_DONE": 6}, "slot": "Weapon",
+            7200: {"text": "+3 Stamina", "stats": {"STAMINA": 3}, "slot": "Wrist", "reagents": [[10940, 2]]},
+            7201: {"text": "+9 Damage", "stats": {"DAMAGE": 9}, "slot": "2H Weapon", "reagents": [[10940, 2]]},
+            7202: {"text": "Healing Power", "stats": {"SPELL_HEALING_DONE": 16, "SPELL_DAMAGE_DONE": 6}, "slot": "Weapon",
                    "reagents": [[10940, 2], [11176, 1]]},
-            7203: {"stats": {"SPIRIT": 5}, "slot": "Shield", "reagents": [[10940, 2]]},
-            7206: {"stats": {"AGILITY": 3}, "slot": "Back", "reagents": [[10940, 2]], "level": 35},
+            7203: {"text": "+5 Spirit", "stats": {"SPIRIT": 5}, "slot": "Shield", "reagents": [[10940, 2]]},
+            7204: {"text": "Crusader", "stats": {}, "slot": "Weapon", "reagents": [[10940, 2]]},
+            7206: {"text": "+3 Agility", "stats": {"AGILITY": 3}, "slot": "Back", "reagents": [[10940, 2]], "level": 35},
         })
         text = build_sources.render(self.items, {}, "abc123", {"forever": "1.60.1.1", "retail": "12.0.0.1"},
                                     1_800_000_000, enchants={7200: {"stats": {"STAMINA": 3}, "slot": "Wrist",

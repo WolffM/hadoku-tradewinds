@@ -632,15 +632,16 @@ ONE_HANDED = (1 << 0) | (1 << 4) | (1 << 7) | (1 << 13) | (1 << 15)
 
 
 def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations, enchants, equipped):
-    """The enchants Enchanting puts on gear that add a stat, by spell: {spell: {"stats": {...},
-    "slot": "Wrist", "reagents": [[item, count], ...], "level": the enchantment's least level,
-    when it has one}}, from the game's SkillLineAbility, SpellReagents, SpellItemEnchantment
-    and SpellEquippedItems; the stats read as consumables_of reads an enchant's. An enchant
-    whose effect is a proc (Crusader) or a resistance adds none and is left out."""
+    """Every enchant Enchanting puts on gear, by spell: {spell: {"text": what the game's
+    SpellItemEnchantment calls it ("+3 Stamina", "Crusader"), "stats": {...}, "slot": "Wrist",
+    "reagents": [[item, count], ...], "level": the enchantment's least level, when it has one}},
+    from the game's SkillLineAbility, SpellReagents, SpellItemEnchantment and
+    SpellEquippedItems; the stats read as consumables_of reads an enchant's, none for a proc
+    (Crusader) or a resistance. The slot is "Other" when the spell names no gear it goes on."""
     cast = spell_reader(spell_effects, spell_misc, durations, enchants, equipped)
     by_spell = {int(r["SpellID"]): int(r["EffectMiscValue_0"]) for r in spell_effects
                 if int(r["Effect"]) == ENCHANT_ITEM}
-    level_of = {int(r["ID"]): int(r["MinLevel"]) for r in enchants}
+    enchant_rows = {int(r["ID"]): r for r in enchants}
     equipped_of = {int(r["SpellID"]): r for r in equipped}
     reagents_of = {int(r["SpellID"]): r for r in spell_reagents}
     found = {}
@@ -661,11 +662,15 @@ def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations,
         reagent_row = reagents_of.get(spell, {})
         reagents = [[int(reagent_row[f"Reagent_{i}"]), int(reagent_row[f"ReagentCount_{i}"])] for i in range(8)
                     if int(reagent_row.get(f"Reagent_{i}") or 0) > 0]
-        if given["stats"] and slot and reagents:
-            entry = {"stats": given["stats"], "slot": slot, "reagents": reagents}
-            if level_of.get(by_spell[spell]):
-                entry["level"] = level_of[by_spell[spell]]
-            found[spell] = entry
+        enchant = enchant_rows.get(by_spell[spell], {})
+        # "+$k1 Fire Resistance": the points of the enchantment's first effect.
+        text = re.sub(r"\$k([123])", lambda m: str(abs(int(enchant.get(f"EffectPointsMin_{int(m.group(1)) - 1}") or 0))),
+                      enchant.get("Name_lang") or "")
+        entry = {"text": text, "stats": given["stats"], "slot": slot or "Other",
+                 "reagents": reagents}
+        if int(enchant.get("MinLevel") or 0):
+            entry["level"] = int(enchant["MinLevel"])
+        found[spell] = entry
     return dict(sorted(found.items()))
 
 
@@ -1362,8 +1367,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
             "-- name them; DAMAGE a swing's weapon damage) and how many seconds they last, none for an",
             "-- enchant that stays.", "consumables = {"]
     out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((consumables or {}).items())]
-    out += ["},", "-- What Enchanting puts on gear, from the game's tables: spell -> its stats, as consumables'",
-            "-- are named, the slot, the reagents ({ item, count }) and the least level, if any.", "enchants = {"]
+    out += ["},", "-- What Enchanting puts on gear, from the game's tables: spell -> its text, as the game names the",
+            "-- enchantment, its stats, as consumables' are named (none for a proc), the slot, the reagents",
+            "-- ({ item, count }) and the least level, if any.", "enchants = {"]
     out += [f"  [{spell}]={lua_value(fields)}," for spell, fields in sorted((enchants or {}).items())]
     out += ["},", "-- The levels a reagent is mostly found at, by the lowest of its band (1, 20, 30, 40, 50, 60):",
             f"-- derived from cmangos' classic-db ({CLASSIC_DB_HOME}, GPL-3.0), commit {found_commit},",

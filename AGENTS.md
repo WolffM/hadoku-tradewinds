@@ -239,7 +239,11 @@ agent needs that those do not say.
   Market's recipes hold only the enchanting recipes that make an item, so the price file has
   none of these. The cost is each reagent at its listing or a vendor's, in the faction house
   as the rest of Power-up; that an enchanter takes nothing more is assumed. Procs (Crusader)
-  and resistances add no stat and are left out. `recipe_sources.lua`'s `enchants` was put in by
+  and resistances add no stat: they have no power, but are listed all the same, with the
+  game's text for the enchantment (`text`, SpellItemEnchantment's name, `$k1` its points). The
+  user, 2026-12-29: three a slot was of little use and left out what is hard to weigh, so the
+  page is a lookup of every enchant, a slot at a time by its dropdown (`enchantSlot`), the most
+  power first; it has no best-only. `recipe_sources.lua`'s `enchants` was put in by
   hand as `render` writes it, from build 71542's tables, not rebuilt (no terrain of the newest
   build). Known enchants are noted from the profession window (`Market:NoteKnownRecipes`).
 - **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
