@@ -3,6 +3,12 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-tradewinds](https://github.com/WolffM/hadoku-tradewinds/blob/main/docs/guide/features.md).
 
+## v3.15.0
+
+- **Advance** has a **Then** column: what to do with each step's crafts, **AH**,
+  **Disenchant** or **Vendor**, the best of the ways ticked beside To. When the plan makes
+  more than the house sells in a week, it says where the rest go ("AH, rest DE").
+
 ## v3.14.0
 
 - **Shift-click** any row to link it in chat: an item on every tab, and on Power-up's
