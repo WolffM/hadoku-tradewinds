@@ -28,10 +28,17 @@ end
 --   Tea T: a Fruit, orange to 50, but on a cooldown: never in a plan.
 --   Cake C: a Spice, no price: never in a plan.
 -- The character's Cooking (185) is 1.
+-- Enchanting, whose enchants make no item (Sources' enchants, not the price file's recipes),
+-- each needing a Rod (740, 50c at auction) in the bags. Dust (730) 2c.
+--   Stamina S: a Dust on a wrist. Comes with the profession; yellow 20, grey 40.
+--   Agility S: a Dust on a cloak. Its formula (750) is 2s at auction; learnt at 30, yellow 50,
+--   grey 70.
+--   Strange S: a Water, orange to 10, but no way to learn it is known: never in a plan.
 Stub.professions = { 185 }
 local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 	if name == "Recipes.lua" then
 		Tradewinds_Recipes.professions.cooking = "Cooking"
+		Tradewinds_Recipes.professions.enchanting = "Enchanting"
 		local recipes, items = Tradewinds_Recipes.recipes, Tradewinds_Recipes.items
 		recipes[#recipes + 1] = { "Stew S", "cooking", 720, 1, { { 700, 1 } }, 9101, nil, 10, 20, nil }
 		recipes[#recipes + 1] = { "Roast R", "cooking", 721, 1, { { 703, 1 } }, 9102, nil, 30, 40, nil }
@@ -48,6 +55,9 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		items[720] = { "Stew S", 1, 0, 5 }
 		items[721] = { "Roast R", 1, 0, 5 }
 		items[722] = { "Pie P", 1, 0, 5 }
+		items[730] = { "Dust", 1, 7, 12 }
+		items[740] = { "Rod", 1, 7, 12 }
+		items[750] = { "Formula: Enchant Cloak - Agility S", 1, 9, 8 }
 	elseif name == "Sources.lua" then
 		Tradewinds_Sources.learnAt = Tradewinds_Sources.learnAt or {}
 		Tradewinds_Sources.learnAt[9101], Tradewinds_Sources.learnAt[9102], Tradewinds_Sources.learnAt[9104] = 10, 10, 1
@@ -55,11 +65,21 @@ local ns = Stub.LoadAddon(addonDir, dataDir, function(name)
 		Tradewinds_Sources.learnAt[9105], Tradewinds_Sources.learnAt[9106] = 1, 30
 		Tradewinds_Sources.cooldowns = Tradewinds_Sources.cooldowns or {}
 		Tradewinds_Sources.cooldowns[9104] = 86400
+		Tradewinds_Sources.enchants = {
+			[9201] = { text = "Stamina +3", stats = { STAMINA = 3 }, slot = "Wrist", reagents = { { 730, 1 } },
+				name = "Enchant Bracer - Stamina S", yellow = 20, grey = 40, starter = 1 },
+			[9202] = { text = "Agility +3", stats = { AGILITY = 3 }, slot = "Back", reagents = { { 730, 1 } },
+				name = "Enchant Cloak - Agility S", yellow = 50, grey = 70, learnAt = 30, taughtBy = { 750 } },
+			[9203] = { text = "Strange", stats = {}, slot = "Chest", reagents = { { 705, 1 } },
+				name = "Enchant Chest - Strange S", yellow = 10, grey = 100 },
+		}
+		Tradewinds_Sources.tools = Tradewinds_Sources.tools or {}
+		Tradewinds_Sources.tools[9201], Tradewinds_Sources.tools[9202] = { { 740 } }, { { 740 } }
 	end
 end)
 local house = Tradewinds_Prices.houses["us-rppvp-alliance"]
 house.data = house.data .. ";700:10:10:10:500:100;702:5:5:5:500:100;703:8:8:8:500:100;705:1:1:1:500:100;710:100:100:100:2:0.1"
-	.. ";720:30:30:30:20:5;722:12:12:12:20:5"
+	.. ";720:30:30:30:20:5;722:12:12:12:20:5;730:2:2:2:500:100;740:50:50:50:5:1;750:200:200:200:2:0.1"
 -- Usually Meat goes for 10c, as now, and Fruit for 4c, a fifth below now; Fish and Water
 -- have no usual price, so they count at today's.
 house.usual = "700:10:14:0;702:4:14:0"
@@ -391,6 +411,43 @@ local wanted = Advance:Shopping({
 local parts = {}
 for index, item in ipairs(wanted) do parts[index] = item[1] .. " x" .. item[2] end
 eq(table.concat(parts, ", "), "Meat x3, Stew S x1", "a later step uses what an earlier one makes before buying")
+
+-- Enchanting's enchants ------------------------------------------------------------------
+-- 1-30: Stamina, 19 sure crafts (1-19), then 20 / (40 - k) for k 20 to 29: 20 x (H(20) - H(10)) =
+-- 13.3747, 32.3747 crafts at 2c, and the Rod's 50c once. 30-50: Agility, 20 sure crafts at 2c and
+-- its 2s formula, the Rod already bought: 240c, against Stamina to 40 (20 x H(10) = 58.58 crafts,
+-- 117.2c) and Agility 40-50 (20c and 2s). Strange, cheaper and orange to 10, has no way to learn.
+steps = Advance:Way("enchanting", 1, 50, { buyRecipes = true })
+eq(Steps(steps), "1-30 Enchant Bracer - Stamina S, 30-50 Enchant Cloak - Agility S",
+	"the enchants level Enchanting: Stamina, then Agility once learnable")
+local staminaCrafts = 19 + 20 * (3.5977396571436819 - 2.9289682539682538)
+eq(Advance:Totals(steps).cost, staminaCrafts * 2 + 50 + 20 * 2 + 200, "the crafts, the Rod once and the formula")
+eq(tostring(Advance.Recoup(steps[1].candidate.recipe, { recoupAuction = true, recoupVendor = true, recoupDisenchant = true })),
+	"0", "an enchant makes nothing to sell back")
+local enchantRows = Advance:Entries(steps)
+eq(tostring(enchantRows[1].sell) .. " " .. tostring(enchantRows[1].thenText) .. " " .. enchantRows[2].learnFrom,
+	"nil nil AH", "no sale, nothing to do after; the formula bought at the AH")
+-- Known, the one without a way to learn it is used: 9 sure crafts of Water at 1c to 10, and on
+-- at 90 / (100 - k) of 1c, under Stamina's 2c, to 50.
+ns.db.known[UnitGUID("player")] = { [9203] = true }
+eq(Advance:Way("enchanting", 1, 50, { buyRecipes = true })[1].candidate.recipe.name, "Enchant Chest - Strange S",
+	"known, it is used all the same")
+ns.db.known[UnitGUID("player")] = nil
+-- On the page: the enchant's name in white, its spell's icon, tooltip and link in chat.
+Stub.spellTextures[9201], Stub.spellNames[9201] = 136244, "Enchant Bracer - Stamina S"
+SlashCmdList.TRADEWINDS("enchanting")
+eq(box.rows[1].cells[2].text .. " | " .. box.rows[1].cells[11].text .. " | " .. box.rows[1].cells[12].text,
+	HIGHLIGHT_FONT_COLOR:WrapTextInColorCode("Enchant Bracer - Stamina S") .. " | |cff808080-|r | |cff808080-|r",
+	"an enchant's row: nothing to sell, nothing to do after")
+eq(box.rows[1].Icon.texture, 136244, "its spell's icon")
+box.rows[1].scripts.OnEnter(box.rows[1])
+eq(table.concat(Stub.tooltip, " / "):find("Put it on any piece of gear for the wrist you hold, even your own", 1, true) ~= nil,
+	true, "the tooltip says what it goes on, and that the gear is not used up")
+Stub.modifiedClick = true
+box.rows[1].scripts.OnClick(box.rows[1], "LeftButton")
+Stub.modifiedClick = nil
+eq(Stub.chatLink, "|Hspell:9201|h[Enchant Bracer - Stamina S]|h", "shift-click links the enchant in chat")
+SlashCmdList.TRADEWINDS("cooking")
 
 -- What a trainer teaches -------------------------------------------------------------------
 -- A cooking trainer lists Roast R at 5 for 50c and Soup U at 30 for 20c, its whole list (what

@@ -251,6 +251,16 @@ agent needs that those do not say.
   `recipe_sources.lua`'s `enchants` and `enhancements` were put in by
   hand as `render` writes them, from build 71542's tables, not rebuilt (no terrain of the newest
   build). Known enchants are noted from the profession window (`Market:NoteKnownRecipes`).
+  Advance levels on them too (the user, 2027-01-01: its Enchanting plans left enchants out, as
+  Umbral Market's recipes make items only): `enchant_learning` adds each one's spell name,
+  yellow and grey (`SkillLineAbility`'s trivial ranks), a starter's skill or AllTheThings' level,
+  and the formulas or schematics teaching it, told by the item's name ("Formula: " and the
+  spell's), 57 formulas and three schematics; every enchant needs its rod (`SpellTotems`).
+  `Market:ProfessionRecipes(profession, true)` gives them as recipes of no product, for Advance
+  alone: nothing comes back from one. One with no way to learn it known (Forever's own, past
+  300) is `unsourced`, left out unless known or a trainer lists it. History notes no enchant
+  cast, so Leveling counts none. Unseen in the game: that a trainer's service is the spell's
+  name, and the learn levels, which are AllTheThings'.
 - **Gear's ratings are scored as the percent they give** (`Twink.ItemStats`). Forever's
   `ItemSparse` carries critical strike and hit as rating stats (32, 31), and its
   `CombatRatings` game table (file 1391669, read from the local install with

@@ -134,6 +134,33 @@ for _, row in ipairs(Tradewinds_Sources and Tradewinds_Sources.conversions or {}
 	end
 end
 
+-- The enchants Enchanting puts on gear and Engineering's tinkers, as recipes that make no
+-- item, for levelling (Advance): Umbral Market's recipes hold only what makes an item. One the
+-- data gives no way to learn (no starter, learn level or teaching item) is taught by no
+-- trainer Tradewinds knows (unsourced).
+local ENCHANT_PROFESSION = { Enchanting = "enchanting", Engineering = "engineering" }
+local enchantRecipes = {}
+for spell, enchant in pairs(Tradewinds_Sources and Tradewinds_Sources.enchants or {}) do
+	local profession = ENCHANT_PROFESSION[enchant.by or "Enchanting"]
+	if enchant.name and enchant.yellow and data.professions[profession] then
+		local recipe = {
+			name = enchant.name, profession = profession, made = 1, reagents = enchant.reagents, spell = spell,
+			yellow = enchant.yellow, grey = enchant.grey, taughtBy = enchant.taughtBy, enchant = enchant,
+			tools = toolsOf[spell], starter = enchant.starter ~= nil,
+			unsourced = not enchant.starter and not enchant.learnAt and not enchant.taughtBy or nil,
+		}
+		recipe.learnAt = enchant.starter or enchant.learnAt or math.max(1, recipe.yellow - LEARN_BELOW_YELLOW)
+		recipe.baseLearnAt, recipe.notTaught = recipe.learnAt, recipe.unsourced
+		enchantRecipes[#enchantRecipes + 1] = recipe
+		for _, itemID in ipairs(recipe.taughtBy or {}) do
+			recipeItems[itemID] = true
+		end
+	end
+end
+table.sort(enchantRecipes, function(a, b)
+	return a.spell < b.spell
+end)
+
 ------------------------------------------------------------------------
 -- What the player's trainers teach
 ------------------------------------------------------------------------
@@ -186,21 +213,30 @@ function Market:NoteTrainer()
 	ns.UI:Refresh()
 end
 
--- Puts what the trainers were seen to teach on the recipes: learnAt the skill a trainer
--- asks, trainerFee its fee, trainerSeen; notTaught for a recipe a whole list up to its
--- level lacks, that neither comes with the profession nor is taught by an item.
+-- Puts what the trainers were seen to teach on a recipe: learnAt the skill a trainer asks,
+-- trainerFee its fee, trainerSeen; notTaught for a recipe a whole list up to its level lacks,
+-- that neither comes with the profession nor is taught by an item, or that the data has no
+-- way to learn (an enchant's unsourced) and no trainer was seen to teach.
+local function ApplyTrainer(recipe)
+	local seen = ns.db.trainers[recipe.profession]
+	local taught = seen and seen.teaches[recipe.name]
+	recipe.learnAt, recipe.trainerFee, recipe.trainerSeen, recipe.notTaught = recipe.baseLearnAt, nil, nil, recipe.unsourced
+	if taught then
+		recipe.learnAt, recipe.trainerSeen, recipe.notTaught = taught[1], true, nil
+		recipe.trainerFee = taught[2] > 0 and taught[2] or nil
+	elseif seen and seen.upTo and not recipe.starter and not recipe.taughtBy and recipe.learnAt
+		and recipe.learnAt <= seen.upTo then
+		recipe.notTaught = true
+	end
+end
+
+-- The same for every recipe.
 function Market:ApplyTrainers()
 	for _, recipe in ipairs(recipes) do
-		local seen = ns.db.trainers[recipe.profession]
-		local taught = seen and seen.teaches[recipe.name]
-		recipe.learnAt, recipe.trainerFee, recipe.trainerSeen, recipe.notTaught = recipe.baseLearnAt, nil, nil, nil
-		if taught then
-			recipe.learnAt, recipe.trainerSeen = taught[1], true
-			recipe.trainerFee = taught[2] > 0 and taught[2] or nil
-		elseif seen and seen.upTo and not recipe.starter and not recipe.taughtBy and recipe.learnAt
-			and recipe.learnAt <= seen.upTo then
-			recipe.notTaught = true
-		end
+		ApplyTrainer(recipe)
+	end
+	for _, recipe in ipairs(enchantRecipes) do
+		ApplyTrainer(recipe)
 	end
 end
 
@@ -754,9 +790,16 @@ function Market:ToolCost(serving, profession)
 end
 
 -- Every recipe of a profession, in the data's order.
-function Market:ProfessionRecipes(profession)
+-- A profession's recipes. withEnchants: its enchants and tinkers too, which make no item
+-- (product nil), for levelling.
+function Market:ProfessionRecipes(profession, withEnchants)
 	local found = {}
 	for _, recipe in ipairs(recipes) do
+		if recipe.profession == profession then
+			found[#found + 1] = recipe
+		end
+	end
+	for _, recipe in ipairs(withEnchants and enchantRecipes or {}) do
 		if recipe.profession == profession then
 			found[#found + 1] = recipe
 		end

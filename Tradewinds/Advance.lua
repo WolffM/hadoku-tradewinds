@@ -91,9 +91,12 @@ local SALE_DAYS = 7
 -- counted sold there, the way the rest go }. The auction house takes no more than a week of
 -- what the house sells a day (SALE_DAYS), at today's price or the usual one, whichever is
 -- less, after the cut; past that the rest go the next best way. A disenchant is what its
--- materials bring (Disenchant:Value).
+-- materials bring (Disenchant:Value). An enchant makes nothing to sell: nothing back.
 function Advance.Recoup(recipe, options, units)
 	local product, made = recipe.product, recipe.made or 1
+	if not product then
+		return 0, nil
+	end
 	local rest, restWay = 0, nil
 	if options.recoupDisenchant then
 		local outcomes = ns.Disenchant:Of(product)
@@ -189,7 +192,7 @@ end
 
 function Advance:Candidates(profession, options, priced, planned)
 	local found, tools = {}, {}
-	for _, recipe in ipairs(Market:ProfessionRecipes(profession)) do
+	for _, recipe in ipairs(Market:ProfessionRecipes(profession, true)) do
 		if recipe.learnAt and recipe.yellow and recipe.grey and not recipe.cooldown
 			and (not recipe.notTaught or KnownHere(recipe.spell)) then
 			local buy = Market:CraftCost(recipe)
@@ -230,7 +233,7 @@ function Advance:Held(profession, ownOnly)
 		return found
 	end
 	local reagents = {}
-	for _, recipe in ipairs(Market:ProfessionRecipes(profession)) do
+	for _, recipe in ipairs(Market:ProfessionRecipes(profession, true)) do
 		for _, reagent in ipairs(recipe.reagents) do
 			reagents[reagent[1]] = true
 		end
@@ -533,7 +536,7 @@ function Advance:Entries(steps)
 		if candidate then
 			local recipe = candidate.recipe
 			total = total + step.cost
-			local sell = Market:AuctionPrice(recipe.product)
+			local sell = recipe.product and Market:AuctionPrice(recipe.product)
 			entry.recipe, entry.name = recipe, recipe.name
 			local needs = { recipe.station }
 			for _, serving in ipairs(recipe.tools or {}) do
@@ -708,7 +711,9 @@ function Advance:Shopping(steps)
 				end
 			end
 			local product = candidate.recipe.product
-			made[product] = (made[product] or 0) + crafts * (candidate.recipe.made or 1)
+			if product then
+				made[product] = (made[product] or 0) + crafts * (candidate.recipe.made or 1)
+			end
 		end
 	end
 	local wanted = {}
@@ -771,7 +776,8 @@ local function FillRow(cells, entry)
 		return
 	end
 	local recipe = entry.recipe
-	local name = W.ColoredItemName(recipe.product, entry.name)
+	local name = recipe.product and W.ColoredItemName(recipe.product, entry.name)
+		or HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(entry.name)
 	cells[2]:SetText(recipe.made > 1 and name .. " x" .. recipe.made or name)
 	cells[3]:SetText(ChanceText(entry.firstChance, entry.chance))
 	cells[4]:SetText(FormatLargeNumber(math.ceil(entry.crafts - 1e-9)))
@@ -791,6 +797,15 @@ local function Line(text)
 	GameTooltip_AddHighlightLine(GameTooltip, text, true)
 end
 
+-- What an enchant goes on, in words: "piece of gear for the wrist", "weapon".
+local SLOT_WORDS = { Weapon = "weapon", ["2H Weapon"] = "two-handed weapon", Ranged = "bow, gun or crossbow",
+	Shield = "shield", ["Off-hand"] = "off-hand" }
+function Advance.SlotText(enchant)
+	local slot = enchant.slot
+	return SLOT_WORDS[slot] or slot == "Other" and "piece of gear it fits"
+		or ("piece of gear for the %s"):format(slot:lower())
+end
+
 local RECOUP_LABEL = { auction = "sold at auction", disenchant = "disenchanted", vendor = "sold to a vendor" }
 
 local function ShowTooltip(row, entry)
@@ -801,8 +816,17 @@ local function ShowTooltip(row, entry)
 		return
 	end
 	local candidate, recipe = step.candidate, entry.recipe
-	UI.ShowItemTooltip(row, recipe.product)
+	if recipe.product then
+		UI.ShowItemTooltip(row, recipe.product)
+	else
+		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+		GameTooltip:SetSpellByID(recipe.spell)
+	end
 	GameTooltip_AddBlankLineToTooltip(GameTooltip)
+	if recipe.enchant then
+		GameTooltip_AddNormalLine(GameTooltip, ("Put it on any %s you hold, even your own, as often as you like: only"
+			.. " the reagents are used up"):format(Advance.SlotText(recipe.enchant)), true)
+	end
 	GameTooltip_AddNormalLine(GameTooltip, ("Skill %d to %d: about %s crafts"):format(step.from, step.to,
 		FormatLargeNumber(math.ceil(step.crafts - 1e-9))))
 	local crafts = math.ceil(step.crafts - 1e-9)
@@ -1041,6 +1065,13 @@ local function Build(frame)
 		end,
 		item = function(entry)
 			return entry.recipe and entry.recipe.product
+		end,
+		-- An enchant's or a tinker's spell, which makes no item.
+		icon = function(entry)
+			return entry.recipe and not entry.recipe.product and C_Spell.GetSpellTexture(entry.recipe.spell) or nil
+		end,
+		chatLink = function(entry)
+			return entry.recipe and not entry.recipe.product and C_Spell.GetSpellLink(entry.recipe.spell) or nil
 		end,
 		fill = FillRow,
 		tooltip = ShowTooltip,

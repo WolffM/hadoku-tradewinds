@@ -720,6 +720,39 @@ def enchants_of(abilities, spell_reagents, spell_effects, spell_misc, durations,
     return dict(sorted(found.items()))
 
 
+# What the items that teach an enchant or a tinker are called before the spell's name.
+TEACHER_PREFIX = {ENCHANTING: "Formula: ", ENGINEERING: "Schematic: "}
+
+
+def enchant_learning(abilities, enchants, spell_names, learned, item_names):
+    """How each enchant is learned and levels its profession, for the Advance page, by spell:
+    {"name": the spell's, "yellow", "grey": the skill it turns yellow and grey at
+    (SkillLineAbility's TrivialSkillLineRankLow and High), "starter": the skill it comes with the
+    profession at (AcquireMethod 1), else "learnAt": AllTheThings' level (learned, by spell),
+    "taughtBy": the items teaching it, told by name ("Formula: Enchant Weapon - Crusader", among
+    item_names: the auction house's)}. Umbral Market's recipes hold only what makes an item."""
+    teachers = {}
+    for item, name in item_names.items():
+        teachers.setdefault(name, []).append(item)
+    found = {}
+    for ability in abilities:
+        spell, line = int(ability["Spell"]), int(ability["SkillLine"])
+        if spell not in enchants or line not in TEACHER_PREFIX:
+            continue
+        name = spell_names.get(spell)
+        entry = {"name": name, "yellow": int(ability["TrivialSkillLineRankLow"]),
+                 "grey": int(ability["TrivialSkillLineRankHigh"])}
+        if ability["AcquireMethod"] == "1":
+            entry["starter"] = int(ability["MinSkillLineRank"])
+        elif spell in learned:
+            entry["learnAt"] = learned[spell]
+        taught_by = sorted(teachers.get(TEACHER_PREFIX[line] + (name or ""), []))
+        if taught_by:
+            entry["taughtBy"] = taught_by
+        found[spell] = entry
+    return found
+
+
 def enhancements_of(item_classes, links, item_effects, spell_effects, spell_misc, durations, enchants, equipped,
                     spell_names):
     """The items that put a lasting enchantment on gear, by item: armor kits, scopes, shield
@@ -1444,7 +1477,9 @@ def render(items, learn_at, commit, builds, now, stations=None, cooldowns=None, 
     out += [f"  [{item}]={lua_value(fields)}," for item, fields in sorted((consumables or {}).items())]
     out += ["},", "-- What Enchanting and Engineering (by) put on gear, from the game's tables: spell -> its text,",
             "-- as the game names the enchantment, its stats, as consumables' are named (none for a proc), the",
-            "-- slot, the reagents ({ item, count }) and the least level, if any.", "enchants = {"]
+            "-- slot, the reagents ({ item, count }) and the least level, if any; for Advance its spell's name,",
+            "-- the skill it turns yellow and grey at, the one it comes with the profession at (starter) or",
+            "-- AllTheThings' learn level (learnAt), and the items that teach it (taughtBy).", "enchants = {"]
     out += [f"  [{spell}]={lua_value(fields)}," for spell, fields in sorted((enchants or {}).items())]
     out += ["},", "-- The items that put a lasting enchantment on gear (armor kits, scopes, shield spikes): item ->",
             "-- its text, stats, slot and least level, as an enchant's.", "enhancements = {"]
@@ -1509,7 +1544,24 @@ def main():
 
     database, commit = fetch_database(cache_dir)
     names, builds = fetch_names(cache_dir)
+    # Writs and the items teaching enchants are told by name, from the item names the price
+    # updater keeps.
+    item_meta = update_prices.read_json(cache_dir / "items.json", {})
+    item_names = {int(item): meta[0] for item, meta in item_meta.items() if meta}
+    spell_names = {int(r["ID"]): r["Name_lang"] for r in wago_table(cache_dir, "SpellName", builds["forever"])}
+    enchants = enchants_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]),
+                           wago_table(cache_dir, "SpellReagents", builds["forever"]),
+                           wago_table(cache_dir, "SpellEffect", builds["forever"]),
+                           wago_table(cache_dir, "SpellMisc", builds["forever"]),
+                           wago_table(cache_dir, "SpellDuration", builds["forever"]),
+                           wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
+                           wago_table(cache_dir, "SpellEquippedItems", builds["forever"]), spell_names)
+    teachers = {item for item, name in item_names.items() if name.startswith(tuple(TEACHER_PREFIX.values()))}
+    item_ids |= teachers
     found, learned, quests, again = extract(args.lua, database, item_ids, cache_dir / "att")
+    abilities = wago_table(cache_dir, "SkillLineAbility", builds["forever"])
+    for spell, learning in enchant_learning(abilities, enchants, spell_names, learned, item_names).items():
+        enchants[spell].update(learning)
     items = sources_by_item(found, names)
     # Umbral Market has the level of every recipe an item teaches; only the trainer's are missing.
     trainer_spells = {recipe["spell"] for recipe in recipes if not recipe.get("taught_by")}
@@ -1520,11 +1572,8 @@ def main():
     cooldowns = cooldowns_of(wago_table(cache_dir, "SpellCooldowns", builds["forever"]), spells)
     tools = tools_of(wago_table(cache_dir, "SpellTotems", builds["forever"]),
                      wago_table(cache_dir, "TotemCategory", builds["forever"]),
-                     wago_table(cache_dir, "ItemSparse", builds["forever"]), spells)
+                     wago_table(cache_dir, "ItemSparse", builds["forever"]), spells | set(enchants))
     starters = starters_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]), trainer_spells)
-    # Writs are told by name, from the item names the price updater keeps.
-    item_meta = update_prices.read_json(cache_dir / "items.json", {})
-    item_names = {int(item): meta[0] for item, meta in item_meta.items() if meta}
     item_classes = {int(item): (meta[2], meta[3]) for item, meta in item_meta.items() if meta}
     writs = writs_of(quests, item_names, names["zone"])
     crates = crates_of(json.loads(CRATE_FILLS.read_text(encoding="utf-8")), item_names,
@@ -1547,14 +1596,6 @@ def main():
                                  wago_table(cache_dir, "SpellDuration", builds["forever"]),
                                  wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
                                  wago_table(cache_dir, "SpellEquippedItems", builds["forever"]))
-    spell_names = {int(r["ID"]): r["Name_lang"] for r in wago_table(cache_dir, "SpellName", builds["forever"])}
-    enchants = enchants_of(wago_table(cache_dir, "SkillLineAbility", builds["forever"]),
-                           wago_table(cache_dir, "SpellReagents", builds["forever"]),
-                           wago_table(cache_dir, "SpellEffect", builds["forever"]),
-                           wago_table(cache_dir, "SpellMisc", builds["forever"]),
-                           wago_table(cache_dir, "SpellDuration", builds["forever"]),
-                           wago_table(cache_dir, "SpellItemEnchantment", builds["forever"]),
-                           wago_table(cache_dir, "SpellEquippedItems", builds["forever"]), spell_names)
     enhancements = enhancements_of(item_classes, wago_table(cache_dir, "ItemXItemEffect", builds["forever"]),
                                    wago_table(cache_dir, "ItemEffect", builds["forever"]),
                                    wago_table(cache_dir, "SpellEffect", builds["forever"]),

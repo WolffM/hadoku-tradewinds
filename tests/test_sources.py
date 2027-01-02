@@ -382,6 +382,28 @@ class Sources(unittest.TestCase):
             7206: {"text": "+3 Agility", "stats": {"AGILITY": 3}, "slot": "Back", "reagents": [[10940, 2]], "level": 35},
             7207: {"text": "Teleport", "stats": {}, "slot": "Waist", "reagents": [[10940, 2]], "by": "Engineering"},
         })
+        # How each is learned: 7200 comes with the profession; 7201 AllTheThings has at 50 and a
+        # formula teaches, among the auction house's items; 7207 a schematic teaches, unknown to
+        # AllTheThings; 7205 is another profession's, and 7300 no enchant at all.
+        rows = [{"SkillLine": "333", "Spell": "7200", "AcquireMethod": "1", "MinSkillLineRank": "1",
+                 "TrivialSkillLineRankLow": "20", "TrivialSkillLineRankHigh": "25"},
+                {"SkillLine": "333", "Spell": "7201", "AcquireMethod": "0", "MinSkillLineRank": "1",
+                 "TrivialSkillLineRankLow": "70", "TrivialSkillLineRankHigh": "110"},
+                {"SkillLine": "202", "Spell": "7207", "AcquireMethod": "0", "MinSkillLineRank": "1",
+                 "TrivialSkillLineRankLow": "280", "TrivialSkillLineRankHigh": "300"},
+                {"SkillLine": "164", "Spell": "7205", "AcquireMethod": "0", "MinSkillLineRank": "1",
+                 "TrivialSkillLineRankLow": "1", "TrivialSkillLineRankHigh": "2"},
+                {"SkillLine": "333", "Spell": "7300", "AcquireMethod": "0", "MinSkillLineRank": "1",
+                 "TrivialSkillLineRankLow": "1", "TrivialSkillLineRankHigh": "2"}]
+        spell_names = {7200: "Enchant Bracer - Stamina", 7201: "Enchant 2H Weapon - Impact", 7207: "Tinker: Teleport"}
+        item_names = {16001: "Formula: Enchant 2H Weapon - Impact", 16002: "Enchant 2H Weapon - Impact",
+                      16003: "Schematic: Tinker: Teleport"}
+        chosen = {7200: {}, 7201: {}, 7205: {}, 7207: {}}
+        self.assertEqual(build_sources.enchant_learning(rows, chosen, spell_names, {7201: 50, 7200: 20}, item_names), {
+            7200: {"name": "Enchant Bracer - Stamina", "yellow": 20, "grey": 25, "starter": 1},
+            7201: {"name": "Enchant 2H Weapon - Impact", "yellow": 70, "grey": 110, "learnAt": 50, "taughtBy": [16001]},
+            7207: {"name": "Tinker: Teleport", "yellow": 280, "grey": 300, "taughtBy": [16003]},
+        })
         # Items that enchant for good: 900 an armor kit for chest, legs, feet and hands (bits 5,
         # 7, 8, 10, and 20 the robe); 901 a scope for bows, guns and crossbows; 902 none sells
         # (no class known); 903 a trade good. 904 enchants for a while: a stone, not here.

@@ -212,6 +212,16 @@ disenchanted ("AH, a week's" when nothing else ticked pays for them). A
 step's tooltip says how its crafts come back and how fast they sell. A
 listing that does not sell, and its deposit, are not counted.
 
+Enchanting levels on its enchants too, not only on what it makes (rods, wands,
+oils): an enchant costs its reagents, and the rod it needs once, as a tool. Put
+it on any piece of gear for its slot that you hold, your own too, as often as you
+like, since the gear keeps nothing back but the last enchant; the step's tooltip
+says which slot. An enchant a formula teaches costs the formula, as a recipe
+item, with **Buy recipe items** ticked; one a trainer teaches comes at
+AllTheThings' level until you open a trainer. Nothing comes back from an enchant,
+so its **Then** is a dash. Engineering's belt tinkers count the same way.
+Shift-click an enchant's step to link it in chat.
+
 What it does not do: Use holdings does not look inside a crafted reagent, so raw
 cloth you hold does not lower the price of a bolt the recipe needs. Until you open a trainer it leaves out the trainer's fee,
 and a recipe with a cooldown, and the next rank a trainer must teach before 75, 150 and 225. The recipes that
