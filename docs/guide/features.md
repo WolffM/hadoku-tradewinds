@@ -166,6 +166,7 @@ cheapest way through as steps:
 | Cost      | Crafts times reagents, plus the recipe item and tools                      |
 | Total     | Running total                                                              |
 | Sells for | What one craft sells for, if you sell what you make                        |
+| Then      | What to do with what you make: AH, Disenchant or Vendor (see below)        |
 | From      | Known, Starter (comes with the profession), Trainer, or where the recipe item is bought (AH, Vendor) |
 | Needs     | What it is made at, and the tools it needs in the bags                     |
 
@@ -204,7 +205,10 @@ it here. At auction a product is worth today's price or its usual one, whichever
 is less, after the cut, and the house is counted on to take no more than a
 week of what it sells a day; past that the rest go the next way ticked. A
 disenchant is worth what its materials sell for. The bottom line then reads
-"162g (2,641g spent, 2,479g back)", for what you lay out before selling; a
+"162g (2,641g spent, 2,479g back)", for what you lay out before selling. Each
+step's **Then** says which way it counted: AH, Disenchant or Vendor, or "AH,
+rest DE" when the house takes only a week's sales and the rest are worth most
+disenchanted ("AH, a week's" when nothing else ticked pays for them). A
 step's tooltip says how its crafts come back and how fast they sell. A
 listing that does not sell, and its deposit, are not counted.
 

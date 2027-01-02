@@ -245,9 +245,10 @@ end
 eq(#box.provider.list, 6, "from the character's skill, 1, to 300: Stew, Roast, Pie, Soup, Pie, then nothing")
 -- Pie 15-30: chance 1 at 15, (45 - 29) / 20 at 29; 177.95c; 90 + 40 + 177.95 = 307.95c so far.
 -- Fruit now 5c, usually 4c: +25%.
-eq(Row(3), "15-30 | Pie P | 100%-80% | 16 | 5c | +25% | |cff808080-|r | 1s | 1.8s | 3.1s | 12c | AH | |cff808080-|r",
-	"a row: skill, recipe, chance, crafts, each, vs usual, yours, learn, cost, total, sells for, from, station")
-eq(box.rows[1].cells[12].text, "Starter", "Stew comes with the profession")
+eq(Row(3), "15-30 | Pie P | 100%-80% | 16 | 5c | +25% | |cff808080-|r | 1s | 1.8s | 3.1s | 12c | |cff808080-|r | AH | |cff808080-|r",
+	"a row: skill, recipe, chance, crafts, each, vs usual, yours, learn, cost, total, sells for, then (nothing"
+		.. " counted back), from, station")
+eq(box.rows[1].cells[13].text, "Starter", "Stew comes with the profession")
 -- The item's icon stands at the name column, after Skill (56 wide), not over Skill.
 eq(box.rows[1].Icon.points[1][4], 56 + 4, "the icon sits by the recipe's name")
 eq(box.rows[5].cells[1].text .. " " .. box.rows[5].cells[8].text, "34-45 |cff808080-|r", "Pie again: nothing to learn")
@@ -331,6 +332,16 @@ eq(back .. " " .. way, "11.4 auction", "Pie P back at auction: 12c less the 5% c
 back, way = Advance.Recoup(roast, { recoupAuction = true, recoupVendor = true })
 eq(back .. " " .. way, "3 vendor", "Roast R has no auction price: back from a vendor")
 eq(Advance.Recoup(pie, {}), 0, "nothing ticked, nothing back")
+-- Then, on the row: the way chosen; the house taking a week's of what the plan makes, where the
+-- rest go; nothing back, a dash.
+eq(table.concat({ Advance.ThenText({ recoup = 3, way = "vendor" }), Advance.ThenText({ recoup = 9, way = "disenchant" }),
+	Advance.ThenText({ recoup = 11.4, way = "auction", sale = { planned = 0 } }),
+	Advance.ThenText({ recoup = 5, way = "auction", sale = { units = 35, planned = 82, rest = "disenchant" } }),
+	Advance.ThenText({ recoup = 5, way = "auction", sale = { units = 35, planned = 82, rest = "vendor" } }),
+	Advance.ThenText({ recoup = 5, way = "auction", sale = { units = 35, planned = 82 } }),
+	tostring(Advance.ThenText({ recoup = 0 })) }, ", "),
+	"Vendor, Disenchant, AH, AH, rest DE, AH, rest Vendor, AH, a week's, nil",
+	"what to do with each craft's product")
 -- Ticked at auction, Stew S (30c, 28.5c back for its 10c Meat) and Pie P (11.4c for its 5c
 -- Fruit) cost nothing a craft at first, and among free crafts the fewer win: Stew 1-15 (9 sure
 -- crafts, then 10/(20 - k) for k 10 to 14: 15.46, 16 made), Pie 15-45 (10 sure, then 20 x H(20)
@@ -366,6 +377,8 @@ local tip = table.concat(Stub.tooltip, " / ")
 eq(tip:match("Back: [^/]*") .. "/" .. tip:match("Sells about [^/]*"),
 	"Back: 0g 0s 5c a craft sold at auction, 0g 3s 74c in all /Sells about 5 a day here: the plan counts on a week's, 35 of its 82, the rest worth nothing ",
 	"Pie's tooltip: 4.87c back a craft, to the copper, and 3s 74c (76.95 x 4.87c); the house taking 35 of 82")
+eq(box.rows[1].cells[12].text .. " / " .. box.rows[2].cells[12].text, "AH, a week's / AH, a week's",
+	"the row says what to do with them: both at the AH, as much as a week's sales, nothing else ticked")
 auction:SetChecked(false)
 auction.scripts.OnClick(auction)
 

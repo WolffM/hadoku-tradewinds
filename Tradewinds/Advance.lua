@@ -123,6 +123,23 @@ function Advance.Recoup(recipe, options, units)
 	return rest * made, restWay
 end
 
+local THEN_LABEL = { auction = "AH", disenchant = "Disenchant", vendor = "Vendor" }
+local REST_LABEL = { disenchant = "DE", vendor = "Vendor" }
+
+-- What to do with what a candidate makes, for its row: the way Recoup chose ("AH",
+-- "Disenchant", "Vendor"), and when the house takes only a week's sales, where the rest go
+-- ("AH, rest DE"); nil when nothing comes back.
+function Advance.ThenText(candidate)
+	if not candidate.way or (candidate.recoup or 0) <= 0 then
+		return nil
+	end
+	local sale = candidate.sale
+	if candidate.way == "auction" and sale and sale.units and sale.units < sale.planned then
+		return sale.rest and "AH, rest " .. REST_LABEL[sale.rest] or "AH, a week's"
+	end
+	return THEN_LABEL[candidate.way]
+end
+
 -- Whether the account has one of the items that serve as a tool: in this character's bags
 -- or bank, or, without ownOnly, anywhere its holdings in this house are.
 local function HasTool(serving, ownOnly)
@@ -537,6 +554,7 @@ function Advance:Entries(steps)
 			entry.chance = Chance(recipe, step.to - 1)
 			entry.firstChance = Chance(recipe, step.from)
 			entry.sell = sell and sell * recipe.made
+			entry.thenText = Advance.ThenText(candidate)
 		else
 			entry.name = NO_RECIPE
 		end
@@ -711,7 +729,7 @@ local from -- the skill the plan starts at; nil for the character's own
 -- 954 in all, the width of the Profit page's list.
 local COLUMNS = {
 	{ key = "from", label = "Skill", width = 56, tip = "From one skill to the next." },
-	{ key = "name", label = "Recipe", width = 246, left = true },
+	{ key = "name", label = "Recipe", width = 166, left = true },
 	{ key = "chance", label = "Chance", width = 70,
 		tip = "Chance of a point a craft: at the start, and at the last point." },
 	{ key = "crafts", label = "Crafts", width = 46, tip = "Crafts expected." },
@@ -724,6 +742,10 @@ local COLUMNS = {
 	{ key = "cost", label = "Cost", width = 60, tip = "Crafts times reagents, plus the recipe and tools." },
 	{ key = "total", label = "Total", width = 64, tip = "Running total." },
 	{ key = "sell", label = "Sells for", width = 58, tip = "Auction price of one craft." },
+	{ key = "thenText", label = "Then", width = 80,
+		tip = "What to do with what you make, the best of the ways ticked beside To: sell it at the AH,"
+			.. " disenchant it or sell it to a vendor. \"AH, rest DE\": the plan counts on the house taking a"
+			.. " week's sales; disenchant the rest." },
 	{ key = "learnFrom", label = "From", width = 56,
 		tip = "Known; Starter, which comes with the profession; Trainer (its fee counted once you open the trainer); or where to buy the recipe item." },
 	{ key = "needs", label = "Needs", width = 90, tip = "A station or tool it needs." },
@@ -760,8 +782,9 @@ local function FillRow(cells, entry)
 	cells[9]:SetText(ShortMoney(entry.cost))
 	cells[10]:SetText(ShortMoney(entry.total))
 	cells[11]:SetText(ShortMoney(entry.sell))
-	cells[12]:SetText(entry.learnFrom)
-	cells[13]:SetText(entry.needs or DASH)
+	cells[12]:SetText(entry.thenText or DASH)
+	cells[13]:SetText(entry.learnFrom)
+	cells[14]:SetText(entry.needs or DASH)
 end
 
 local function Line(text)
